@@ -1,0 +1,819 @@
+# Experimental Grid Machine Language
+
+Status: experimental design; non-normative.
+
+This document explores a future language and execution model. It does not
+change GridSpec Version 1, any frozen protocol under `protocols/`, or the
+authority model in [`docs/architecture.md`](../../docs/architecture.md).
+Examples use illustrative shapes rather than assigned protocol CIDs.
+
+## Purpose
+
+The experiment asks whether application specifications can be executable
+programs in domain-specific languages while retaining content-addressed
+identity, deterministic compilation, explicit authority, reproducible replay,
+and replaceable implementations.
+
+The intended development flow is:
+
+1. Define or import a language environment for an application domain.
+2. Write the application in that domain's language.
+3. Compile the source deterministically into portable Grid machine code.
+4. Execute that code on any eligible node through a Grid virtual machine.
+5. Record state transitions and external-effect evidence in immutable,
+   predecessor-linked messages.
+6. Optionally compile portable machine code into Go, Rust, or native code as a
+   derived optimization.
+
+The design permits a language per application domain and, where useful, a
+language per application. Language creation may use LLMs, but compilation of a
+selected source closure is deterministic and does not require an LLM call.
+
+## Relationship To Current GridSpec
+
+Current GridSpec has a finite transaction language. A transaction event binds
+an exact program, base state, result state, required closure, and previous
+event. Replay terminates because the language has no loops or recursion. The
+accepted materialized state is the compiler input, while generated code is a
+derived artifact.
+
+This experiment preserves those useful distinctions but explores a different
+language profile:
+
+| Current GridSpec | Experimental Grid machine |
+| --- | --- |
+| Finite state transaction | Potentially Turing-complete application program |
+| Transaction event with previous-event link | Program and run events with previous-event links |
+| Materialized specification state | Materialized program image and run state |
+| LLM used during Go translation | Deterministic compiler after a language definition is selected |
+| Go as the primary generated target | Portable Grid machine code as the primary executable target |
+| Accepted scenarios qualify generated code | Machine conformance and application scenarios qualify implementations |
+
+The existing transaction language remains useful for changing specifications,
+language definitions, program selections, and other finite authoritative
+state. The proposed machine does not silently turn that finite language into an
+unrestricted one.
+
+## Complete Synthesis
+
+```text
+fixed source prelude
+    -> content-addressed language environment
+
+domain-specific source
+    -> deterministic compiler generated or written for that language
+    -> typed source-oriented IR
+    -> portable Grid program image
+
+program image
+    -> Grid machine-profile CID
+    -> predecessor-linked program timeline
+    -> initial static-data root
+    -> entry program-event CID
+    -> selected program-head CID
+    -> label/control table root
+    -> imported opcode-module CIDs
+    -> declared capability requirements
+
+program event
+    -> machine-instruction pCID
+    -> previous program-event CID
+    -> portable opcode-module CID
+    -> zero or more operands
+
+opcode-module CID
+    -> portable executable opcode container
+    -> types, effects, resource model, code, and conformance vectors
+
+Grid virtual machine
+    -> deterministic reduction
+    -> capability-mediated external-effect handling
+
+mobile execution
+    -> continuation closure offered to an eligible node
+    -> bounded execution produces a signed transition candidate
+    -> run owner accepts one candidate and advances its run head
+
+accepted run/state timeline
+    -> predecessor-linked transition events
+    -> successive state roots
+    -> effect requests, attempts, observations, and reconciliation evidence
+    -> budgets, resource receipts, and executor provenance
+
+Go, Rust, native, or JIT artifacts
+    -> disposable derived caches of exact portable machine code
+```
+
+## Language Environments
+
+Every source file begins with a small, fixed prelude that identifies the exact
+language environment needed to interpret the remaining bytes:
+
+```text
+#!grid <language-environment-CID>
+```
+
+The fixed prelude solves the bootstrap problem: a loader needs only enough
+built-in behavior to recognize the prelude and retrieve the named environment.
+The environment closure may contain:
+
+- grammar and lexical rules;
+- type, effect, and capability rules;
+- canonical AST and source-map encodings;
+- standard definitions and pure libraries;
+- import and alias rules;
+- lowering rules into Grid machine code;
+- compiler or interpreter descriptors;
+- machine-profile requirements;
+- canonicalization rules; and
+- conformance tests and negative vectors.
+
+Source-level imports bind local names to exact content identities:
+
+```text
+use ship = pcid"<shipping-protocol-CID>"
+use store = pcid"<storage-protocol-CID>"
+use ui = cid"<ui-language-module-CID>"
+```
+
+This syntax is illustrative. A local alias is not an identity and disappears
+from canonical machine code except where retained in source maps. Changing an
+imported object produces a different source closure; an old source file remains
+bound to its old environment and imports.
+
+Content addressing converts forced ecosystem-wide upgrades into explicit
+coexistence. It does not eliminate compatibility work: nodes must retain or
+retrieve the old environment to reproduce an old build, and migration to a new
+environment creates a new program identity.
+
+### Extensibility Boundary
+
+The safest extension mechanism adds types, functions, opcode modules, effect
+interfaces, and compile-time transformations without changing the fixed
+prelude. Arbitrary grammar extensions remain possible through the selected
+language environment, but composing unrelated syntax extensions can create
+ambiguity. A language workbench must therefore validate the complete selected
+grammar rather than assuming independently valid fragments compose safely.
+
+## Language Workbench And Plural Compilers
+
+A language workbench consumes a content-addressed language definition and
+produces a deterministic compiler plus associated tooling. A language
+definition contains, at minimum:
+
+```text
+grammar
+typed AST
+static rules
+effect and capability rules
+imported definitions
+lowering rules
+canonical encodings
+source-map rules
+positive and negative test vectors
+```
+
+An LLM may help create any of these inputs, the workbench implementation, or a
+domain compiler. Those results are candidate source code. Once selected, the
+normal compile path is deterministic and operates only on exact input CIDs.
+
+Compilers need not share one implementation. A shipping compiler and an
+accounting compiler may have different parsers, type systems, diagnostics, and
+source-oriented IRs. They interoperate by targeting the same specified Grid
+machine semantics and passing the same machine conformance suite.
+
+This is the semantic-kernel, plural-compilers model:
+
+```text
+domain DSL A -> typed IR A --\
+domain DSL B -> typed IR B ----> Grid machine code -> conforming Grid VM
+Grid source  -> typed Grid IR --/
+```
+
+The semantic kernel is the specified value model, instruction framing,
+transition relation, failure behavior, effect boundary, and resource model. It
+is a contract, not necessarily a shared compiler library.
+
+## Two Intermediate Representations
+
+The compilation path retains two distinct representations:
+
+1. A typed, source-oriented IR preserves domain types, effects, source
+   locations, and high-level invariants for diagnostics and optimization.
+2. Grid machine code is the portable executable representation shared by
+   languages and runtimes.
+
+Using only machine messages as the first IR would simplify the toolchain but
+discard domain information too early. Keeping a source-oriented IR lets an
+error refer to `purchase label` rather than to a low-level suspension or
+message-construction instruction.
+
+## Program Image
+
+A compiled program image is an immutable, CID-addressed closure. Its descriptor
+identifies:
+
+- the exact Grid machine profile;
+- the selected language environment;
+- the program-timeline head;
+- the entry program event;
+- the initial static-data root;
+- the label and control-flow table root;
+- imported opcode modules;
+- required capability types and resource classes;
+- source maps and optional human-readable metadata; and
+- machine-level conformance evidence.
+
+The descriptor is analogous to an executable image header, while the program
+timeline is analogous to a text section and the initial data root is analogous
+to an immutable initial data section. Mutable state belongs to a particular
+run, not to the program image.
+
+## Program Timeline And Machine Code
+
+Grid machine code is deterministic CBOR composed of Grid messages. Every
+program event uses a machine-instruction protocol that requires a link to its
+predecessor:
+
+```text
+grid([
+  42(machine-instruction-pCID),
+  null | 42(previous program-event CID),
+  42(portable opcode-module CID),
+  operand-0,
+  operand-1,
+  ...
+])
+```
+
+The genesis event has a null predecessor. Every other event contains the exact
+CID of the previous event. The selected program-head CID therefore commits to
+the complete causal instruction chain back to genesis.
+
+The event CID is the program counter. No separate numeric offset or location
+field is required. Two otherwise identical instructions at different places
+have different event CIDs because their predecessor links differ.
+
+### Finding The Next Instruction
+
+Predecessor links point in the causal direction: from a newer event to the
+event it extends. Given a selected program head, a loader walks to genesis,
+validates the closure, reverses the chain, and may build a disposable mapping
+from each event CID to its selected successor. That mapping accelerates forward
+execution but is not durable program meaning and can always be rebuilt.
+
+The program head is needed because a predecessor can have competing successors.
+The selected head determines which linear ancestry is the program being run.
+Receiving another valid successor does not silently change an existing program
+image or run.
+
+### Branches, Loops, And Calls
+
+The predecessor chain defines program construction and ordinary sequential
+order; it does not by itself encode every control-flow edge. Direct backward
+targets can name existing event CIDs, but a content-addressed event cannot
+directly contain the not-yet-known CID of a future event without creating a
+cycle.
+
+The program descriptor therefore names a canonical label/control table built
+after the instruction events. Branch and call operands use stable local label
+identifiers, and the table maps those identifiers to exact program-event CIDs.
+This permits forward branches, loops, recursion, and multiple entry points
+without weakening the predecessor-linked timeline.
+
+The complete executable identity includes the program descriptor and its
+control-table root, not merely the instruction-chain head.
+
+## Portable Opcode Modules
+
+The opcode-module CID directly addresses a portable executable container. The
+machine-instruction pCID defines how to validate that container and supply its
+operands. An opcode container describes or contains:
+
+- the required Grid machine profile;
+- operand and result signatures;
+- pure, suspending, or external-effect classification;
+- deterministic failure and trap behavior;
+- resource-cost or fuel rules;
+- capability requirements;
+- portable executable code;
+- canonical test vectors; and
+- optional source and explanatory documentation links.
+
+Candidate portable forms include:
+
+- a typed deterministic CBOR AST;
+- compact custom Grid bytecode; and
+- restricted WebAssembly with only capability-mediated host imports.
+
+The experiment does not choose among them. Regardless of representation, the
+portable form is authoritative. An unrestricted host ABI would reintroduce
+ambient filesystem, network, clock, randomness, and process authority and is
+therefore outside this model.
+
+### Derived Native Implementations
+
+A node may interpret portable code, compile it ahead of time, or JIT it. A
+derived artifact is keyed by at least:
+
+```text
+portable opcode-module CID
+Grid machine-profile CID
+compiler or JIT CID
+target architecture and operating profile
+```
+
+Go, Rust, and native artifacts are caches, not opcode identity. Deleting them
+does not delete the program, and rebuilding them must preserve the portable
+module's observable machine semantics.
+
+## Run And Machine State
+
+A program run has one accepted, predecessor-linked run/state timeline. There is
+no second execution timeline containing the same information.
+
+Each transition event records enough evidence to explain one accepted machine
+advance:
+
+```text
+previous transition-event CID
+run-context CID
+program-descriptor CID
+current program-event CID
+state-before CID
+input or observation CIDs
+budget before
+transition outcome
+next program-event CID or suspended continuation CID
+state-after CID
+budget after
+effect request, attempt, or observation CIDs
+executing agent and proof when required
+```
+
+State values remain separate immutable CAS objects. The run/state timeline
+links those roots and explains why a run moved between them. Consequently:
+
+- machine-state history is the projection of `state-before` and `state-after`;
+- execution history is the projection of instructions and outcomes;
+- effect history is the projection of requests, attempts, and observations;
+- resource accounting is the projection of budgets and receipts; and
+- executor provenance is the projection of signed transition evidence.
+
+The projections are derived views, not separate authorities.
+
+The genesis transition selects an exact run-context CID. Effect requests bind
+that context so verification and resumption refer to the original intended
+effect. A deliberately fresh effectful execution selects a new run context even
+when its program, initial state, and ordinary inputs are otherwise identical.
+Whether run context is represented by an authored launch message, an explicit
+nonce-bearing object, or another exact event remains unresolved.
+
+## Program Counter And Continuation
+
+The current program-event CID is the program counter. Its predecessor chain
+supplies its causal program position, while the selected program descriptor
+supplies the complete program and control table.
+
+A standalone serialized continuation needs only the information not already
+carried by its enclosing run event:
+
+```text
+program-descriptor CID
+current or resume program-event CID
+captured immutable environment/state CID
+optional pending effect-request CID
+```
+
+It does not need a numeric sequence, a duplicate location field, or an encoded
+ordinary successor. When a run event already binds the program, current event,
+and state, that run-event CID may itself be sufficient to identify the
+continuation closure.
+
+A continuation identifies suspended work; it does not authorize execution or
+prove that an external effect occurred.
+
+## Transition Function
+
+The abstract machine transition is:
+
+```text
+step(
+    machine-profile-CID,
+    program-descriptor-CID,
+    current-program-event-CID,
+    state-CID,
+    input-CID,
+    budget-CID
+) ->
+    Continue(
+        next-program-event-CID,
+        next-state-CID,
+        output-CID,
+        remaining-budget-CID
+    )
+  | Await(
+        effect-request-CID,
+        resume-continuation-CID,
+        suspended-state-CID,
+        remaining-budget-CID
+    )
+  | Halt(
+        result-CID,
+        final-state-CID,
+        remaining-budget-CID
+    )
+  | Trap(
+        diagnostic-CID,
+        recoverable-state-CID,
+        remaining-budget-CID
+    )
+  | Exhausted(
+        resume-continuation-CID,
+        suspended-state-CID,
+        budget-receipt-CID
+    )
+```
+
+For a pure instruction, the same exact inputs under the same machine profile
+produce the same result. A practical runtime may execute several pure
+instructions as one bounded quantum, but its receipt must bind the exact start
+and end configurations and enough intermediate evidence to validate the
+claimed result under the selected qualification policy.
+
+`Await` is a successful suspension, not a claim that the requested effect has
+happened. `Exhausted` is a resumable resource outcome rather than a successful
+halt or program trap. Unsupported code and missing blocks are loader or
+dispatch outcomes before `step` begins. Capability denial and uncertain
+external results are effect-plane observations supplied to a continuation.
+Concrete protocols must preserve all of those distinctions.
+
+## Deterministic Reduction And External Effects
+
+The machine has two semantic planes. They may be implemented in one process,
+but the authority boundary remains visible.
+
+### Deterministic Reduction
+
+The reduction plane:
+
+- evaluates portable opcode modules;
+- reads only explicitly supplied immutable values and state;
+- consumes a bounded amount of machine fuel;
+- produces values, new state roots, continuations, traps, or effect requests;
+- has no ambient filesystem, network, clock, randomness, process, device, or
+  secret access; and
+- is reproducible from its complete input closure.
+
+### Capability-Mediated Effects
+
+The effect plane:
+
+- receives an immutable effect request;
+- evaluates the request against capability promises and local policy;
+- denies, delegates, attempts, or reconciles the operation;
+- records the attempt before or as part of crossing the external boundary;
+- records an observation or explicit uncertainty afterward; and
+- supplies the resulting evidence CID to the suspended continuation.
+
+For a shipping-label purchase:
+
+```text
+portable instruction
+    -> validate and construct effect request R
+    -> suspend at continuation K
+
+effect handler
+    -> authorize R
+    -> record attempt A
+    -> call or reconcile with the carrier
+    -> record observation O or uncertainty U
+
+reduction resumes
+    -> consume O or U as explicit input to K
+    -> derive the next application state
+```
+
+The pure transition never treats requested bytes as proof that the outside
+world changed.
+
+## Replay, Resume, And Re-Execution
+
+The word `replay` is insufficiently precise for effectful programs. The machine
+distinguishes three operations.
+
+### Verification Replay
+
+Recompute deterministic transitions and compare the produced CIDs with the
+recorded transition evidence. Previously recorded external observations are
+inputs. Verification replay never repeats the outside effect.
+
+### Resume
+
+Continue the existing run from its accepted run/state head. If it is suspended
+on an effect request, first search for a retained attempt, observation, or
+uncertainty record. Reconcile the existing request rather than blindly issuing
+it again.
+
+### Fresh Re-Execution
+
+Create a new run context from the same program and initial state. The new run
+may request new effects, but each requires current capability and policy
+approval. Reusing program bytes does not imply reusing the earlier run context
+or effect authorization.
+
+The effect-request CID is the stable reconciliation key for one intended
+effect in one run context. Exactly-once behavior cannot be assumed across a
+crash and an external system that supplies neither idempotency nor readback.
+The run must represent requested, attempted, observed, uncertain, and
+reconciled outcomes honestly.
+
+## Capability Promises, Budgets, And Receipts
+
+Capabilities and budgets answer different questions:
+
+| Concept | Question |
+| --- | --- |
+| Capability promise | What operation is a resource controller willing to consider for this holder and under what conditions? |
+| Budget | How much of an authorized resource may this run or step still consume? |
+| Receipt | What resource consumption or effect does an agent promise it attempted or observed? |
+
+A capability promise may impose ceilings such as VM fuel, memory, CAS bytes,
+effect count, monetary amount, duration, or permitted operand ranges. The
+budget supplied to `step` is the current accounting state within those
+ceilings.
+
+An immutable capability object does not decrement when copied. Transferable or
+concurrently usable grants therefore need a separate accounting protocol, such
+as attenuated sub-budgets, reservations, or issuer-serialized spend receipts,
+to prevent the same allowance from being spent independently on several nodes.
+
+Possessing valid bytes is not universal authorization. The resource controller
+makes the local decision, and denial leaves the continuation suspended,
+redirected, or trapped according to its protocol.
+
+## Mobile Execution
+
+The unit of mobile work is a continuation closure:
+
+```text
+continuation or run-event CID
+reachable program and opcode-module closure
+required state and input CIDs
+requested machine profile
+requested capability types
+requested budget
+privacy and placement constraints
+```
+
+One possible execution exchange is:
+
+1. A run owner publishes or sends a promise describing available work.
+2. A candidate executor promises support for the required machine profile and
+   resources.
+3. The executor fetches and verifies the permitted closure.
+4. It applies local policy and obtains only the capabilities needed for the
+   bounded quantum.
+5. It executes one step or several pure steps.
+6. It publishes a signed transition candidate with output and accounting
+   evidence.
+7. The run owner validates and accepts one candidate by advancing its own
+   run/state timeline.
+8. The successor continuation may be offered to a different node.
+
+Application source is location-transparent: it need not name the host for each
+statement. Runtime selection is not location-blind. The scheduler must consider
+code support, state availability, capability locality, privacy, cost, budget,
+and local policy. If no eligible executor promises the work, the continuation
+remains durable and unexecuted.
+
+Executing every statement on a different node would usually be inefficient.
+The semantics permit migration at each transition, while implementations may
+retain a continuation on one node for a bounded quantum and migrate only at
+explicit yield, effect, scheduling, or budget boundaries.
+
+## Security And Privacy
+
+Mobile code is untrusted until local policy accepts its complete identity and
+runtime requirements. Separate mechanisms answer separate security questions:
+
+- CID verification establishes exact bytes, not trust or safety.
+- The portable VM sandbox isolates the host from machine code.
+- Capability promises restrict available authority.
+- Budgets bound resource consumption.
+- Signatures identify the promiser of transition evidence.
+- Encryption and selective disclosure protect stored or transported bytes.
+- Placement policy decides which executor may receive which closure.
+- Attestation or an equivalent trust decision may be needed before disclosing
+  plaintext to a remote executor.
+
+A capability can authorize access but cannot make a malicious executor forget
+plaintext it was permitted to observe. Private keys and external credentials
+need not enter ordinary program or state closures; narrow effect handlers can
+retain custody and accept bounded requests instead.
+
+## Authorship And Acceptance
+
+An executor's signed transition is a candidate, not automatic run authority.
+The executor promises what it computed, attempted, or observed. A run owner
+validates the candidate under the selected machine profile and advances only
+its own accepted run/state timeline.
+
+Several nodes may compute the same pure step or competing results. Equal valid
+outputs deduplicate by CID. Conflicting outputs remain evidence; arrival order
+does not choose a winner. A selected successor records the run owner's local
+acceptance without changing the authorship of executor receipts.
+
+External-effect evidence may be authored by a different resource-controlling
+agent. The run-state transition cross-references that evidence rather than
+rewriting it as if the run owner performed or observed the effect directly.
+
+## Failure And Recovery Scenarios
+
+### Straight-Line Program
+
+The loader verifies the selected program head, walks the predecessor chain to
+genesis, builds a disposable successor index, and executes from the entry-event
+CID. Verification replay reproduces every pure transition CID.
+
+### Duplicate Instructions
+
+Two instructions have the same opcode and operands but different predecessors.
+Their complete event bytes and event CIDs differ, so each is an unambiguous
+program-counter location without a numeric offset.
+
+### Branch And Loop
+
+A branch operand names a stable local label. The selected program descriptor's
+control table resolves it to an exact event CID. A corrupt, missing, duplicate,
+or unresolved label mapping invalidates the program image before execution.
+
+### Missing Or Corrupt Closure
+
+A node that lacks a required block reports incomplete availability. A block
+whose bytes do not match its CID is corrupt. Neither condition is treated as an
+unknown opcode, capability denial, or program trap.
+
+### Unsupported Machine Or Opcode
+
+A node may retain an unknown program or opcode module without executing it. It
+must not guess the encoding or fall back to a similarly named local routine.
+
+### Budget Exhaustion
+
+A bounded quantum stops with a distinct exhaustion result and a resumable
+continuation. It does not become a successful halt or an application failure
+unless the application protocol explicitly maps it that way.
+
+### Capability Denial
+
+The deterministic plane can still validate and construct the effect request.
+The effect plane records or returns denial without attempting the effect. The
+run follows its declared denial or suspension path.
+
+### Crash Before External Attempt
+
+The durable effect request exists but no attempt evidence exists. Resume may
+seek fresh authorization to attempt that same request.
+
+### Crash After External Attempt
+
+Attempt evidence exists but the outcome is absent or uncertain. Resume uses
+provider idempotency, readback, or explicit reconciliation. It never assumes
+that absence of a result means the effect did not happen.
+
+### Cross-Node Continuation
+
+One node produces a successor continuation and signed transition candidate.
+After acceptance, another eligible node fetches the exact continuation closure
+and resumes it. Node identity affects provenance and capability availability,
+not deterministic pure semantics unless explicitly supplied as an input.
+
+### Competing Transition Candidates
+
+Several executors return candidates from the same accepted run head. The run
+owner validates each and accepts at most the successor permitted by its run
+protocol. Unselected candidates remain evidence and do not advance the run.
+
+### Mixed Versions
+
+Old and new language environments, machine profiles, opcode modules, and
+program images can coexist by CID. A node either supports an exact selected
+closure or reports the unsupported boundary; it does not reinterpret old
+bytes under new semantics.
+
+## Why Lower Layers Accumulate Upper Concerns
+
+A language tower fails when every domain requirement becomes a special
+machine instruction. Shipping may need idempotency and reconciliation; a UI may
+need suspension and human input; accounting may need exact decimal rules; a
+planner may need nondeterministic search. Copying each domain concept into the
+machine would make the lower layer the union of all upper languages.
+
+The proposed boundary keeps only reusable mechanisms in the machine:
+
+- immutable typed values;
+- program-event and state CIDs;
+- deterministic reduction;
+- explicit continuations;
+- bounded resource accounting;
+- effect requests and observations;
+- capability-mediated authority; and
+- traps and accurately distinguished failures.
+
+Domain meanings remain in language definitions, libraries, and portable opcode
+modules. The semantic kernel may grow only when several domains demonstrate a
+shared mechanism that cannot remain an ordinary module.
+
+## Correctness And Limits
+
+Content addressing and deterministic encoding can prove byte identity and
+replay exact finite transitions. They do not prove that arbitrary programs
+halt, that two unrestricted programs are equivalent, or that a compiler is
+correct for every input.
+
+Qualification therefore combines:
+
+- parser and type-checker negative tests;
+- canonical encoding tests;
+- opcode-module conformance vectors;
+- differential execution across independent VM implementations;
+- deterministic replay of pure transitions;
+- resource-exhaustion tests;
+- capability and effect failure scenarios;
+- application-level accepted scenarios; and
+- provenance binding source, compiler, program image, runtime, inputs, and
+  results.
+
+LLMs can accelerate language and compiler construction, but their generated
+artifacts remain ordinary untrusted source until deterministic checks and the
+applicable acceptance process select them.
+
+## Experimental Status
+
+### Existing Repository Behavior Retained
+
+- GridSpec Version 1 remains a finite transaction language.
+- Current state, transaction-event, authored-event, artifact, and acceptance
+  protocols remain unchanged.
+- CAS materialization remains part of compilation rather than an optional
+  archive step.
+- Proposals, authorship, acceptance, generated artifacts, and external-effect
+  authorization remain separate outcomes.
+
+### Proposed By This Experiment
+
+- Content-addressed language environments and deterministic DSL compilers.
+- Portable Grid machine code made from predecessor-linked Grid messages.
+- A machine-instruction pCID plus a directly addressed portable opcode module.
+- Program-event CIDs as program counters.
+- One run/state timeline instead of redundant state and execution timelines.
+- Deterministic reduction separated from capability-mediated effects.
+- Portable continuation closures that may execute across several nodes.
+- Native Go, Rust, or JIT output treated as derived cache material.
+
+### Unresolved Decisions
+
+- Typed CBOR AST, custom bytecode, restricted WebAssembly, or another portable
+  opcode representation.
+- Exact schemas and pCIDs for program descriptors, program events, opcode
+  modules, continuations, transitions, effects, budgets, and receipts.
+- Whether a language environment uses an existing identifier role or a new
+  protocol-defined one.
+- How grammar fragments compose and how conflicts are diagnosed.
+- Exact label/control-table representation for forward branches and recursion.
+- Whether opcode identity is the executable container itself or a manifest
+  that links one canonical executable payload.
+- Capability delegation, attenuation, revocation, confidentiality, and
+  distributed budget accounting.
+- Run ownership, candidate selection, forks, joins, and parallel execution.
+- Exact fresh-run context identity and its relationship to authored launch
+  requests, replay, and effect idempotency.
+- How much pure-step evidence a batched execution receipt must retain.
+- Runtime discovery, scheduling, pricing, privacy, and attestation protocols.
+- Bootstrap requirements for the smallest trusted loader and VM.
+
+## Proposed Executable Experiment
+
+A first executable experiment should remain deliberately small:
+
+1. Define one deterministic CBOR program-event profile with predecessor links.
+2. Define five portable opcodes: constant, add, conditional branch, state put,
+   and effect request.
+3. Compile one tiny domain language into a program timeline and control table.
+4. Execute the same program under two independent interpreters.
+5. Verify identical pure transition and state CIDs.
+6. Suspend on a simulated label-purchase effect, record attempt and observation
+   evidence, and resume without repeating the effect during verification.
+7. Move the continuation closure between two local processes and retain exact
+   executor provenance.
+8. Exhaust a budget, deny a capability, corrupt a block, remove a block, and
+   present an unsupported opcode as distinct failure cases.
+9. Compare typed AST, compact bytecode, and restricted WebAssembly only after
+   the common semantics and evidence format pass the same scenarios.
+
+The experiment succeeds if the program and state remain reproducible, effect
+replay does not repeat the simulated purchase, independent runtimes agree on
+pure results, execution can migrate without changing program meaning, and all
+failure cases remain distinguishable. It does not by itself select a production
+language, virtual machine, capability protocol, or deployment architecture.
