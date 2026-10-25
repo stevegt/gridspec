@@ -273,8 +273,9 @@ implements the versioned [`gridasm/v0`](gridasm.md) notation:
 
 Typed operands include null, booleans, signed 64-bit integers, text, bytes, and
 CIDs. The local aliases do not become executable identities; their imported
-module CIDs do. Canonical disassembly replaces authored aliases with `op0`,
-`op1`, and so on and emits entry as an instruction ordinal.
+module CIDs do. Canonical disassembly replaces authored aliases with each
+opcode module's declared name, adding a deterministic numeric suffix only for
+duplicate names, and emits entry as an instruction ordinal.
 
 ### Exact Lowering
 

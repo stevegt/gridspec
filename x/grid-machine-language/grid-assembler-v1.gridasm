@@ -4,650 +4,691 @@
 .environment cid"bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm"
 .static cid"bafyreifaoxqrkbprnbqwuch7zrwevzdvhru276lxee46az7gl7uii7qlh4"
 .entry @0
-.import op0 = cid"bagtsaeraan5seyuw4oq64tffro64i6kek6xsb27wr6e4tjmbce6upfgwcbsq"
-.import op1 = cid"bagtsaeraba73icbhy5bd7sfennjcwawdrvef5ek6pwf2fed7b2s2u3slmxia"
-.import op2 = cid"bagtsaerabmwqzjjquqouzh47gz45jizvlemfmz6wyxxra67tktbignair2lq"
-.import op3 = cid"bagtsaerabzv4tfadwktfftqihwxvr7ygesklw5q4urqqojdh54xjgzi4njuq"
-.import op4 = cid"bagtsaeracub6i3hoviigaoodq6f6salddnimshhmj7jjami3s6tiegrya4kq"
-.import op5 = cid"bagtsaeraengnetnapvnlr2vhln7czge6g6dwgcrgy3zkp2g3avqgrijnsriq"
-.import op6 = cid"bagtsaerafhcwxys3qpsyveyou2pjtkorgefxhiqgvb3ha5ttsymsaz6menfa"
-.import op7 = cid"bagtsaeraftmwmsj736jm4e6ivji2n7bfzn25qdoawleo3dtw77jhf76myqma"
-.import op8 = cid"bagtsaerafwtr6qm6sci4azdi7wc46gpvgrn5sswoqd47zedrtqgdouelis3q"
-.import op9 = cid"bagtsaeraggjpgp7matx6hy2y7las6q2pkiaqf5p3hvr65mxseecpk4cmwckq"
-.import op10 = cid"bagtsaerahnowdgzjmuj77m6wltsdayu2tgnzxiuawf4ukwj2xaqpv2yoekhq"
-.import op11 = cid"bagtsaerajaajxznbcnagjxa7q4rl5cyyjlwtv435khfexhk2fdfvt3ujlbha"
-.import op12 = cid"bagtsaerakdzqgh3fymtdxeuity36ienx72vvfvxvjyngh7ohoy2wpjyhisha"
-.import op13 = cid"bagtsaeramaa45kj5hlt64esh6u2abzl5wxafecl22qjkd5xiri2lb7zbof6a"
-.import op14 = cid"bagtsaerama5to4iny7jordjwoqhou3qutdarggmbjgkg2e4cunigubmmfk4a"
-.import op15 = cid"bagtsaeranbim3527b5cdpntne7penk6q67n35okvoykdqonbgqsnolbb4xrq"
-.import op16 = cid"bagtsaeranek6y3scmw22e3gh3qfqdqrksrlxleoe3sylzsoe77p5rvh4it7q"
-.import op17 = cid"bagtsaeranitkmneoidbqwa53hynt3ottot2gbe3ssndqrpxsi2bw6neoqv4a"
-.import op18 = cid"bagtsaerapzufnxfv2edmbrcvxs7d3cat6z77bjqebm75tqlwuzazd2i7tzeq"
-.import op19 = cid"bagtsaeraqmadznu2czd73ziucijfsyw26bauk6agdsdz4kcb77rojtd6hcka"
-.import op20 = cid"bagtsaerasjrdoy7a2b53oivob67bc5ix67tywcq4sm5bacaqaf5u2tgoxuiq"
-.import op21 = cid"bagtsaeratolkpasrrrcnzlahlrhj2lhc5cnejg7ekwmu3g3znj5bwhqwnawq"
-.import op22 = cid"bagtsaeratyq3qsau3smch7dxivcj3zpzr367szpup3ovxr7lrmkbtrm4lina"
-.import op23 = cid"bagtsaerauqallm75c3pyfte476g7h6vlwjqjxstjvwzgbwzvwaqdnfhdi4ua"
-.import op24 = cid"bagtsaeravxcunwzsbmqzjv62pxpo5xqzxvo7jo7xsngrhe2yocmsycg4hh6q"
-.import op25 = cid"bagtsaeraxg4sknvt7usqhv3d2dcewfi2ixqusawv2dkynypiltfuhgstywla"
-.import op26 = cid"bagtsaerax56uv5pwygkgbjb2bjsxc6rohnmim3vay5xbkvrvf5z5cns3fl3a"
-.import op27 = cid"bagtsaerax7lokhs36d3nhmnkshddo4yb2tnfcvd22bczeatpy7zsnxq7lgnq"
-.import op28 = cid"bagtsaerayzyk4lsdtshtfbh26rc6kpe5tt77rehifekaiy5tp254qs63absq"
-.import op29 = cid"bagtsaera2ugz57wh3lcuk2hv7zf54wg67eq26jawb6yxqprb6fj7a7xyeeha"
-.import op30 = cid"bagtsaera44sskgr3j44lccovmfqy3w4h226v6kdqlerqkebaelbhsms4voga"
-.import op31 = cid"bagtsaera5ivjus47pjgjpyccplcxyyje5joyg7rjqdfvzbniegazzb3r3o4a"
-.import op32 = cid"bagtsaera557oqvj2mnjc4kxxs4z363paunxr4kgqrd6wsymr7jeasqsq54wa"
-.import op33 = cid"bagtsaera742ycjs2gsvqqwiuxd5nbistsrnlryxpdkr45gpovdifqufhtvaa"
+.import text-strip-prefix = cid"bagtsaeraan5seyuw4oq64tffro64i6kek6xsb27wr6e4tjmbce6upfgwcbsq"
+.import list-append = cid"bagtsaeraba73icbhy5bd7sfennjcwawdrvef5ek6pwf2fed7b2s2u3slmxia"
+.import compare = cid"bagtsaerabmwqzjjquqouzh47gz45jizvlemfmz6wyxxra67tktbignair2lq"
+.import int-add = cid"bagtsaerabzv4tfadwktfftqihwxvr7ygesklw5q4urqqojdh54xjgzi4njuq"
+.import text-decode-utf8 = cid"bagtsaeracub6i3hoviigaoodq6f6salddnimshhmj7jjami3s6tiegrya4kq"
+.import global-put = cid"bagtsaeraengnetnapvnlr2vhln7czge6g6dwgcrgy3zkp2g3avqgrijnsriq"
+.import values-source-parse = cid"bagtsaerafhcwxys3qpsyveyou2pjtkorgefxhiqgvb3ha5ttsymsaz6menfa"
+.import cid-parse = cid"bagtsaeraftmwmsj736jm4e6ivji2n7bfzn25qdoawleo3dtw77jhf76myqma"
+.import text-slice = cid"bagtsaerafwtr6qm6sci4azdi7wc46gpvgrn5sswoqd47zedrtqgdouelis3q"
+.import cbor-encode = cid"bagtsaeraggjpgp7matx6hy2y7las6q2pkiaqf5p3hvr65mxseecpk4cmwckq"
+.import text-split = cid"bagtsaerahnowdgzjmuj77m6wltsdayu2tgnzxiuawf4ukwj2xaqpv2yoekhq"
+.import equal = cid"bagtsaerajaajxznbcnagjxa7q4rl5cyyjlwtv435khfexhk2fdfvt3ujlbha"
+.import decimal-parse = cid"bagtsaerakdzqgh3fymtdxeuity36ienx72vvfvxvjyngh7ohoy2wpjyhisha"
+.import constant = cid"bagtsaeramaa45kj5hlt64esh6u2abzl5wxafecl22qjkd5xiri2lb7zbof6a"
+.import branch-if = cid"bagtsaerama5to4iny7jordjwoqhou3qutdarggmbjgkg2e4cunigubmmfk4a"
+.import global-get = cid"bagtsaeranbim3527b5cdpntne7penk6q67n35okvoykdqonbgqsnolbb4xrq"
+.import jump = cid"bagtsaeranek6y3scmw22e3gh3qfqdqrksrlxleoe3sylzsoe77p5rvh4it7q"
+.import text-len = cid"bagtsaeranitkmneoidbqwa53hynt3ottot2gbe3ssndqrpxsi2bw6neoqv4a"
+.import value-encode = cid"bagtsaerapzufnxfv2edmbrcvxs7d3cat6z77bjqebm75tqlwuzazd2i7tzeq"
+.import grid-envelope = cid"bagtsaeraqmadznu2czd73ziucijfsyw26bauk6agdsdz4kcb77rojtd6hcka"
+.import text-strip-suffix = cid"bagtsaerasjrdoy7a2b53oivob67bc5ix67tywcq4sm5bacaqaf5u2tgoxuiq"
+.import swap = cid"bagtsaeratolkpasrrrcnzlahlrhj2lhc5cnejg7ekwmu3g3znj5bwhqwnawq"
+.import text-lines = cid"bagtsaeratyq3qsau3smch7dxivcj3zpzr367szpup3ovxr7lrmkbtrm4lina"
+.import list-new = cid"bagtsaerauqallm75c3pyfte476g7h6vlwjqjxstjvwzgbwzvwaqdnfhdi4ua"
+.import list-unique = cid"bagtsaeravxcunwzsbmqzjv62pxpo5xqzxvo7jo7xsngrhe2yocmsycg4hh6q"
+.import text-prefix = cid"bagtsaeraxg4sknvt7usqhv3d2dcewfi2ixqusawv2dkynypiltfuhgstywla"
+.import json-unquote = cid"bagtsaerax56uv5pwygkgbjb2bjsxc6rohnmim3vay5xbkvrvf5z5cns3fl3a"
+.import list-get = cid"bagtsaerax7lokhs36d3nhmnkshddo4yb2tnfcvd22bczeatpy7zsnxq7lgnq"
+.import list-concat = cid"bagtsaerayzyk4lsdtshtfbh26rc6kpe5tt77rehifekaiy5tp254qs63absq"
+.import text-find = cid"bagtsaera2ugz57wh3lcuk2hv7zf54wg67eq26jawb6yxqprb6fj7a7xyeeha"
+.import cbor-array = cid"bagtsaera44sskgr3j44lccovmfqy3w4h226v6kdqlerqkebaelbhsms4voga"
+.import int-sub = cid"bagtsaera5ivjus47pjgjpyccplcxyyje5joyg7rjqdfvzbniegazzb3r3o4a"
+.import list-sort = cid"bagtsaera557oqvj2mnjc4kxxs4z363paunxr4kgqrd6wsymr7jeasqsq54wa"
+.import list-len = cid"bagtsaera742ycjs2gsvqqwiuxd5nbistsrnlryxpdkr45gpovdifqufhtvaa"
 
 .text
 
-    op23
-    op5 text("instructions")
-    op23
-    op5 text("labels")
-    op15 text("source")
-    op4
-    op22
-    op5 text("lines")
-    op15 text("lines")
-    op33
-    op5 text("line-count")
-    op15 text("lines")
-    op13 i64(0)
-    op27
-    op13 text("#!gridasm/v0")
-    op11
-    op14 text("target-v0")
-    op15 text("lines")
-    op13 i64(0)
-    op27
-    op13 text("#!gridasm/v1")
-    op11
-    op14 text("target-v1")
-    op15 text("invalid-source")
+    list-new
+    global-put text("instructions")
+    list-new
+    global-put text("labels")
+    global-get text("source")
+    text-decode-utf8
+    text-lines
+    global-put text("lines")
+    global-get text("lines")
+    list-len
+    global-put text("line-count")
+    global-get text("lines")
+    constant i64(0)
+    list-get
+    constant text("#!gridasm/v0")
+    equal
+    branch-if text("target-v0")
+    global-get text("lines")
+    constant i64(0)
+    list-get
+    constant text("#!gridasm/v1")
+    equal
+    branch-if text("target-v1")
+    global-get text("invalid-source")
 .label text("target-v0")
-    op13 cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu"
-    op5 text("target-profile")
-    op13 cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi"
-    op5 text("target-descriptor")
-    op13 cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe"
-    op5 text("target-instruction")
-    op13 cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa"
-    op5 text("target-control")
-    op13 list(cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu", cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi", cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe", cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa", cid"bafkreih5ixc6kvhdy2di5biogvneul6lptuxeb3c5aiqtgpfg3af5b3ihe", cid"bafkreihybide7eiho4n7ks4vhiycwrrdkl37vfwld4svswhaynx26arl3i", cid"bafkreiejji6gwkcsbwlfhdw6gskt2rfe7gvojaom7uxly3ocqe5zwlvqna", cid"bafkreic7rmmd2jnap2mz2gpeoc3f24csf4pdymejq3xut2q7msfjezi5k4", cid"bafkreie4p7jrsnvplp6n7zgy5q2eaac4auimu2uigvvmequqkyro5fvgia")
-    op5 text("target-protocols")
-    op16 text("parse-fixed")
+    constant cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu"
+    global-put text("target-profile")
+    constant cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi"
+    global-put text("target-descriptor")
+    constant cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe"
+    global-put text("target-instruction")
+    constant cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa"
+    global-put text("target-control")
+    constant list(cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu", cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi", cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe", cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa", cid"bafkreih5ixc6kvhdy2di5biogvneul6lptuxeb3c5aiqtgpfg3af5b3ihe", cid"bafkreihybide7eiho4n7ks4vhiycwrrdkl37vfwld4svswhaynx26arl3i", cid"bafkreiejji6gwkcsbwlfhdw6gskt2rfe7gvojaom7uxly3ocqe5zwlvqna", cid"bafkreic7rmmd2jnap2mz2gpeoc3f24csf4pdymejq3xut2q7msfjezi5k4", cid"bafkreie4p7jrsnvplp6n7zgy5q2eaac4auimu2uigvvmequqkyro5fvgia")
+    global-put text("target-protocols")
+    jump text("parse-fixed")
 .label text("target-v1")
-    op13 cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq"
-    op5 text("target-profile")
-    op13 cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm"
-    op5 text("target-descriptor")
-    op13 cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy"
-    op5 text("target-instruction")
-    op13 cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe"
-    op5 text("target-control")
-    op13 list(cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq", cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm", cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy", cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe", cid"bafkreiclf56k5nwfe7jllhkhf2yemza27aq2ubc6zv3q4saqp55qepilam", cid"bafkreid5apysf4a4mphly3wrjp3y6lzyct7bxi3qrs77s6v2drv7bgo23e", cid"bafkreie2jxvs6uivla53lbe74idipvf5pdu4ktvl6aetjija5xcyqo2hj4", cid"bafkreighahqju2inuezixocyjn32la36rnuifxjit5oouw27q6hxi5afay", cid"bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm")
-    op5 text("target-protocols")
-    op16 text("parse-fixed")
+    constant cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq"
+    global-put text("target-profile")
+    constant cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm"
+    global-put text("target-descriptor")
+    constant cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy"
+    global-put text("target-instruction")
+    constant cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe"
+    global-put text("target-control")
+    constant list(cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq", cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm", cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy", cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe", cid"bafkreiclf56k5nwfe7jllhkhf2yemza27aq2ubc6zv3q4saqp55qepilam", cid"bafkreid5apysf4a4mphly3wrjp3y6lzyct7bxi3qrs77s6v2drv7bgo23e", cid"bafkreie2jxvs6uivla53lbe74idipvf5pdu4ktvl6aetjija5xcyqo2hj4", cid"bafkreighahqju2inuezixocyjn32la36rnuifxjit5oouw27q6hxi5afay", cid"bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm")
+    global-put text("target-protocols")
+    jump text("parse-fixed")
 .label text("parse-fixed")
-    op15 text("lines")
-    op13 i64(1)
-    op27
-    op13 text("")
-    op11
-    op14 text("assert-1")
-    op15 text("invalid-source")
+    global-get text("lines")
+    constant i64(1)
+    list-get
+    constant text("")
+    equal
+    branch-if text("assert-1")
+    global-get text("invalid-source")
 .label text("assert-1")
-    op15 text("lines")
-    op13 i64(2)
-    op27
-    op13 text(".profile cid\"")
-    op0
-    op13 text("\"")
-    op20
-    op7
-    op5 text("profile")
-    op15 text("profile")
-    op15 text("target-profile")
-    op11
-    op14 text("assert-2")
-    op15 text("invalid-source")
+    global-get text("lines")
+    constant i64(2)
+    list-get
+    constant text(".profile cid\"")
+    text-strip-prefix
+    constant text("\"")
+    text-strip-suffix
+    cid-parse
+    global-put text("profile")
+    global-get text("profile")
+    global-get text("target-profile")
+    equal
+    branch-if text("assert-2")
+    global-get text("invalid-source")
 .label text("assert-2")
-    op15 text("lines")
-    op13 i64(3)
-    op27
-    op13 text(".environment cid\"")
-    op0
-    op13 text("\"")
-    op20
-    op7
-    op5 text("environment")
-    op15 text("lines")
-    op13 i64(4)
-    op27
-    op13 text(".static cid\"")
-    op0
-    op13 text("\"")
-    op20
-    op7
-    op5 text("static")
-    op15 text("lines")
-    op13 i64(5)
-    op27
-    op13 text(".entry @")
-    op0
-    op12
-    op5 text("entry-index")
-    op23
-    op5 text("capabilities")
-    op23
-    op5 text("modules")
-    op13 i64(6)
-    op5 text("i")
+    global-get text("lines")
+    constant i64(3)
+    list-get
+    constant text(".environment cid\"")
+    text-strip-prefix
+    constant text("\"")
+    text-strip-suffix
+    cid-parse
+    global-put text("environment")
+    global-get text("lines")
+    constant i64(4)
+    list-get
+    constant text(".static cid\"")
+    text-strip-prefix
+    constant text("\"")
+    text-strip-suffix
+    cid-parse
+    global-put text("static")
+    global-get text("lines")
+    constant i64(5)
+    list-get
+    constant text(".entry @")
+    text-strip-prefix
+    decimal-parse
+    global-put text("entry-index")
+    list-new
+    global-put text("capabilities")
+    list-new
+    global-put text("modules")
+    list-new
+    global-put text("import-aliases")
+    constant i64(6)
+    global-put text("i")
 .label text("header-loop")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text(".capability cid\"")
-    op25
-    op14 text("header-capability")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text(".import op")
-    op25
-    op14 text("header-import")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text("")
-    op11
-    op14 text("assert-3")
-    op15 text("invalid-source")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text(".capability cid\"")
+    text-prefix
+    branch-if text("header-capability")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text(".import ")
+    text-prefix
+    branch-if text("header-import")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text("")
+    equal
+    branch-if text("assert-3")
+    global-get text("invalid-source")
 .label text("assert-3")
-    op15 text("i")
-    op13 i64(1)
-    op3
-    op5 text("i")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text(".text")
-    op11
-    op14 text("assert-4")
-    op15 text("invalid-source")
+    global-get text("i")
+    constant i64(1)
+    int-add
+    global-put text("i")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text(".text")
+    equal
+    branch-if text("assert-4")
+    global-get text("invalid-source")
 .label text("assert-4")
-    op15 text("i")
-    op13 i64(1)
-    op3
-    op5 text("i")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text("")
-    op11
-    op14 text("assert-5")
-    op15 text("invalid-source")
+    global-get text("i")
+    constant i64(1)
+    int-add
+    global-put text("i")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text("")
+    equal
+    branch-if text("assert-5")
+    global-get text("invalid-source")
 .label text("assert-5")
-    op15 text("i")
-    op13 i64(1)
-    op3
-    op5 text("i")
-    op15 text("line-count")
-    op13 i64(1)
-    op31
-    op5 text("text-end")
-    op15 text("capabilities")
-    op15 text("capabilities")
-    op32
-    op24
-    op11
-    op14 text("assert-6")
-    op15 text("invalid-source")
+    global-get text("i")
+    constant i64(1)
+    int-add
+    global-put text("i")
+    global-get text("line-count")
+    constant i64(1)
+    int-sub
+    global-put text("text-end")
+    global-get text("capabilities")
+    global-get text("capabilities")
+    list-sort
+    list-unique
+    equal
+    branch-if text("assert-6")
+    global-get text("invalid-source")
 .label text("assert-6")
-    op15 text("modules")
-    op15 text("modules")
-    op32
-    op24
-    op11
-    op14 text("assert-7")
-    op15 text("invalid-source")
+    global-get text("modules")
+    global-get text("modules")
+    list-sort
+    list-unique
+    equal
+    branch-if text("assert-7")
+    global-get text("invalid-source")
 .label text("assert-7")
-    op16 text("text-check")
+    global-get text("import-aliases")
+    list-len
+    global-get text("import-aliases")
+    list-sort
+    list-unique
+    list-len
+    equal
+    branch-if text("import-aliases-unique")
+    global-get text("invalid-source")
+.label text("import-aliases-unique")
+    jump text("text-check")
 .label text("header-capability")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text(".capability cid\"")
-    op0
-    op13 text("\"")
-    op20
-    op7
-    op15 text("capabilities")
-    op21
-    op1
-    op5 text("capabilities")
-    op15 text("i")
-    op13 i64(1)
-    op3
-    op5 text("i")
-    op16 text("header-loop")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text(".capability cid\"")
+    text-strip-prefix
+    constant text("\"")
+    text-strip-suffix
+    cid-parse
+    global-get text("capabilities")
+    swap
+    list-append
+    global-put text("capabilities")
+    global-get text("i")
+    constant i64(1)
+    int-add
+    global-put text("i")
+    jump text("header-loop")
 .label text("header-import")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text(".import op")
-    op0
-    op13 text("\"")
-    op20
-    op13 text(" = cid\"")
-    op10
-    op5 text("import-parts")
-    op15 text("import-parts")
-    op33
-    op13 i64(2)
-    op11
-    op14 text("assert-8")
-    op15 text("invalid-source")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text(".import ")
+    text-strip-prefix
+    constant text("\"")
+    text-strip-suffix
+    constant text(" = cid\"")
+    text-split
+    global-put text("import-parts")
+    global-get text("import-parts")
+    list-len
+    constant i64(2)
+    equal
+    branch-if text("assert-8")
+    global-get text("invalid-source")
 .label text("assert-8")
-    op15 text("import-parts")
-    op13 i64(0)
-    op27
-    op12
-    op15 text("modules")
-    op33
-    op11
-    op14 text("assert-9")
-    op15 text("invalid-source")
-.label text("assert-9")
-    op15 text("import-parts")
-    op13 i64(1)
-    op27
-    op7
-    op15 text("modules")
-    op21
-    op1
-    op5 text("modules")
-    op15 text("i")
-    op13 i64(1)
-    op3
-    op5 text("i")
-    op16 text("header-loop")
+    global-get text("import-parts")
+    constant i64(0)
+    list-get
+    global-get text("import-aliases")
+    swap
+    list-append
+    global-put text("import-aliases")
+    global-get text("import-parts")
+    constant i64(1)
+    list-get
+    cid-parse
+    global-get text("modules")
+    swap
+    list-append
+    global-put text("modules")
+    global-get text("i")
+    constant i64(1)
+    int-add
+    global-put text("i")
+    jump text("header-loop")
 .label text("text-check")
-    op15 text("i")
-    op15 text("text-end")
-    op2
-    op13 i64(-1)
-    op11
-    op14 text("text-body")
-    op16 text("build-start")
+    global-get text("i")
+    global-get text("text-end")
+    compare
+    constant i64(-1)
+    equal
+    branch-if text("text-body")
+    jump text("build-start")
 .label text("text-body")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text(".label text(")
-    op25
-    op14 text("text-label")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text("    ")
-    op0
-    op5 text("instruction-text")
-    op15 text("instruction-text")
-    op13 text(" ")
-    op29
-    op5 text("separator")
-    op15 text("separator")
-    op13 i64(-1)
-    op11
-    op14 text("instruction-no-operands")
-    op15 text("instruction-text")
-    op13 i64(0)
-    op15 text("separator")
-    op8
-    op5 text("alias")
-    op15 text("instruction-text")
-    op15 text("separator")
-    op13 i64(1)
-    op3
-    op15 text("instruction-text")
-    op17
-    op8
-    op6
-    op5 text("operands")
-    op16 text("instruction-parsed")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text(".label text(")
+    text-prefix
+    branch-if text("text-label")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text("    ")
+    text-strip-prefix
+    global-put text("instruction-text")
+    global-get text("instruction-text")
+    constant text(" ")
+    text-find
+    global-put text("separator")
+    global-get text("separator")
+    constant i64(-1)
+    equal
+    branch-if text("instruction-no-operands")
+    global-get text("instruction-text")
+    constant i64(0)
+    global-get text("separator")
+    text-slice
+    global-put text("alias")
+    global-get text("instruction-text")
+    global-get text("separator")
+    constant i64(1)
+    int-add
+    global-get text("instruction-text")
+    text-len
+    text-slice
+    values-source-parse
+    global-put text("operands")
+    jump text("instruction-parsed")
 .label text("instruction-no-operands")
-    op15 text("instruction-text")
-    op5 text("alias")
-    op23
-    op5 text("operands")
+    global-get text("instruction-text")
+    global-put text("alias")
+    list-new
+    global-put text("operands")
 .label text("instruction-parsed")
-    op15 text("modules")
-    op15 text("alias")
-    op13 text("op")
-    op0
-    op12
-    op27
-    op5 text("instruction-opcode")
-    op23
-    op15 text("instruction-opcode")
-    op1
-    op15 text("operands")
-    op1
-    op15 text("instructions")
-    op21
-    op1
-    op5 text("instructions")
-    op15 text("i")
-    op13 i64(1)
-    op3
-    op5 text("i")
-    op16 text("text-check")
+    constant i64(-1)
+    global-put text("alias-index")
+    constant i64(0)
+    global-put text("k")
+.label text("alias-search-check")
+    global-get text("k")
+    global-get text("import-aliases")
+    list-len
+    compare
+    constant i64(-1)
+    equal
+    branch-if text("alias-search-body")
+    jump text("alias-search-done")
+.label text("alias-search-body")
+    global-get text("import-aliases")
+    global-get text("k")
+    list-get
+    global-get text("alias")
+    equal
+    branch-if text("alias-search-found")
+    global-get text("k")
+    constant i64(1)
+    int-add
+    global-put text("k")
+    jump text("alias-search-check")
+.label text("alias-search-found")
+    global-get text("k")
+    global-put text("alias-index")
+.label text("alias-search-done")
+    global-get text("alias-index")
+    constant i64(-1)
+    equal
+    branch-if text("alias-search-missing")
+    global-get text("modules")
+    global-get text("alias-index")
+    list-get
+    global-put text("instruction-opcode")
+    list-new
+    global-get text("instruction-opcode")
+    list-append
+    global-get text("operands")
+    list-append
+    global-get text("instructions")
+    swap
+    list-append
+    global-put text("instructions")
+    global-get text("i")
+    constant i64(1)
+    int-add
+    global-put text("i")
+    jump text("text-check")
+.label text("alias-search-missing")
+    global-get text("invalid-source")
 .label text("text-label")
-    op15 text("lines")
-    op15 text("i")
-    op27
-    op13 text(".label text(")
-    op0
-    op13 text(")")
-    op20
-    op26
-    op5 text("label-name")
-    op23
-    op15 text("label-name")
-    op1
-    op15 text("instructions")
-    op33
-    op1
-    op15 text("labels")
-    op21
-    op1
-    op5 text("labels")
-    op15 text("i")
-    op13 i64(1)
-    op3
-    op5 text("i")
-    op16 text("text-check")
+    global-get text("lines")
+    global-get text("i")
+    list-get
+    constant text(".label text(")
+    text-strip-prefix
+    constant text(")")
+    text-strip-suffix
+    json-unquote
+    global-put text("label-name")
+    list-new
+    global-get text("label-name")
+    list-append
+    global-get text("instructions")
+    list-len
+    list-append
+    global-get text("labels")
+    swap
+    list-append
+    global-put text("labels")
+    global-get text("i")
+    constant i64(1)
+    int-add
+    global-put text("i")
+    jump text("text-check")
 .label text("build-start")
-    op23
-    op5 text("blocks")
-    op23
-    op5 text("events")
-    op13 null
-    op5 text("previous")
-    op13 i64(0)
-    op5 text("j")
+    list-new
+    global-put text("blocks")
+    list-new
+    global-put text("events")
+    constant null
+    global-put text("previous")
+    constant i64(0)
+    global-put text("j")
 .label text("event-check")
-    op15 text("j")
-    op15 text("instructions")
-    op33
-    op2
-    op13 i64(-1)
-    op11
-    op14 text("event-body")
-    op16 text("control-start")
+    global-get text("j")
+    global-get text("instructions")
+    list-len
+    compare
+    constant i64(-1)
+    equal
+    branch-if text("event-body")
+    jump text("control-start")
 .label text("event-body")
-    op15 text("instructions")
-    op15 text("j")
-    op27
-    op5 text("current-instruction")
-    op15 text("current-instruction")
-    op13 i64(0)
-    op27
-    op5 text("current-opcode")
-    op15 text("current-instruction")
-    op13 i64(1)
-    op27
-    op5 text("current-operands")
-    op23
-    op5 text("encoded-operands")
-    op13 i64(0)
-    op5 text("k")
+    global-get text("instructions")
+    global-get text("j")
+    list-get
+    global-put text("current-instruction")
+    global-get text("current-instruction")
+    constant i64(0)
+    list-get
+    global-put text("current-opcode")
+    global-get text("current-instruction")
+    constant i64(1)
+    list-get
+    global-put text("current-operands")
+    list-new
+    global-put text("encoded-operands")
+    constant i64(0)
+    global-put text("k")
 .label text("operand-check")
-    op15 text("k")
-    op15 text("current-operands")
-    op33
-    op2
-    op13 i64(-1)
-    op11
-    op14 text("operand-body")
-    op16 text("operand-done")
+    global-get text("k")
+    global-get text("current-operands")
+    list-len
+    compare
+    constant i64(-1)
+    equal
+    branch-if text("operand-body")
+    jump text("operand-done")
 .label text("operand-body")
-    op15 text("current-operands")
-    op15 text("k")
-    op27
-    op18
-    op15 text("encoded-operands")
-    op21
-    op1
-    op5 text("encoded-operands")
-    op15 text("k")
-    op13 i64(1)
-    op3
-    op5 text("k")
-    op16 text("operand-check")
+    global-get text("current-operands")
+    global-get text("k")
+    list-get
+    value-encode
+    global-get text("encoded-operands")
+    swap
+    list-append
+    global-put text("encoded-operands")
+    global-get text("k")
+    constant i64(1)
+    int-add
+    global-put text("k")
+    jump text("operand-check")
 .label text("operand-done")
-    op15 text("encoded-operands")
-    op30
-    op5 text("operand-bytes")
-    op15 text("previous")
-    op9
-    op5 text("previous-bytes")
-    op15 text("current-opcode")
-    op9
-    op5 text("opcode-bytes")
-    op23
-    op15 text("previous-bytes")
-    op1
-    op15 text("opcode-bytes")
-    op1
-    op15 text("operand-bytes")
-    op1
-    op5 text("event-slots")
-    op15 text("target-instruction")
-    op15 text("event-slots")
-    op19
-    op5 text("event-block")
-    op15 text("event-block")
-    op13 i64(0)
-    op27
-    op5 text("event-cid")
-    op15 text("event-cid")
-    op15 text("events")
-    op21
-    op1
-    op5 text("events")
-    op15 text("event-block")
-    op15 text("blocks")
-    op21
-    op1
-    op5 text("blocks")
-    op15 text("event-cid")
-    op5 text("previous")
-    op15 text("j")
-    op13 i64(1)
-    op3
-    op5 text("j")
-    op16 text("event-check")
+    global-get text("encoded-operands")
+    cbor-array
+    global-put text("operand-bytes")
+    global-get text("previous")
+    cbor-encode
+    global-put text("previous-bytes")
+    global-get text("current-opcode")
+    cbor-encode
+    global-put text("opcode-bytes")
+    list-new
+    global-get text("previous-bytes")
+    list-append
+    global-get text("opcode-bytes")
+    list-append
+    global-get text("operand-bytes")
+    list-append
+    global-put text("event-slots")
+    global-get text("target-instruction")
+    global-get text("event-slots")
+    grid-envelope
+    global-put text("event-block")
+    global-get text("event-block")
+    constant i64(0)
+    list-get
+    global-put text("event-cid")
+    global-get text("event-cid")
+    global-get text("events")
+    swap
+    list-append
+    global-put text("events")
+    global-get text("event-block")
+    global-get text("blocks")
+    swap
+    list-append
+    global-put text("blocks")
+    global-get text("event-cid")
+    global-put text("previous")
+    global-get text("j")
+    constant i64(1)
+    int-add
+    global-put text("j")
+    jump text("event-check")
 .label text("control-start")
-    op15 text("labels")
-    op32
-    op5 text("sorted-labels")
-    op15 text("sorted-labels")
-    op24
-    op5 text("unique-labels")
-    op15 text("sorted-labels")
-    op33
-    op15 text("unique-labels")
-    op33
-    op11
-    op14 text("assert-10")
-    op15 text("invalid-source")
+    global-get text("labels")
+    list-sort
+    global-put text("sorted-labels")
+    global-get text("sorted-labels")
+    list-unique
+    global-put text("unique-labels")
+    global-get text("sorted-labels")
+    list-len
+    global-get text("unique-labels")
+    list-len
+    equal
+    branch-if text("assert-10")
+    global-get text("invalid-source")
 .label text("assert-10")
-    op23
-    op5 text("control-records")
-    op13 i64(0)
-    op5 text("j")
+    list-new
+    global-put text("control-records")
+    constant i64(0)
+    global-put text("j")
 .label text("control-check")
-    op15 text("j")
-    op15 text("unique-labels")
-    op33
-    op2
-    op13 i64(-1)
-    op11
-    op14 text("control-body")
-    op16 text("control-done")
+    global-get text("j")
+    global-get text("unique-labels")
+    list-len
+    compare
+    constant i64(-1)
+    equal
+    branch-if text("control-body")
+    jump text("control-done")
 .label text("control-body")
-    op15 text("unique-labels")
-    op15 text("j")
-    op27
-    op5 text("current-label")
-    op23
-    op15 text("current-label")
-    op13 i64(0)
-    op27
-    op1
-    op15 text("events")
-    op15 text("current-label")
-    op13 i64(1)
-    op27
-    op27
-    op1
-    op15 text("control-records")
-    op21
-    op1
-    op5 text("control-records")
-    op15 text("j")
-    op13 i64(1)
-    op3
-    op5 text("j")
-    op16 text("control-check")
+    global-get text("unique-labels")
+    global-get text("j")
+    list-get
+    global-put text("current-label")
+    list-new
+    global-get text("current-label")
+    constant i64(0)
+    list-get
+    list-append
+    global-get text("events")
+    global-get text("current-label")
+    constant i64(1)
+    list-get
+    list-get
+    list-append
+    global-get text("control-records")
+    swap
+    list-append
+    global-put text("control-records")
+    global-get text("j")
+    constant i64(1)
+    int-add
+    global-put text("j")
+    jump text("control-check")
 .label text("control-done")
-    op15 text("target-profile")
-    op9
-    op5 text("profile-bytes")
-    op15 text("control-records")
-    op9
-    op5 text("control-record-bytes")
-    op23
-    op15 text("profile-bytes")
-    op1
-    op15 text("control-record-bytes")
-    op1
-    op5 text("control-slots")
-    op15 text("target-control")
-    op15 text("control-slots")
-    op19
-    op5 text("control-block")
-    op15 text("control-block")
-    op15 text("blocks")
-    op21
-    op1
-    op5 text("blocks")
-    op15 text("control-block")
-    op13 i64(0)
-    op27
-    op5 text("control-cid")
-    op15 text("events")
-    op15 text("entry-index")
-    op27
-    op5 text("entry-cid")
-    op15 text("events")
-    op15 text("events")
-    op33
-    op13 i64(1)
-    op31
-    op27
-    op5 text("head-cid")
-    op15 text("target-profile")
-    op9
-    op5 text("target-profile-bytes")
-    op15 text("environment")
-    op9
-    op5 text("environment-bytes")
-    op15 text("head-cid")
-    op9
-    op5 text("head-cid-bytes")
-    op15 text("entry-cid")
-    op9
-    op5 text("entry-cid-bytes")
-    op15 text("static")
-    op9
-    op5 text("static-bytes")
-    op15 text("control-cid")
-    op9
-    op5 text("control-cid-bytes")
-    op15 text("modules")
-    op9
-    op5 text("modules-bytes")
-    op15 text("capabilities")
-    op9
-    op5 text("capabilities-bytes")
-    op23
-    op15 text("target-profile-bytes")
-    op1
-    op15 text("environment-bytes")
-    op1
-    op15 text("head-cid-bytes")
-    op1
-    op15 text("entry-cid-bytes")
-    op1
-    op15 text("static-bytes")
-    op1
-    op15 text("control-cid-bytes")
-    op1
-    op15 text("modules-bytes")
-    op1
-    op15 text("capabilities-bytes")
-    op1
-    op5 text("descriptor-slots")
-    op15 text("target-descriptor")
-    op15 text("descriptor-slots")
-    op19
-    op5 text("descriptor-block")
-    op15 text("descriptor-block")
-    op15 text("blocks")
-    op21
-    op1
-    op5 text("blocks")
-    op15 text("descriptor-block")
-    op13 i64(0)
-    op27
-    op5 text("descriptor-cid")
-    op15 text("blocks")
-    op32
-    op5 text("blocks")
-    op15 text("target-protocols")
-    op15 text("modules")
-    op28
-    op15 text("capabilities")
-    op28
-    op15 text("environment")
-    op1
-    op15 text("static")
-    op1
-    op32
-    op24
-    op5 text("required")
-    op23
-    op15 text("descriptor-cid")
-    op1
-    op15 text("head-cid")
-    op1
-    op15 text("entry-cid")
-    op1
-    op15 text("control-cid")
-    op1
-    op15 text("events")
-    op1
-    op5 text("image")
-    op23
-    op15 text("image")
-    op1
-    op15 text("blocks")
-    op1
-    op15 text("required")
-    op1
-    op5 text("result")
-    op15 text("result")
+    global-get text("target-profile")
+    cbor-encode
+    global-put text("profile-bytes")
+    global-get text("control-records")
+    cbor-encode
+    global-put text("control-record-bytes")
+    list-new
+    global-get text("profile-bytes")
+    list-append
+    global-get text("control-record-bytes")
+    list-append
+    global-put text("control-slots")
+    global-get text("target-control")
+    global-get text("control-slots")
+    grid-envelope
+    global-put text("control-block")
+    global-get text("control-block")
+    global-get text("blocks")
+    swap
+    list-append
+    global-put text("blocks")
+    global-get text("control-block")
+    constant i64(0)
+    list-get
+    global-put text("control-cid")
+    global-get text("events")
+    global-get text("entry-index")
+    list-get
+    global-put text("entry-cid")
+    global-get text("events")
+    global-get text("events")
+    list-len
+    constant i64(1)
+    int-sub
+    list-get
+    global-put text("head-cid")
+    global-get text("target-profile")
+    cbor-encode
+    global-put text("target-profile-bytes")
+    global-get text("environment")
+    cbor-encode
+    global-put text("environment-bytes")
+    global-get text("head-cid")
+    cbor-encode
+    global-put text("head-cid-bytes")
+    global-get text("entry-cid")
+    cbor-encode
+    global-put text("entry-cid-bytes")
+    global-get text("static")
+    cbor-encode
+    global-put text("static-bytes")
+    global-get text("control-cid")
+    cbor-encode
+    global-put text("control-cid-bytes")
+    global-get text("modules")
+    cbor-encode
+    global-put text("modules-bytes")
+    global-get text("capabilities")
+    cbor-encode
+    global-put text("capabilities-bytes")
+    list-new
+    global-get text("target-profile-bytes")
+    list-append
+    global-get text("environment-bytes")
+    list-append
+    global-get text("head-cid-bytes")
+    list-append
+    global-get text("entry-cid-bytes")
+    list-append
+    global-get text("static-bytes")
+    list-append
+    global-get text("control-cid-bytes")
+    list-append
+    global-get text("modules-bytes")
+    list-append
+    global-get text("capabilities-bytes")
+    list-append
+    global-put text("descriptor-slots")
+    global-get text("target-descriptor")
+    global-get text("descriptor-slots")
+    grid-envelope
+    global-put text("descriptor-block")
+    global-get text("descriptor-block")
+    global-get text("blocks")
+    swap
+    list-append
+    global-put text("blocks")
+    global-get text("descriptor-block")
+    constant i64(0)
+    list-get
+    global-put text("descriptor-cid")
+    global-get text("blocks")
+    list-sort
+    global-put text("blocks")
+    global-get text("target-protocols")
+    global-get text("modules")
+    list-concat
+    global-get text("capabilities")
+    list-concat
+    global-get text("environment")
+    list-append
+    global-get text("static")
+    list-append
+    list-sort
+    list-unique
+    global-put text("required")
+    list-new
+    global-get text("descriptor-cid")
+    list-append
+    global-get text("head-cid")
+    list-append
+    global-get text("entry-cid")
+    list-append
+    global-get text("control-cid")
+    list-append
+    global-get text("events")
+    list-append
+    global-put text("image")
+    list-new
+    global-get text("image")
+    list-append
+    global-get text("blocks")
+    list-append
+    global-get text("required")
+    list-append
+    global-put text("result")
+    global-get text("result")

@@ -86,7 +86,8 @@ func TestGridAssemblyPreservesProgramIdentityAndValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(source)
-	if strings.Contains(text, ".import opcode") || !strings.Contains(text, ".import op0 = cid\"") {
+	if strings.Contains(text, ".import op0") || !strings.Contains(text, ".import constant = cid\"") ||
+		!strings.Contains(text, ".import branch-if = cid\"") {
 		t.Fatalf("unexpected import syntax:\n%s", text)
 	}
 	if !strings.HasSuffix(text, "\n") || strings.HasSuffix(text, "\n\n") {
@@ -130,6 +131,44 @@ func TestGridAssemblyPreservesProgramIdentityAndValues(t *testing.T) {
 	assertMachineError(t, err, ErrorCorruptBlock)
 	_, err = AssembleText(ctx, cas.NewMemory(), source)
 	assertMachineError(t, err, ErrorMissingBlock)
+}
+
+func TestGridAssemblyDisambiguatesDuplicateOpcodeNames(t *testing.T) {
+	ctx, store, builtins, _ := testMachineStore(t)
+	secondConstant, err := putOpcodeModule(ctx, store, builtins.Protocols, opcodeModule{
+		Profile: builtins.Protocols.Profile, Name: "constant",
+		OperandTypes: []string{"any"}, Effect: "pure", Fuel: 2,
+		Body: moduleBody{Operation: "push-operand"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	image, err := Assemble(ctx, store, Assembly{
+		Environment: builtins.Protocols.Environment, StaticData: builtins.StaticData,
+		Instructions: []Instruction{
+			{Opcode: builtins.Constant, Operands: []Value{Int(1)}},
+			{Opcode: secondConstant, Operands: []Value{Int(2)}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := Disassemble(ctx, store, image.Descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	if !strings.Contains(text, ".import constant = cid\"") ||
+		!strings.Contains(text, ".import constant.2 = cid\"") {
+		t.Fatalf("duplicate opcode names were not disambiguated:\n%s", text)
+	}
+	reassembled, err := AssembleText(ctx, store, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reassembled.Descriptor.Equals(image.Descriptor) {
+		t.Fatalf("descriptor = %s, want %s", reassembled.Descriptor, image.Descriptor)
+	}
 }
 
 func TestGridAssemblyAuthoredConveniences(t *testing.T) {

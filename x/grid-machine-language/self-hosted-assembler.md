@@ -9,8 +9,8 @@ image. The assembler is an ordinary predecessor-linked v1 program.
 Its exact identities are pinned:
 
 ```text
-source      bafkreihcrx3bkqveq3gnnmbszi7m6zetwpmhr4abgu7bluc5icylfaws3y
-descriptor  bagtsaera64umo3c2gjm4uc47atofrpi3yf2hzrmlgoc56xue43btzlit4nea
+source      bafkreiay5m6kd3dnicet5xknnbtyzkdcemhdah3pnjzvb6aiafxh2lekge
+descriptor  bagtsaeraewjuro4ufav6ntxgl2iusk4aqdkyrks2mauoxfr7na6vdwwikuga
 ```
 
 [`grid-assembler-v1.gridasm`](grid-assembler-v1.gridasm) is the maintained
@@ -114,3 +114,21 @@ program closure before loading the descriptor in a fresh store.
 CAR is derived transport. CAS remains in the generation path because exact
 object identity, dependency separation, validation, reuse, and fixed-point
 comparison all operate on blocks before a transport container exists.
+
+## Where the referenced blocks live
+
+The checked-in `.gridasm` file contains addresses, not the addressed bytes.
+In the current reference implementation, `BootstrapV1` deterministically
+constructs the protocol, static-data, and opcode-module blocks and writes them
+to the `Store` supplied by its caller. Tests and examples supply
+`internal/cas.Memory`, so those blocks exist only in process memory. Protocol
+text also has checked-in Markdown source, but opcode-module envelopes are not
+currently checked in as individual block files.
+
+`WriteAssemblyCARv2` can persist a validated generated-plus-required closure
+to a caller-selected CARv2 file. This repository does not yet check in such a
+bootstrap archive or a persistent block directory. Consequently, a checkout
+contains the authoritative assembler text but still relies on the Go
+bootstrap to materialize its imported blocks. A checked-in, verified bootstrap
+CAR is the natural next step if the assembler must bootstrap from stored blocks
+without reconstructing them in Go.

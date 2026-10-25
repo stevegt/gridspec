@@ -308,8 +308,21 @@ func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, 
 		return nil, machineError(ErrorInvalidProgram, descriptor, "entry is outside selected ancestry")
 	}
 	aliases := make(map[string]string, len(machine.descriptor.Modules))
-	for index, module := range machine.descriptor.Modules {
-		aliases[module.String()] = fmt.Sprintf("op%d", index)
+	usedAliases := make(map[string]bool, len(machine.descriptor.Modules))
+	for _, moduleCID := range machine.descriptor.Modules {
+		module, found := machine.modules[moduleCID.String()]
+		if !found {
+			return nil, machineError(ErrorUnsupportedOpcode, moduleCID, "imported module is absent")
+		}
+		if !isAssemblyIdentifier(module.Name) {
+			return nil, machineError(ErrorInvalidProgram, moduleCID, "opcode name %q is not an assembly identifier", module.Name)
+		}
+		alias := module.Name
+		for suffix := 2; usedAliases[alias]; suffix++ {
+			alias = fmt.Sprintf("%s.%d", module.Name, suffix)
+		}
+		usedAliases[alias] = true
+		aliases[moduleCID.String()] = alias
 	}
 	labels := make(map[int][]string)
 	for name, target := range machine.control {
@@ -343,9 +356,9 @@ func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, 
 		output.WriteString(renderAssemblyCID(capability))
 		output.WriteByte('\n')
 	}
-	for index, module := range machine.descriptor.Modules {
-		output.WriteString(".import op")
-		output.WriteString(strconv.Itoa(index))
+	for _, module := range machine.descriptor.Modules {
+		output.WriteString(".import ")
+		output.WriteString(aliases[module.String()])
 		output.WriteString(" = ")
 		output.WriteString(renderAssemblyCID(module))
 		output.WriteByte('\n')

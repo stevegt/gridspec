@@ -159,7 +159,8 @@ source. It:
 
 - emits the singleton directives in fixed order;
 - orders capability and module CIDs by complete CID bytes;
-- assigns module aliases `op0`, `op1`, and so on in that order;
+- uses each opcode module's declared name as its alias, adding a deterministic
+  numeric suffix only when two imported modules declare the same name;
 - emits entry as an instruction ordinal;
 - emits labels in instruction order, then UTF-8 byte order at each target;
 - emits canonical decimal, JSON, hexadecimal, and CID forms;
