@@ -5,7 +5,14 @@ Status: experimental design; non-normative.
 This document explores a future language and execution model. It does not
 change GridSpec Version 1, any frozen protocol under `protocols/`, or the
 authority model in [`docs/architecture.md`](../../docs/architecture.md).
-Examples use illustrative shapes rather than assigned protocol CIDs.
+Examples use illustrative shapes unless they explicitly refer to the
+experimental v0 profile under this directory.
+
+This document concentrates on source environments, portable program images,
+and the deterministic machine transition boundary. The companion
+[`durable-runtime.md`](durable-runtime.md) extends that substrate into durable
+programs that wait for human-scale events and cooperate across autonomous
+people, organizations, and machines.
 
 ## Purpose
 
@@ -306,7 +313,10 @@ Candidate portable forms include:
 - compact custom Grid bytecode; and
 - restricted WebAssembly with only capability-mediated host imports.
 
-The experiment does not choose among them. Regardless of representation, the
+The experimental v0 reference kernel chooses a deliberately narrow typed-CBOR
+AST so the transition semantics can be exercised. That choice does not select
+a production representation; a later bakeoff can run the same vectors against
+compact bytecode and restricted WebAssembly. Regardless of representation, the
 portable form is authoritative. An unrestricted host ABI would reintroduce
 ambient filesystem, network, clock, randomness, and process authority and is
 therefore outside this model.
@@ -331,6 +341,13 @@ module's observable machine semantics.
 
 A program run has one accepted, predecessor-linked run/state timeline. There is
 no second execution timeline containing the same information.
+
+Here, "accepted" is always relative to the agent controlling that timeline,
+and "run owner" below means that local controlling agent. It does not imply a
+single global owner or a universally accepted run head. Several autonomous
+agents may retain causally linked local timelines and derive different views of
+one cooperation, as described in
+[`durable-runtime.md`](durable-runtime.md).
 
 Each transition event records enough evidence to explain one accepted machine
 advance:
@@ -362,12 +379,16 @@ links those roots and explains why a run moved between them. Consequently:
 
 The projections are derived views, not separate authorities.
 
-The genesis transition selects an exact run-context CID. Effect requests bind
-that context so verification and resumption refer to the original intended
-effect. A deliberately fresh effectful execution selects a new run context even
-when its program, initial state, and ordinary inputs are otherwise identical.
-Whether run context is represented by an authored launch message, an explicit
-nonce-bearing object, or another exact event remains unresolved.
+The genesis transition selects an exact run-context CID. Each attempted step
+also has a transition-context CID, normally the previous accepted transition
+event or the launch identity for the first step. Effect requests bind both.
+Verification replay of one attempted step reuses both identities, while a later
+visit to the same instruction after a loop has a different transition context
+and therefore represents a new intended effect. A deliberately fresh execution
+selects a new run context even when its program, initial state, and ordinary
+inputs are otherwise identical. Whether run context is represented by an
+authored launch message, an explicit nonce-bearing object, or another exact
+event remains unresolved.
 
 ## Program Counter And Continuation
 
@@ -380,6 +401,8 @@ carried by its enclosing run event:
 
 ```text
 program-descriptor CID
+run-context CID
+transition-context CID
 current or resume program-event CID
 captured immutable environment/state CID
 optional pending effect-request CID
@@ -401,9 +424,10 @@ The abstract machine transition is:
 step(
     machine-profile-CID,
     program-descriptor-CID,
+    run-context-CID,
+    transition-context-CID,
     current-program-event-CID,
     state-CID,
-    input-CID,
     budget-CID
 ) ->
     Continue(
@@ -434,6 +458,25 @@ step(
         budget-receipt-CID
     )
 ```
+
+Resuming a durable suspension is a distinct operation:
+
+```text
+resume(
+    machine-profile-CID,
+    program-descriptor-CID,
+    run-context-CID,
+    continuation-CID,
+    observation-CID-or-null,
+    budget-CID
+) -> Continue | Await | Halt | Trap | Exhausted
+```
+
+An effect continuation requires an observation that names its pending request.
+An exhausted continuation requires no observation and retries the unexecuted
+instruction under the supplied budget and retained transition context.
+Separating these operations prevents an effect observation from being mistaken
+for ordinary step input and makes dynamic effect identity explicit.
 
 For a pure instruction, the same exact inputs under the same machine profile
 produce the same result. A practical runtime may execute several pure
@@ -523,10 +566,10 @@ approval. Reusing program bytes does not imply reusing the earlier run context
 or effect authorization.
 
 The effect-request CID is the stable reconciliation key for one intended
-effect in one run context. Exactly-once behavior cannot be assumed across a
-crash and an external system that supplies neither idempotency nor readback.
-The run must represent requested, attempted, observed, uncertain, and
-reconciled outcomes honestly.
+effect at one transition context within one run. Exactly-once behavior cannot
+be assumed across a crash and an external system that supplies neither
+idempotency nor readback. The run must represent requested, attempted,
+observed, uncertain, and reconciled outcomes honestly.
 
 ## Capability Promises, Budgets, And Receipts
 
@@ -772,18 +815,43 @@ applicable acceptance process select them.
 - Portable continuation closures that may execute across several nodes.
 - Native Go, Rust, or JIT output treated as derived cache material.
 
+### Implemented Reference Kernel v0
+
+The package in this directory implements the first isolated semantic-kernel
+slice. It reuses only the repository's canonical Grid-CBOR and CAS primitives;
+it is not connected to GridSpec commands, accepted state, or normative
+protocols.
+
+- Exact experimental protocol documents determine the v0 pCIDs.
+- A low-level assembler creates predecessor-linked program events and a
+  CID-valued control table.
+- Portable opcode-module bytes contain typed-CBOR AST operations; the runtime
+  does not select behavior by opcode-module CID or name.
+- The reference runtime implements constant, checked int64 addition,
+  conditional branch, state put, and effect request operations.
+- Effects suspend as immutable requests and resume only from matching recorded
+  observations; request identity includes run and transition context so a
+  later loop iteration does not collide with replay of an earlier iteration.
+  The kernel contains no external-effect handler.
+- Fuel exhaustion, language traps, missing blocks, corrupt blocks, unsupported
+  profiles, unsupported opcodes, and invalid observations remain distinct.
+- `testdata/conformance-v0.json` carries exact blocks, CIDs, step inputs, and
+  expected outcomes for another implementation to consume independently.
+
 ### Unresolved Decisions
 
-- Typed CBOR AST, custom bytecode, restricted WebAssembly, or another portable
-  opcode representation.
-- Exact schemas and pCIDs for program descriptors, program events, opcode
-  modules, continuations, transitions, effects, budgets, and receipts.
+- Production typed CBOR AST, custom bytecode, restricted WebAssembly, or
+  another portable opcode representation; v0 uses typed CBOR only as a
+  reference point.
+- Production schemas and pCIDs beyond the deliberately narrow v0 reference
+  profile.
 - Whether a language environment uses an existing identifier role or a new
   protocol-defined one.
 - How grammar fragments compose and how conflicts are diagnosed.
-- Exact label/control-table representation for forward branches and recursion.
-- Whether opcode identity is the executable container itself or a manifest
-  that links one canonical executable payload.
+- Production label/control-table representation for forward branches and
+  recursion; v0 uses sorted label-to-event-CID pairs.
+- Whether production opcode identity remains the executable container itself,
+  as in v0, or becomes a manifest linking one canonical executable payload.
 - Capability delegation, attenuation, revocation, confidentiality, and
   distributed budget accounting.
 - Run ownership, candidate selection, forks, joins, and parallel execution.
@@ -817,3 +885,9 @@ replay does not repeat the simulated purchase, independent runtimes agree on
 pure results, execution can migrate without changing program meaning, and all
 failure cases remain distinguishable. It does not by itself select a production
 language, virtual machine, capability protocol, or deployment architecture.
+
+The v0 kernel completes steps 1 and 2 and exercises the deterministic,
+effect-suspension, budget-exhaustion, and failure distinctions needed by steps
+5, 6, and 8. The tiny domain compiler, second independent interpreter,
+cross-process migration, signatures, and representation bakeoff remain later
+milestones.
