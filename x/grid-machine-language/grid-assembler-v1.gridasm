@@ -1,0 +1,653 @@
+#!gridasm/v1
+
+.profile cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq"
+.environment cid"bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm"
+.static cid"bafyreifaoxqrkbprnbqwuch7zrwevzdvhru276lxee46az7gl7uii7qlh4"
+.entry @0
+.import op0 = cid"bagtsaeraan5seyuw4oq64tffro64i6kek6xsb27wr6e4tjmbce6upfgwcbsq"
+.import op1 = cid"bagtsaeraba73icbhy5bd7sfennjcwawdrvef5ek6pwf2fed7b2s2u3slmxia"
+.import op2 = cid"bagtsaerabmwqzjjquqouzh47gz45jizvlemfmz6wyxxra67tktbignair2lq"
+.import op3 = cid"bagtsaerabzv4tfadwktfftqihwxvr7ygesklw5q4urqqojdh54xjgzi4njuq"
+.import op4 = cid"bagtsaeracub6i3hoviigaoodq6f6salddnimshhmj7jjami3s6tiegrya4kq"
+.import op5 = cid"bagtsaeraengnetnapvnlr2vhln7czge6g6dwgcrgy3zkp2g3avqgrijnsriq"
+.import op6 = cid"bagtsaerafhcwxys3qpsyveyou2pjtkorgefxhiqgvb3ha5ttsymsaz6menfa"
+.import op7 = cid"bagtsaeraftmwmsj736jm4e6ivji2n7bfzn25qdoawleo3dtw77jhf76myqma"
+.import op8 = cid"bagtsaerafwtr6qm6sci4azdi7wc46gpvgrn5sswoqd47zedrtqgdouelis3q"
+.import op9 = cid"bagtsaeraggjpgp7matx6hy2y7las6q2pkiaqf5p3hvr65mxseecpk4cmwckq"
+.import op10 = cid"bagtsaerahnowdgzjmuj77m6wltsdayu2tgnzxiuawf4ukwj2xaqpv2yoekhq"
+.import op11 = cid"bagtsaerajaajxznbcnagjxa7q4rl5cyyjlwtv435khfexhk2fdfvt3ujlbha"
+.import op12 = cid"bagtsaerakdzqgh3fymtdxeuity36ienx72vvfvxvjyngh7ohoy2wpjyhisha"
+.import op13 = cid"bagtsaeramaa45kj5hlt64esh6u2abzl5wxafecl22qjkd5xiri2lb7zbof6a"
+.import op14 = cid"bagtsaerama5to4iny7jordjwoqhou3qutdarggmbjgkg2e4cunigubmmfk4a"
+.import op15 = cid"bagtsaeranbim3527b5cdpntne7penk6q67n35okvoykdqonbgqsnolbb4xrq"
+.import op16 = cid"bagtsaeranek6y3scmw22e3gh3qfqdqrksrlxleoe3sylzsoe77p5rvh4it7q"
+.import op17 = cid"bagtsaeranitkmneoidbqwa53hynt3ottot2gbe3ssndqrpxsi2bw6neoqv4a"
+.import op18 = cid"bagtsaerapzufnxfv2edmbrcvxs7d3cat6z77bjqebm75tqlwuzazd2i7tzeq"
+.import op19 = cid"bagtsaeraqmadznu2czd73ziucijfsyw26bauk6agdsdz4kcb77rojtd6hcka"
+.import op20 = cid"bagtsaerasjrdoy7a2b53oivob67bc5ix67tywcq4sm5bacaqaf5u2tgoxuiq"
+.import op21 = cid"bagtsaeratolkpasrrrcnzlahlrhj2lhc5cnejg7ekwmu3g3znj5bwhqwnawq"
+.import op22 = cid"bagtsaeratyq3qsau3smch7dxivcj3zpzr367szpup3ovxr7lrmkbtrm4lina"
+.import op23 = cid"bagtsaerauqallm75c3pyfte476g7h6vlwjqjxstjvwzgbwzvwaqdnfhdi4ua"
+.import op24 = cid"bagtsaeravxcunwzsbmqzjv62pxpo5xqzxvo7jo7xsngrhe2yocmsycg4hh6q"
+.import op25 = cid"bagtsaeraxg4sknvt7usqhv3d2dcewfi2ixqusawv2dkynypiltfuhgstywla"
+.import op26 = cid"bagtsaerax56uv5pwygkgbjb2bjsxc6rohnmim3vay5xbkvrvf5z5cns3fl3a"
+.import op27 = cid"bagtsaerax7lokhs36d3nhmnkshddo4yb2tnfcvd22bczeatpy7zsnxq7lgnq"
+.import op28 = cid"bagtsaerayzyk4lsdtshtfbh26rc6kpe5tt77rehifekaiy5tp254qs63absq"
+.import op29 = cid"bagtsaera2ugz57wh3lcuk2hv7zf54wg67eq26jawb6yxqprb6fj7a7xyeeha"
+.import op30 = cid"bagtsaera44sskgr3j44lccovmfqy3w4h226v6kdqlerqkebaelbhsms4voga"
+.import op31 = cid"bagtsaera5ivjus47pjgjpyccplcxyyje5joyg7rjqdfvzbniegazzb3r3o4a"
+.import op32 = cid"bagtsaera557oqvj2mnjc4kxxs4z363paunxr4kgqrd6wsymr7jeasqsq54wa"
+.import op33 = cid"bagtsaera742ycjs2gsvqqwiuxd5nbistsrnlryxpdkr45gpovdifqufhtvaa"
+
+.text
+
+    op23
+    op5 text("instructions")
+    op23
+    op5 text("labels")
+    op15 text("source")
+    op4
+    op22
+    op5 text("lines")
+    op15 text("lines")
+    op33
+    op5 text("line-count")
+    op15 text("lines")
+    op13 i64(0)
+    op27
+    op13 text("#!gridasm/v0")
+    op11
+    op14 text("target-v0")
+    op15 text("lines")
+    op13 i64(0)
+    op27
+    op13 text("#!gridasm/v1")
+    op11
+    op14 text("target-v1")
+    op15 text("invalid-source")
+.label text("target-v0")
+    op13 cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu"
+    op5 text("target-profile")
+    op13 cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi"
+    op5 text("target-descriptor")
+    op13 cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe"
+    op5 text("target-instruction")
+    op13 cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa"
+    op5 text("target-control")
+    op13 list(cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu", cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi", cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe", cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa", cid"bafkreih5ixc6kvhdy2di5biogvneul6lptuxeb3c5aiqtgpfg3af5b3ihe", cid"bafkreihybide7eiho4n7ks4vhiycwrrdkl37vfwld4svswhaynx26arl3i", cid"bafkreiejji6gwkcsbwlfhdw6gskt2rfe7gvojaom7uxly3ocqe5zwlvqna", cid"bafkreic7rmmd2jnap2mz2gpeoc3f24csf4pdymejq3xut2q7msfjezi5k4", cid"bafkreie4p7jrsnvplp6n7zgy5q2eaac4auimu2uigvvmequqkyro5fvgia")
+    op5 text("target-protocols")
+    op16 text("parse-fixed")
+.label text("target-v1")
+    op13 cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq"
+    op5 text("target-profile")
+    op13 cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm"
+    op5 text("target-descriptor")
+    op13 cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy"
+    op5 text("target-instruction")
+    op13 cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe"
+    op5 text("target-control")
+    op13 list(cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq", cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm", cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy", cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe", cid"bafkreiclf56k5nwfe7jllhkhf2yemza27aq2ubc6zv3q4saqp55qepilam", cid"bafkreid5apysf4a4mphly3wrjp3y6lzyct7bxi3qrs77s6v2drv7bgo23e", cid"bafkreie2jxvs6uivla53lbe74idipvf5pdu4ktvl6aetjija5xcyqo2hj4", cid"bafkreighahqju2inuezixocyjn32la36rnuifxjit5oouw27q6hxi5afay", cid"bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm")
+    op5 text("target-protocols")
+    op16 text("parse-fixed")
+.label text("parse-fixed")
+    op15 text("lines")
+    op13 i64(1)
+    op27
+    op13 text("")
+    op11
+    op14 text("assert-1")
+    op15 text("invalid-source")
+.label text("assert-1")
+    op15 text("lines")
+    op13 i64(2)
+    op27
+    op13 text(".profile cid\"")
+    op0
+    op13 text("\"")
+    op20
+    op7
+    op5 text("profile")
+    op15 text("profile")
+    op15 text("target-profile")
+    op11
+    op14 text("assert-2")
+    op15 text("invalid-source")
+.label text("assert-2")
+    op15 text("lines")
+    op13 i64(3)
+    op27
+    op13 text(".environment cid\"")
+    op0
+    op13 text("\"")
+    op20
+    op7
+    op5 text("environment")
+    op15 text("lines")
+    op13 i64(4)
+    op27
+    op13 text(".static cid\"")
+    op0
+    op13 text("\"")
+    op20
+    op7
+    op5 text("static")
+    op15 text("lines")
+    op13 i64(5)
+    op27
+    op13 text(".entry @")
+    op0
+    op12
+    op5 text("entry-index")
+    op23
+    op5 text("capabilities")
+    op23
+    op5 text("modules")
+    op13 i64(6)
+    op5 text("i")
+.label text("header-loop")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text(".capability cid\"")
+    op25
+    op14 text("header-capability")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text(".import op")
+    op25
+    op14 text("header-import")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text("")
+    op11
+    op14 text("assert-3")
+    op15 text("invalid-source")
+.label text("assert-3")
+    op15 text("i")
+    op13 i64(1)
+    op3
+    op5 text("i")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text(".text")
+    op11
+    op14 text("assert-4")
+    op15 text("invalid-source")
+.label text("assert-4")
+    op15 text("i")
+    op13 i64(1)
+    op3
+    op5 text("i")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text("")
+    op11
+    op14 text("assert-5")
+    op15 text("invalid-source")
+.label text("assert-5")
+    op15 text("i")
+    op13 i64(1)
+    op3
+    op5 text("i")
+    op15 text("line-count")
+    op13 i64(1)
+    op31
+    op5 text("text-end")
+    op15 text("capabilities")
+    op15 text("capabilities")
+    op32
+    op24
+    op11
+    op14 text("assert-6")
+    op15 text("invalid-source")
+.label text("assert-6")
+    op15 text("modules")
+    op15 text("modules")
+    op32
+    op24
+    op11
+    op14 text("assert-7")
+    op15 text("invalid-source")
+.label text("assert-7")
+    op16 text("text-check")
+.label text("header-capability")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text(".capability cid\"")
+    op0
+    op13 text("\"")
+    op20
+    op7
+    op15 text("capabilities")
+    op21
+    op1
+    op5 text("capabilities")
+    op15 text("i")
+    op13 i64(1)
+    op3
+    op5 text("i")
+    op16 text("header-loop")
+.label text("header-import")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text(".import op")
+    op0
+    op13 text("\"")
+    op20
+    op13 text(" = cid\"")
+    op10
+    op5 text("import-parts")
+    op15 text("import-parts")
+    op33
+    op13 i64(2)
+    op11
+    op14 text("assert-8")
+    op15 text("invalid-source")
+.label text("assert-8")
+    op15 text("import-parts")
+    op13 i64(0)
+    op27
+    op12
+    op15 text("modules")
+    op33
+    op11
+    op14 text("assert-9")
+    op15 text("invalid-source")
+.label text("assert-9")
+    op15 text("import-parts")
+    op13 i64(1)
+    op27
+    op7
+    op15 text("modules")
+    op21
+    op1
+    op5 text("modules")
+    op15 text("i")
+    op13 i64(1)
+    op3
+    op5 text("i")
+    op16 text("header-loop")
+.label text("text-check")
+    op15 text("i")
+    op15 text("text-end")
+    op2
+    op13 i64(-1)
+    op11
+    op14 text("text-body")
+    op16 text("build-start")
+.label text("text-body")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text(".label text(")
+    op25
+    op14 text("text-label")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text("    ")
+    op0
+    op5 text("instruction-text")
+    op15 text("instruction-text")
+    op13 text(" ")
+    op29
+    op5 text("separator")
+    op15 text("separator")
+    op13 i64(-1)
+    op11
+    op14 text("instruction-no-operands")
+    op15 text("instruction-text")
+    op13 i64(0)
+    op15 text("separator")
+    op8
+    op5 text("alias")
+    op15 text("instruction-text")
+    op15 text("separator")
+    op13 i64(1)
+    op3
+    op15 text("instruction-text")
+    op17
+    op8
+    op6
+    op5 text("operands")
+    op16 text("instruction-parsed")
+.label text("instruction-no-operands")
+    op15 text("instruction-text")
+    op5 text("alias")
+    op23
+    op5 text("operands")
+.label text("instruction-parsed")
+    op15 text("modules")
+    op15 text("alias")
+    op13 text("op")
+    op0
+    op12
+    op27
+    op5 text("instruction-opcode")
+    op23
+    op15 text("instruction-opcode")
+    op1
+    op15 text("operands")
+    op1
+    op15 text("instructions")
+    op21
+    op1
+    op5 text("instructions")
+    op15 text("i")
+    op13 i64(1)
+    op3
+    op5 text("i")
+    op16 text("text-check")
+.label text("text-label")
+    op15 text("lines")
+    op15 text("i")
+    op27
+    op13 text(".label text(")
+    op0
+    op13 text(")")
+    op20
+    op26
+    op5 text("label-name")
+    op23
+    op15 text("label-name")
+    op1
+    op15 text("instructions")
+    op33
+    op1
+    op15 text("labels")
+    op21
+    op1
+    op5 text("labels")
+    op15 text("i")
+    op13 i64(1)
+    op3
+    op5 text("i")
+    op16 text("text-check")
+.label text("build-start")
+    op23
+    op5 text("blocks")
+    op23
+    op5 text("events")
+    op13 null
+    op5 text("previous")
+    op13 i64(0)
+    op5 text("j")
+.label text("event-check")
+    op15 text("j")
+    op15 text("instructions")
+    op33
+    op2
+    op13 i64(-1)
+    op11
+    op14 text("event-body")
+    op16 text("control-start")
+.label text("event-body")
+    op15 text("instructions")
+    op15 text("j")
+    op27
+    op5 text("current-instruction")
+    op15 text("current-instruction")
+    op13 i64(0)
+    op27
+    op5 text("current-opcode")
+    op15 text("current-instruction")
+    op13 i64(1)
+    op27
+    op5 text("current-operands")
+    op23
+    op5 text("encoded-operands")
+    op13 i64(0)
+    op5 text("k")
+.label text("operand-check")
+    op15 text("k")
+    op15 text("current-operands")
+    op33
+    op2
+    op13 i64(-1)
+    op11
+    op14 text("operand-body")
+    op16 text("operand-done")
+.label text("operand-body")
+    op15 text("current-operands")
+    op15 text("k")
+    op27
+    op18
+    op15 text("encoded-operands")
+    op21
+    op1
+    op5 text("encoded-operands")
+    op15 text("k")
+    op13 i64(1)
+    op3
+    op5 text("k")
+    op16 text("operand-check")
+.label text("operand-done")
+    op15 text("encoded-operands")
+    op30
+    op5 text("operand-bytes")
+    op15 text("previous")
+    op9
+    op5 text("previous-bytes")
+    op15 text("current-opcode")
+    op9
+    op5 text("opcode-bytes")
+    op23
+    op15 text("previous-bytes")
+    op1
+    op15 text("opcode-bytes")
+    op1
+    op15 text("operand-bytes")
+    op1
+    op5 text("event-slots")
+    op15 text("target-instruction")
+    op15 text("event-slots")
+    op19
+    op5 text("event-block")
+    op15 text("event-block")
+    op13 i64(0)
+    op27
+    op5 text("event-cid")
+    op15 text("event-cid")
+    op15 text("events")
+    op21
+    op1
+    op5 text("events")
+    op15 text("event-block")
+    op15 text("blocks")
+    op21
+    op1
+    op5 text("blocks")
+    op15 text("event-cid")
+    op5 text("previous")
+    op15 text("j")
+    op13 i64(1)
+    op3
+    op5 text("j")
+    op16 text("event-check")
+.label text("control-start")
+    op15 text("labels")
+    op32
+    op5 text("sorted-labels")
+    op15 text("sorted-labels")
+    op24
+    op5 text("unique-labels")
+    op15 text("sorted-labels")
+    op33
+    op15 text("unique-labels")
+    op33
+    op11
+    op14 text("assert-10")
+    op15 text("invalid-source")
+.label text("assert-10")
+    op23
+    op5 text("control-records")
+    op13 i64(0)
+    op5 text("j")
+.label text("control-check")
+    op15 text("j")
+    op15 text("unique-labels")
+    op33
+    op2
+    op13 i64(-1)
+    op11
+    op14 text("control-body")
+    op16 text("control-done")
+.label text("control-body")
+    op15 text("unique-labels")
+    op15 text("j")
+    op27
+    op5 text("current-label")
+    op23
+    op15 text("current-label")
+    op13 i64(0)
+    op27
+    op1
+    op15 text("events")
+    op15 text("current-label")
+    op13 i64(1)
+    op27
+    op27
+    op1
+    op15 text("control-records")
+    op21
+    op1
+    op5 text("control-records")
+    op15 text("j")
+    op13 i64(1)
+    op3
+    op5 text("j")
+    op16 text("control-check")
+.label text("control-done")
+    op15 text("target-profile")
+    op9
+    op5 text("profile-bytes")
+    op15 text("control-records")
+    op9
+    op5 text("control-record-bytes")
+    op23
+    op15 text("profile-bytes")
+    op1
+    op15 text("control-record-bytes")
+    op1
+    op5 text("control-slots")
+    op15 text("target-control")
+    op15 text("control-slots")
+    op19
+    op5 text("control-block")
+    op15 text("control-block")
+    op15 text("blocks")
+    op21
+    op1
+    op5 text("blocks")
+    op15 text("control-block")
+    op13 i64(0)
+    op27
+    op5 text("control-cid")
+    op15 text("events")
+    op15 text("entry-index")
+    op27
+    op5 text("entry-cid")
+    op15 text("events")
+    op15 text("events")
+    op33
+    op13 i64(1)
+    op31
+    op27
+    op5 text("head-cid")
+    op15 text("target-profile")
+    op9
+    op5 text("target-profile-bytes")
+    op15 text("environment")
+    op9
+    op5 text("environment-bytes")
+    op15 text("head-cid")
+    op9
+    op5 text("head-cid-bytes")
+    op15 text("entry-cid")
+    op9
+    op5 text("entry-cid-bytes")
+    op15 text("static")
+    op9
+    op5 text("static-bytes")
+    op15 text("control-cid")
+    op9
+    op5 text("control-cid-bytes")
+    op15 text("modules")
+    op9
+    op5 text("modules-bytes")
+    op15 text("capabilities")
+    op9
+    op5 text("capabilities-bytes")
+    op23
+    op15 text("target-profile-bytes")
+    op1
+    op15 text("environment-bytes")
+    op1
+    op15 text("head-cid-bytes")
+    op1
+    op15 text("entry-cid-bytes")
+    op1
+    op15 text("static-bytes")
+    op1
+    op15 text("control-cid-bytes")
+    op1
+    op15 text("modules-bytes")
+    op1
+    op15 text("capabilities-bytes")
+    op1
+    op5 text("descriptor-slots")
+    op15 text("target-descriptor")
+    op15 text("descriptor-slots")
+    op19
+    op5 text("descriptor-block")
+    op15 text("descriptor-block")
+    op15 text("blocks")
+    op21
+    op1
+    op5 text("blocks")
+    op15 text("descriptor-block")
+    op13 i64(0)
+    op27
+    op5 text("descriptor-cid")
+    op15 text("blocks")
+    op32
+    op5 text("blocks")
+    op15 text("target-protocols")
+    op15 text("modules")
+    op28
+    op15 text("capabilities")
+    op28
+    op15 text("environment")
+    op1
+    op15 text("static")
+    op1
+    op32
+    op24
+    op5 text("required")
+    op23
+    op15 text("descriptor-cid")
+    op1
+    op15 text("head-cid")
+    op1
+    op15 text("entry-cid")
+    op1
+    op15 text("control-cid")
+    op1
+    op15 text("events")
+    op1
+    op5 text("image")
+    op23
+    op15 text("image")
+    op1
+    op15 text("blocks")
+    op1
+    op15 text("required")
+    op1
+    op5 text("result")
+    op15 text("result")

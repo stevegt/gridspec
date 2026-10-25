@@ -844,7 +844,9 @@ protocols.
 - v1 adds recursive immutable lists, bounded call frames, deterministic
   general-purpose parsing and encoding microcode, variable-size fuel charges,
   and a bounded `Run` interface.
-- The pinned [self-hosted Grid assembler](self-hosted-assembler.md) assembles
+- The pinned [self-hosted Grid assembler](self-hosted-assembler.md) is
+  maintained as checked-in
+  [`grid-assembler-v1.gridasm`](grid-assembler-v1.gridasm) source and assembles
   canonical v0, v1, and its own source to the same exact block maps as the Go
   bootstrap assembler.
 - `AssemblyResult` separates generated blocks from required dependencies,

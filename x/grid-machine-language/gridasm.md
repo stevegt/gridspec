@@ -179,7 +179,10 @@ The bootstrapped Grid assembler intentionally accepts only this canonical
 disassembler form. The Go parser continues to accept the documented authored
 conveniences. This keeps the first self-hosting proof small without treating
 comments or shorthand as part of executable identity. See
-[`self-hosted-assembler.md`](self-hosted-assembler.md).
+[`self-hosted-assembler.md`](self-hosted-assembler.md). Its maintained source
+is the checked-in
+[`grid-assembler-v1.gridasm`](grid-assembler-v1.gridasm) file, not a Go
+instruction builder.
 
 The checked-in [`testdata/program-v0.gridasm`](testdata/program-v0.gridasm)
 file is an exact canonical example. Tests also exercise all value forms,

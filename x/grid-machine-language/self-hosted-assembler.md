@@ -13,8 +13,12 @@ source      bafkreihcrx3bkqveq3gnnmbszi7m6zetwpmhr4abgu7bluc5icylfaws3y
 descriptor  bagtsaera64umo3c2gjm4uc47atofrpi3yf2hzrmlgoc56xue43btzlit4nea
 ```
 
-`BootstrapGridAssembler` uses the Go low-level assembler once to construct
-that program. `GridAssemblerSource` returns its canonical source.
+[`grid-assembler-v1.gridasm`](grid-assembler-v1.gridasm) is the maintained
+source of truth. `BootstrapGridAssembler` uses the Go parser and low-level
+assembler once to assemble those exact checked-in bytes, verifies that they
+are canonical, and checks both pinned identities. `GridAssemblerSource`
+returns an independent copy of the checked-in source rather than generating
+source from Go instructions.
 `AssembleWithProgram` then runs any exact assembler descriptor through the
 normal machine boundary; the host supplies `source` bytes in initial state and
 validates the returned data structure.
@@ -74,6 +78,12 @@ GridAssembler(source(GridAssembler)) == GridAssembler
 
 Equality means the same descriptor, image CIDs, generated CID-to-bytes map,
 and required CID set. This is stronger than equivalent behavior.
+
+The final identity starts with the checked-in `.gridasm` file. There is no Go
+instruction builder for the assembler program. Go remains the seed parser,
+low-level assembler, and one reference machine implementation; after that
+seed step, the checked-in Grid assembly program can assemble its own exact
+source and reproduce its descriptor and block map.
 
 The first proof accepts canonical disassembler output only. Authored aliases,
 comments, shorthand labels, and flexible whitespace remain a separate front

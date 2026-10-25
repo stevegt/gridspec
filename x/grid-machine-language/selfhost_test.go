@@ -90,7 +90,7 @@ func TestGridAssemblerBootstrapsV0V1AndItself(t *testing.T) {
 	if !self.Image.Descriptor.Equals(assemblerImage.Descriptor) {
 		t.Fatalf("self descriptor = %s, want %s", self.Image.Descriptor, assemblerImage.Descriptor)
 	}
-	assemblerAssembly, err := gridAssemblerAssembly(v1)
+	assemblerAssembly, err := ParseAssembly(assemblerSource)
 	if err != nil {
 		t.Fatal(err)
 	}
