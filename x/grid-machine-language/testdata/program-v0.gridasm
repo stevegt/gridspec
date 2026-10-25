@@ -1,0 +1,11 @@
+#!gridasm/v0
+
+.profile cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu"
+.environment cid"bafkreie4p7jrsnvplp6n7zgy5q2eaac4auimu2uigvvmequqkyro5fvgia"
+.static cid"bafyreifaoxqrkbprnbqwuch7zrwevzdvhru276lxee46az7gl7uii7qlh4"
+.entry @0
+.import op0 = cid"bagtsaeragjdzjf4y4valtz35ndpjad3b53xlybhggy3f7anbkkvha6x2jx7a"
+
+.text
+
+    op0 i64(2)

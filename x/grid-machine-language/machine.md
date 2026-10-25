@@ -825,6 +825,9 @@ protocols.
 - Exact experimental protocol documents determine the v0 pCIDs.
 - A low-level assembler creates predecessor-linked program events and a
   CID-valued control table.
+- The versioned [`gridasm/v0`](gridasm.md) parser and canonical disassembler
+  reproduce an exact program descriptor CID from readable assembly when the
+  same referenced blocks are available.
 - Portable opcode-module bytes contain typed-CBOR AST operations; the runtime
   does not select behavior by opcode-module CID or name.
 - The reference runtime implements constant, checked int64 addition,

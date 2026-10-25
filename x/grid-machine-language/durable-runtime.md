@@ -240,28 +240,28 @@ framing, deterministic transition behavior, continuations, resource
 accounting, effect requests, and accurately distinguished failures. It need not
 be one shared compiler library.
 
-## A Notional Grid Assembly Language
+## Grid Assembly v0
 
 Before selecting higher-level DSLs, the machine needs a readable notation that
-maps nearly one-to-one onto its immutable objects. The following is not yet an
-implemented parser; it is a notional assembly form for the current v0 profile:
+maps nearly one-to-one onto its immutable objects. The experimental package now
+implements the versioned [`gridasm/v0`](gridasm.md) notation:
 
 ~~~asm
 #!gridasm/v0
 
 .profile     cid"<machine-profile-CID>"
 .environment cid"<language-environment-CID>"
-.static      null
-.entry       main
+.static      cid"<static-data-CID>"
+.entry       @0
 
-.import opcode cid"<constant-opcode-CID>" as push
-.import opcode cid"<add-opcode-CID>"      as add.i64
-.import opcode cid"<state-put-opcode-CID>" as state.put
-.import opcode cid"<effect-opcode-CID>"   as effect.await
+.import push = cid"<constant-opcode-CID>"
+.import add.i64 = cid"<add-opcode-CID>"
+.import state.put = cid"<state-put-opcode-CID>"
+.import effect.await = cid"<effect-opcode-CID>"
 
 .text
 
-main:
+.label text("main")
     push         i64(2)
     push         i64(3)
     add.i64
@@ -271,9 +271,10 @@ main:
     effect.await text("shipping.label")
 ~~~
 
-Typed operands can include null, booleans, bounded integers, text, bytes, and
-CIDs. The local opcode aliases do not become executable identities; their
-imported module CIDs do.
+Typed operands include null, booleans, signed 64-bit integers, text, bytes, and
+CIDs. The local aliases do not become executable identities; their imported
+module CIDs do. Canonical disassembly replaces authored aliases with `op0`,
+`op1`, and so on and emits entry as an instruction ordinal.
 
 ### Exact Lowering
 
