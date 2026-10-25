@@ -815,14 +815,15 @@ applicable acceptance process select them.
 - Portable continuation closures that may execute across several nodes.
 - Native Go, Rust, or JIT output treated as derived cache material.
 
-### Implemented Reference Kernel v0
+### Implemented Reference Kernels v0 and v1
 
 The package in this directory implements the first isolated semantic-kernel
 slice. It reuses only the repository's canonical Grid-CBOR and CAS primitives;
 it is not connected to GridSpec commands, accepted state, or normative
 protocols.
 
-- Exact experimental protocol documents determine the v0 pCIDs.
+- Exact experimental protocol documents determine parallel v0 and v1 pCIDs;
+  all frozen v0 bytes and identities remain unchanged.
 - A low-level assembler creates predecessor-linked program events and a
   CID-valued control table.
 - The versioned [`gridasm/v0`](gridasm.md) parser and canonical disassembler
@@ -840,6 +841,15 @@ protocols.
   profiles, unsupported opcodes, and invalid observations remain distinct.
 - `testdata/conformance-v0.json` carries exact blocks, CIDs, step inputs, and
   expected outcomes for another implementation to consume independently.
+- v1 adds recursive immutable lists, bounded call frames, deterministic
+  general-purpose parsing and encoding microcode, variable-size fuel charges,
+  and a bounded `Run` interface.
+- The pinned [self-hosted Grid assembler](self-hosted-assembler.md) assembles
+  canonical v0, v1, and its own source to the same exact block maps as the Go
+  bootstrap assembler.
+- `AssemblyResult` separates generated blocks from required dependencies,
+  validates through an isolated CAS overlay, and has verified CARv2 export and
+  import as derived transport.
 
 ### Unresolved Decisions
 

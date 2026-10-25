@@ -16,11 +16,12 @@ func Assemble(ctx context.Context, store Store, assembly Assembly) (Image, error
 	if store == nil {
 		return Image{}, fmt.Errorf("store is required")
 	}
-	protocols, err := ProtocolCIDs()
+	target, err := targetForProfile(assembly.Profile)
 	if err != nil {
 		return Image{}, err
 	}
-	if err := ensureProtocolDocuments(ctx, store, protocols); err != nil {
+	protocols := target.Protocols
+	if err := ensureProtocolDocumentsFor(ctx, store, protocols, target.Paths); err != nil {
 		return Image{}, err
 	}
 	if len(assembly.Instructions) == 0 {
@@ -127,7 +128,11 @@ func Assemble(ctx context.Context, store Store, assembly Assembly) (Image, error
 }
 
 func ensureProtocolDocuments(ctx context.Context, store Store, protocols Protocols) error {
-	for index := range protocolPaths {
+	return ensureProtocolDocumentsFor(ctx, store, protocols, protocolPaths)
+}
+
+func ensureProtocolDocumentsFor(ctx context.Context, store Store, protocols Protocols, paths []string) error {
+	for index := range paths {
 		if _, err := readExact(ctx, store, protocolCIDAt(protocols, index)); err != nil {
 			return err
 		}

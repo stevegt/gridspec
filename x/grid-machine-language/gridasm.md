@@ -1,9 +1,9 @@
-# Grid Assembly v0
+# Grid Assembly v0 and v1
 
 Status: implemented experimental tooling notation; non-normative.
 
-`gridasm/v0` is the readable, versioned notation for the experimental v0 Grid
-machine program image. It maps nearly one-to-one to the immutable descriptor,
+`gridasm/v0` and `gridasm/v1` are readable, versioned notations for the
+experimental Grid machine program image. They map nearly one-to-one to the immutable descriptor,
 instruction timeline, control table, imports, and capability requirements.
 It is useful for tests, inspection, interchange, and exact round trips.
 
@@ -20,6 +20,7 @@ The `gridmachine` package exports:
 func ParseAssembly(source []byte) (Assembly, error)
 func AssembleText(ctx context.Context, store Store, source []byte) (Image, error)
 func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, error)
+func AssembleWithProgram(ctx context.Context, store Store, assembler cid.Cid, source []byte, fuel uint64) (AssemblyResult, error)
 ```
 
 `ParseAssembly` is pure and does not access a block store. `AssembleText`
@@ -30,7 +31,7 @@ Source diagnostics are `*AssemblyError` values with a stable `Code` and
 one-based byte `Line` and `Column`. Missing, corrupt, unsupported, or invalid
 stored objects remain classified as `*MachineError` values.
 
-The v0 source codes are `invalid-encoding`, `invalid-header`,
+The source codes include `invalid-encoding`, `invalid-header`,
 `unexpected-token`, `duplicate-directive`, `missing-directive`, `invalid-cid`,
 `invalid-value`, `unsupported-profile`, `duplicate-capability`,
 `duplicate-alias`, `duplicate-import`, `unknown-alias`, `unused-import`,
@@ -142,6 +143,15 @@ Integers are signed decimal 64-bit values. Text uses JSON string escaping.
 Bytes use even-length lowercase hexadecimal. CIDs use their canonical string
 spelling. No Unicode normalization is applied.
 
+Profile v1 additionally admits recursive immutable lists:
+
+```asm
+list(i64(1), text("two"), list(cid"bafk..."))
+```
+
+Lists nest at most 64 levels. The v1 state also carries bounded call frames;
+frames are runtime state and therefore do not have a source literal.
+
 ## Canonical Disassembly
 
 Canonical disassembly is intentionally more restrictive than accepted authored
@@ -164,6 +174,12 @@ AssembleText(Disassemble(descriptor)).Descriptor == descriptor
 
 This reconstructs the executable program image. It does not reconstruct the
 original source presentation, comments, aliases, or higher-level DSL.
+
+The bootstrapped Grid assembler intentionally accepts only this canonical
+disassembler form. The Go parser continues to accept the documented authored
+conveniences. This keeps the first self-hosting proof small without treating
+comments or shorthand as part of executable identity. See
+[`self-hosted-assembler.md`](self-hosted-assembler.md).
 
 The checked-in [`testdata/program-v0.gridasm`](testdata/program-v0.gridasm)
 file is an exact canonical example. Tests also exercise all value forms,

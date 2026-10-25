@@ -35,7 +35,11 @@ func (machine *Machine) Step(ctx context.Context, request StepRequest) (Outcome,
 		return Outcome{}, err
 	}
 	module := machine.modules[event.Opcode.String()]
-	if remaining < module.Fuel {
+	requiredFuel, err := instructionFuel(module, event, state)
+	if err != nil {
+		return Outcome{}, machineError(ErrorInvalidProgram, event.CID, "compute fuel: %v", err)
+	}
+	if remaining < requiredFuel {
 		continuationCID, err := putContinuation(ctx, machine.store, machine.protocols, continuation{
 			Descriptor: machine.descriptorCID, RunContext: request.RunContext,
 			TransitionContext: request.TransitionContext,
@@ -44,7 +48,7 @@ func (machine *Machine) Step(ctx context.Context, request StepRequest) (Outcome,
 		if err != nil {
 			return Outcome{}, err
 		}
-		receiptCID, err := putBudgetReceipt(ctx, machine.store, machine.protocols, machine.descriptorCID, request.PC, request.State, module.Fuel, remaining)
+		receiptCID, err := putBudgetReceipt(ctx, machine.store, machine.protocols, machine.descriptorCID, request.PC, request.State, requiredFuel, remaining)
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -53,12 +57,12 @@ func (machine *Machine) Step(ctx context.Context, request StepRequest) (Outcome,
 			Continuation: continuationCID, Receipt: receiptCID,
 		}, nil
 	}
-	nextBudget, err := putBudget(ctx, machine.store, machine.protocols, remaining-module.Fuel)
+	nextBudget, err := putBudget(ctx, machine.store, machine.protocols, remaining-requiredFuel)
 	if err != nil {
 		return Outcome{}, err
 	}
 	next := machine.successors[event.CID.String()]
-	working := cloneState(state)
+	working := copyStateForStep(state)
 
 	switch module.Body.Operation {
 	case "push-operand":
@@ -118,7 +122,7 @@ func (machine *Machine) Step(ctx context.Context, request StepRequest) (Outcome,
 		if err != nil {
 			return Outcome{}, err
 		}
-		payloadCID, err := putValue(ctx, machine.store, payload)
+		payloadCID, err := putValueForProfile(ctx, machine.store, machine.protocols, payload)
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -145,6 +149,9 @@ func (machine *Machine) Step(ctx context.Context, request StepRequest) (Outcome,
 		}, nil
 
 	default:
+		if isV1Profile(machine.protocols.Profile) {
+			return machine.executeV1(ctx, request.State, event, module, next, working, nextBudget)
+		}
 		return Outcome{}, machineError(ErrorUnsupportedOpcode, event.Opcode, "unsupported AST operation %q", module.Body.Operation)
 	}
 }
@@ -205,7 +212,7 @@ func (machine *Machine) Resume(ctx context.Context, request ResumeRequest) (Outc
 	if !observation.Request.Equals(value.Pending) {
 		return Outcome{}, machineError(ErrorInvalidObservation, request.Observation, "observation names another request")
 	}
-	result, err := getValue(ctx, machine.store, observation.Result)
+	result, err := getValueForProfile(ctx, machine.store, machine.protocols, observation.Result)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -238,7 +245,7 @@ func (machine *Machine) finish(ctx context.Context, next cid.Cid, state State, o
 	if err != nil {
 		return Outcome{}, err
 	}
-	outputCID, err := putValue(ctx, machine.store, output)
+	outputCID, err := putValueForProfile(ctx, machine.store, machine.protocols, output)
 	if err != nil {
 		return Outcome{}, err
 	}

@@ -69,6 +69,9 @@ func readExact(ctx context.Context, store Store, blockCID cid.Cid) ([]byte, erro
 	if err != nil {
 		return nil, machineError(ErrorMissingBlock, blockCID, "%v", err)
 	}
+	if len(data) > maxMachineBlockBytes {
+		return nil, machineError(ErrorCorruptBlock, blockCID, "block exceeds 64 MiB")
+	}
 	recomputed, err := blockCID.Prefix().Sum(data)
 	if err != nil || !recomputed.Equals(blockCID) {
 		return nil, machineError(ErrorCorruptBlock, blockCID, "bytes do not match CID")
@@ -80,6 +83,9 @@ func putGrid(ctx context.Context, store Store, protocol cid.Cid, slots ...[]byte
 	encoded, err := gridwire.BuildEnvelope(protocol, slots...)
 	if err != nil {
 		return cid.Undef, err
+	}
+	if len(encoded) > maxMachineBlockBytes {
+		return cid.Undef, fmt.Errorf("Grid block exceeds 64 MiB")
 	}
 	blockCID, err := gridwire.GridCID(encoded)
 	if err != nil {
@@ -173,8 +179,18 @@ func isCanonicalCIDs(values []cid.Cid) bool {
 	return true
 }
 
+const maxValueNesting = 64
+
 func encodeValue(value Value) ([]byte, error) {
-	if err := validateValue(value); err != nil {
+	return encodeValueDepth(value, false, 0)
+}
+
+func encodeValueForProfile(value Value, protocols Protocols) ([]byte, error) {
+	return encodeValueDepth(value, isV1Profile(protocols.Profile), 0)
+}
+
+func encodeValueDepth(value Value, allowList bool, depth int) ([]byte, error) {
+	if err := validateValueDepth(value, allowList, depth); err != nil {
 		return nil, err
 	}
 	var payload any
@@ -191,11 +207,29 @@ func encodeValue(value Value) ([]byte, error) {
 		payload = append([]byte(nil), value.Bytes...)
 	case ValueCID:
 		payload = gridwire.TagCID(value.CID)
+	case ValueList:
+		items := make([]cbor.RawMessage, len(value.List))
+		for index, item := range value.List {
+			encoded, err := encodeValueDepth(item, allowList, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			items[index] = encoded
+		}
+		payload = items
 	}
 	return gridwire.Encode([]any{string(value.Kind), payload})
 }
 
 func decodeValue(data []byte) (Value, error) {
+	return decodeValueDepth(data, false, 0)
+}
+
+func decodeValueForProfile(data []byte, protocols Protocols) (Value, error) {
+	return decodeValueDepth(data, isV1Profile(protocols.Profile), 0)
+}
+
+func decodeValueDepth(data []byte, allowList bool, depth int) (Value, error) {
 	var parts []cbor.RawMessage
 	if err := gridwire.Canonical(data, &parts); err != nil || len(parts) != 2 {
 		return Value{}, fmt.Errorf("value must contain kind and payload")
@@ -233,13 +267,29 @@ func decodeValue(data []byte) (Value, error) {
 			return Value{}, err
 		}
 		value.CID = parsed
+	case ValueList:
+		if !allowList || depth >= maxValueNesting {
+			return Value{}, fmt.Errorf("list value is not admitted at this depth")
+		}
+		var items []cbor.RawMessage
+		if err := gridwire.Canonical(parts[1], &items); err != nil {
+			return Value{}, err
+		}
+		value.List = make([]Value, len(items))
+		for index, item := range items {
+			decoded, err := decodeValueDepth(item, allowList, depth+1)
+			if err != nil {
+				return Value{}, fmt.Errorf("list item %d: %w", index, err)
+			}
+			value.List[index] = decoded
+		}
 	default:
 		return Value{}, fmt.Errorf("unknown value kind %q", kind)
 	}
-	if err := validateValue(value); err != nil {
+	if err := validateValueDepth(value, allowList, depth); err != nil {
 		return Value{}, err
 	}
-	reencoded, _ := encodeValue(value)
+	reencoded, _ := encodeValueDepth(value, allowList, depth)
 	if !bytes.Equal(reencoded, data) {
 		return Value{}, fmt.Errorf("value is not canonical")
 	}
@@ -247,6 +297,13 @@ func decodeValue(data []byte) (Value, error) {
 }
 
 func validateValue(value Value) error {
+	return validateValueDepth(value, true, 0)
+}
+
+func validateValueDepth(value Value, allowList bool, depth int) error {
+	if depth > maxValueNesting {
+		return fmt.Errorf("value nesting exceeds %d", maxValueNesting)
+	}
 	if value.Kind != ValueBool && value.Bool {
 		return fmt.Errorf("unused boolean payload")
 	}
@@ -261,6 +318,9 @@ func validateValue(value Value) error {
 	}
 	if value.Kind != ValueCID && value.CID.Defined() {
 		return fmt.Errorf("unused CID payload")
+	}
+	if value.Kind != ValueList && len(value.List) != 0 {
+		return fmt.Errorf("unused list payload")
 	}
 	switch value.Kind {
 	case ValueNull, ValueBool, ValueInt:
@@ -277,15 +337,36 @@ func validateValue(value Value) error {
 			return fmt.Errorf("CID value is undefined")
 		}
 		return nil
+	case ValueList:
+		if !allowList {
+			return fmt.Errorf("list values require machine profile v1")
+		}
+		if depth >= maxValueNesting && len(value.List) > 0 {
+			return fmt.Errorf("value nesting exceeds %d", maxValueNesting)
+		}
+		for index, item := range value.List {
+			if err := validateValueDepth(item, allowList, depth+1); err != nil {
+				return fmt.Errorf("list item %d: %w", index, err)
+			}
+		}
+		return nil
 	default:
 		return fmt.Errorf("unsupported value kind %q", value.Kind)
 	}
 }
 
 func encodeValues(values []Value) ([]byte, error) {
+	return encodeValuesFor(values, false)
+}
+
+func encodeValuesForProfile(values []Value, protocols Protocols) ([]byte, error) {
+	return encodeValuesFor(values, isV1Profile(protocols.Profile))
+}
+
+func encodeValuesFor(values []Value, allowList bool) ([]byte, error) {
 	items := make([]cbor.RawMessage, len(values))
 	for index, value := range values {
-		encoded, err := encodeValue(value)
+		encoded, err := encodeValueDepth(value, allowList, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -295,13 +376,21 @@ func encodeValues(values []Value) ([]byte, error) {
 }
 
 func decodeValues(data []byte) ([]Value, error) {
+	return decodeValuesFor(data, false)
+}
+
+func decodeValuesForProfile(data []byte, protocols Protocols) ([]Value, error) {
+	return decodeValuesFor(data, isV1Profile(protocols.Profile))
+}
+
+func decodeValuesFor(data []byte, allowList bool) ([]Value, error) {
 	var items []cbor.RawMessage
 	if err := gridwire.Canonical(data, &items); err != nil {
 		return nil, err
 	}
 	result := make([]Value, len(items))
 	for index, item := range items {
-		value, err := decodeValue(item)
+		value, err := decodeValueDepth(item, allowList, 0)
 		if err != nil {
 			return nil, fmt.Errorf("value %d: %w", index, err)
 		}
@@ -311,9 +400,20 @@ func decodeValues(data []byte) ([]Value, error) {
 }
 
 func putValue(ctx context.Context, store Store, value Value) (cid.Cid, error) {
-	encoded, err := encodeValue(value)
+	protocols, err := ProtocolCIDs()
 	if err != nil {
 		return cid.Undef, err
+	}
+	return putValueForProfile(ctx, store, protocols, value)
+}
+
+func putValueForProfile(ctx context.Context, store Store, protocols Protocols, value Value) (cid.Cid, error) {
+	encoded, err := encodeValueForProfile(value, protocols)
+	if err != nil {
+		return cid.Undef, err
+	}
+	if len(encoded) > maxMachineBlockBytes {
+		return cid.Undef, fmt.Errorf("value block exceeds 64 MiB")
 	}
 	blockCID, err := gridwire.DAGCBORCID(encoded)
 	if err != nil {
@@ -326,6 +426,14 @@ func putValue(ctx context.Context, store Store, value Value) (cid.Cid, error) {
 }
 
 func getValue(ctx context.Context, store Store, blockCID cid.Cid) (Value, error) {
+	protocols, err := ProtocolCIDs()
+	if err != nil {
+		return Value{}, err
+	}
+	return getValueForProfile(ctx, store, protocols, blockCID)
+}
+
+func getValueForProfile(ctx context.Context, store Store, protocols Protocols, blockCID cid.Cid) (Value, error) {
 	if blockCID.Prefix().Codec != gridwire.DAGCBORCodec {
 		return Value{}, machineError(ErrorUnsupportedObject, blockCID, "value must use DAG-CBOR codec")
 	}
@@ -333,7 +441,7 @@ func getValue(ctx context.Context, store Store, blockCID cid.Cid) (Value, error)
 	if err != nil {
 		return Value{}, err
 	}
-	value, err := decodeValue(data)
+	value, err := decodeValueForProfile(data, protocols)
 	if err != nil {
 		return Value{}, machineError(ErrorUnsupportedObject, blockCID, "%v", err)
 	}
@@ -393,26 +501,44 @@ func validateOpcodeModule(value opcodeModule) error {
 	if value.Fuel == 0 {
 		return fmt.Errorf("opcode fuel must be positive")
 	}
-	wantTypes := []string(nil)
-	wantEffect := "pure"
-	wantOperand := uint64(0)
-	switch value.Body.Operation {
-	case "push-operand":
-		wantTypes = []string{"any"}
-	case "add-i64":
-	case "branch-if-label":
-		wantTypes = []string{"text"}
-	case "state-put":
-		wantTypes, wantEffect = []string{"text"}, "state"
-	case "await-effect":
-		wantTypes, wantEffect = []string{"text"}, "external"
-	default:
+	spec, ok := opcodeSpecFor(value.Profile, value.Body.Operation)
+	if !ok {
 		return fmt.Errorf("unsupported AST operation %q", value.Body.Operation)
 	}
-	if value.Body.Operand != wantOperand || !equalStrings(value.OperandTypes, wantTypes) || value.Effect != wantEffect {
+	effect := spec.Effect
+	if effect == "" {
+		effect = "pure"
+	}
+	if value.Name != spec.Name || value.Body.Operand != 0 || !equalStrings(value.OperandTypes, spec.OperandTypes) || value.Effect != effect {
 		return fmt.Errorf("opcode metadata does not match AST operation %q", value.Body.Operation)
 	}
 	return nil
+}
+
+func opcodeSpecFor(profile cid.Cid, operation string) (opcodeSpec, bool) {
+	v0, err := ProtocolCIDs()
+	if err == nil && profile.Equals(v0.Profile) {
+		for _, spec := range []opcodeSpec{
+			{Name: "constant", Operation: "push-operand", OperandTypes: []string{"any"}},
+			{Name: "add", Operation: "add-i64"},
+			{Name: "branch-if", Operation: "branch-if-label", OperandTypes: []string{"text"}},
+			{Name: "state-put", Operation: "state-put", OperandTypes: []string{"text"}, Effect: "state"},
+			{Name: "effect-request", Operation: "await-effect", OperandTypes: []string{"text"}, Effect: "external"},
+		} {
+			if spec.Operation == operation {
+				return spec, true
+			}
+		}
+		return opcodeSpec{}, false
+	}
+	if isV1Profile(profile) {
+		for _, spec := range v1OpcodeSpecs() {
+			if spec.Operation == operation {
+				return spec, true
+			}
+		}
+	}
+	return opcodeSpec{}, false
 }
 
 func equalStrings(left, right []string) bool {
@@ -439,38 +565,74 @@ func PutState(ctx context.Context, store Store, state State) (cid.Cid, error) {
 	return putState(ctx, store, protocols, state)
 }
 
-func putState(ctx context.Context, store Store, protocols Protocols, state State) (cid.Cid, error) {
-	stack, err := encodeValues(state.Stack)
+// PutStateForProfile stores state using the selected profile's exact value and
+// frame encoding.
+func PutStateForProfile(ctx context.Context, store Store, profile cid.Cid, state State) (cid.Cid, error) {
+	if store == nil {
+		return cid.Undef, fmt.Errorf("store is required")
+	}
+	target, err := targetForProfile(profile)
 	if err != nil {
 		return cid.Undef, err
 	}
-	keys := make([]string, 0, len(state.Data))
-	for key := range state.Data {
-		if key == "" || !utf8.ValidString(key) {
-			return cid.Undef, fmt.Errorf("state keys must be nonempty UTF-8")
-		}
-		keys = append(keys, key)
+	return putState(ctx, store, target.Protocols, state)
+}
+
+func putState(ctx context.Context, store Store, protocols Protocols, state State) (cid.Cid, error) {
+	if transient, ok := store.(interface {
+		putTransientState(context.Context, Protocols, State) (cid.Cid, error)
+	}); ok {
+		return transient.putTransientState(ctx, protocols, state)
 	}
-	sort.Strings(keys)
-	bindings := make([]cbor.RawMessage, len(keys))
-	for index, key := range keys {
-		keyBytes, _ := gridwire.Encode(key)
-		valueBytes, err := encodeValue(state.Data[key])
-		if err != nil {
-			return cid.Undef, err
-		}
-		bindings[index], err = gridwire.Encode([]cbor.RawMessage{keyBytes, valueBytes})
-		if err != nil {
-			return cid.Undef, err
-		}
+	return putStateCanonical(ctx, store, protocols, state)
+}
+
+func putStateCanonical(ctx context.Context, store Store, protocols Protocols, state State) (cid.Cid, error) {
+	v1 := isV1Profile(protocols.Profile)
+	if !v1 && len(state.Frames) != 0 {
+		return cid.Undef, fmt.Errorf("call frames require machine profile v1")
 	}
-	bindingBytes, _ := gridwire.Encode(bindings)
+	stack, err := encodeValuesForProfile(state.Stack, protocols)
+	if err != nil {
+		return cid.Undef, err
+	}
+	bindingBytes, err := encodeBindings(state.Data, protocols)
+	if err != nil {
+		return cid.Undef, err
+	}
 	profile, _ := gridwire.EncodeCID(protocols.Profile)
-	return putGrid(ctx, store, protocols.State, profile, stack, bindingBytes)
+	if !v1 {
+		return putGrid(ctx, store, protocols.State, profile, stack, bindingBytes)
+	}
+	if len(state.Frames) > 1024 {
+		return cid.Undef, fmt.Errorf("call frames exceed 1024")
+	}
+	frames := make([]cbor.RawMessage, len(state.Frames))
+	for index, frame := range state.Frames {
+		returnBytes, err := encodeNullableCID(frame.Return)
+		if err != nil {
+			return cid.Undef, err
+		}
+		locals, err := encodeBindings(frame.Locals, protocols)
+		if err != nil {
+			return cid.Undef, fmt.Errorf("frame %d: %w", index, err)
+		}
+		frames[index], err = gridwire.Encode([]cbor.RawMessage{returnBytes, locals})
+		if err != nil {
+			return cid.Undef, err
+		}
+	}
+	frameBytes, _ := gridwire.Encode(frames)
+	return putGrid(ctx, store, protocols.State, profile, stack, bindingBytes, frameBytes)
 }
 
 func decodeState(blockCID cid.Cid, data []byte, protocols Protocols) (State, error) {
-	envelope, err := expectEnvelope(data, protocols.State, 3)
+	v1 := isV1Profile(protocols.Profile)
+	slots := 3
+	if v1 {
+		slots = 4
+	}
+	envelope, err := expectEnvelope(data, protocols.State, slots)
 	if err != nil {
 		return State{}, machineError(ErrorInvalidState, blockCID, "%v", err)
 	}
@@ -478,35 +640,97 @@ func decodeState(blockCID cid.Cid, data []byte, protocols Protocols) (State, err
 	if err != nil || !profile.Equals(protocols.Profile) {
 		return State{}, machineError(ErrorUnsupportedProfile, blockCID, "invalid state profile")
 	}
-	stack, err := decodeValues(envelope.Slots[1])
+	stack, err := decodeValuesForProfile(envelope.Slots[1], protocols)
 	if err != nil {
 		return State{}, machineError(ErrorInvalidState, blockCID, "%v", err)
 	}
-	var rawBindings []cbor.RawMessage
-	if err := gridwire.Canonical(envelope.Slots[2], &rawBindings); err != nil {
+	bindings, err := decodeBindings(envelope.Slots[2], protocols)
+	if err != nil {
 		return State{}, machineError(ErrorInvalidState, blockCID, "%v", err)
 	}
-	result := State{Stack: stack, Data: make(map[string]Value, len(rawBindings))}
+	result := State{Stack: stack, Data: bindings}
+	if v1 {
+		var rawFrames []cbor.RawMessage
+		if err := gridwire.Canonical(envelope.Slots[3], &rawFrames); err != nil || len(rawFrames) > 1024 {
+			return State{}, machineError(ErrorInvalidState, blockCID, "invalid call frames")
+		}
+		result.Frames = make([]Frame, len(rawFrames))
+		for index, raw := range rawFrames {
+			var pair []cbor.RawMessage
+			if err := gridwire.Canonical(raw, &pair); err != nil || len(pair) != 2 {
+				return State{}, machineError(ErrorInvalidState, blockCID, "frame %d is malformed", index)
+			}
+			returnCID, err := decodeNullableCID(pair[0])
+			if err != nil {
+				return State{}, machineError(ErrorInvalidState, blockCID, "frame %d return: %v", index, err)
+			}
+			locals, err := decodeBindings(pair[1], protocols)
+			if err != nil {
+				return State{}, machineError(ErrorInvalidState, blockCID, "frame %d: %v", index, err)
+			}
+			result.Frames[index] = Frame{Return: returnCID, Locals: locals}
+		}
+	}
+	return result, nil
+}
+
+func encodeBindings(bindings map[string]Value, protocols Protocols) ([]byte, error) {
+	keys := make([]string, 0, len(bindings))
+	for key := range bindings {
+		if key == "" || !utf8.ValidString(key) {
+			return nil, fmt.Errorf("binding keys must be nonempty UTF-8")
+		}
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	items := make([]cbor.RawMessage, len(keys))
+	for index, key := range keys {
+		keyBytes, _ := gridwire.Encode(key)
+		valueBytes, err := encodeValueForProfile(bindings[key], protocols)
+		if err != nil {
+			return nil, err
+		}
+		items[index], err = gridwire.Encode([]cbor.RawMessage{keyBytes, valueBytes})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return gridwire.Encode(items)
+}
+
+func decodeBindings(data []byte, protocols Protocols) (map[string]Value, error) {
+	var rawBindings []cbor.RawMessage
+	if err := gridwire.Canonical(data, &rawBindings); err != nil {
+		return nil, err
+	}
+	result := make(map[string]Value, len(rawBindings))
 	previous := ""
 	for index, raw := range rawBindings {
 		var pair []cbor.RawMessage
 		if err := gridwire.Canonical(raw, &pair); err != nil || len(pair) != 2 {
-			return State{}, machineError(ErrorInvalidState, blockCID, "binding %d is malformed", index)
+			return nil, fmt.Errorf("binding %d is malformed", index)
 		}
 		var key string
 		if err := gridwire.Decode(pair[0], &key); err != nil || key == "" || !utf8.ValidString(key) || (index > 0 && key <= previous) {
-			return State{}, machineError(ErrorInvalidState, blockCID, "binding keys are not canonical")
+			return nil, fmt.Errorf("binding keys are not canonical")
 		}
-		value, err := decodeValue(pair[1])
+		value, err := decodeValueForProfile(pair[1], protocols)
 		if err != nil {
-			return State{}, machineError(ErrorInvalidState, blockCID, "%v", err)
+			return nil, err
 		}
-		result.Data[key], previous = value, key
+		result[key], previous = value, key
 	}
 	return result, nil
 }
 
 func getState(ctx context.Context, store Store, protocols Protocols, blockCID cid.Cid) (State, error) {
+	if transient, ok := store.(interface {
+		getTransientState(cid.Cid) (State, bool)
+	}); ok {
+		if state, found := transient.getTransientState(blockCID); found {
+			return state, nil
+		}
+	}
 	data, err := readExact(ctx, store, blockCID)
 	if err != nil {
 		return State{}, err
@@ -610,7 +834,7 @@ func encodeEvent(previous, opcode cid.Cid, operands []Value, protocols Protocols
 		return nil, err
 	}
 	opcodeBytes, _ := gridwire.EncodeCID(opcode)
-	operandBytes, err := encodeValues(operands)
+	operandBytes, err := encodeValuesForProfile(operands, protocols)
 	if err != nil {
 		return nil, err
 	}
@@ -629,7 +853,7 @@ func decodeEvent(blockCID cid.Cid, data []byte, protocols Protocols) (programEve
 	if value.Opcode, err = gridwire.DecodeCID(envelope.Slots[1]); err != nil {
 		return programEvent{}, machineError(ErrorInvalidProgram, blockCID, "%v", err)
 	}
-	if value.Operands, err = decodeValues(envelope.Slots[2]); err != nil {
+	if value.Operands, err = decodeValuesForProfile(envelope.Slots[2], protocols); err != nil {
 		return programEvent{}, machineError(ErrorInvalidProgram, blockCID, "%v", err)
 	}
 	return value, nil
@@ -683,17 +907,53 @@ func decodeControl(blockCID cid.Cid, data []byte, protocols Protocols) ([]contro
 }
 
 func cloneState(state State) State {
-	result := State{Stack: make([]Value, len(state.Stack)), Data: make(map[string]Value, len(state.Data))}
+	result := State{
+		Stack: make([]Value, len(state.Stack)), Data: make(map[string]Value, len(state.Data)),
+		Frames: make([]Frame, len(state.Frames)),
+	}
 	for index, value := range state.Stack {
 		result.Stack[index] = cloneValue(value)
 	}
 	for key, value := range state.Data {
 		result.Data[key] = cloneValue(value)
 	}
+	for index, frame := range state.Frames {
+		result.Frames[index] = Frame{Return: frame.Return, Locals: make(map[string]Value, len(frame.Locals))}
+		for key, value := range frame.Locals {
+			result.Frames[index].Locals[key] = cloneValue(value)
+		}
+	}
+	return result
+}
+
+// copyStateForStep copies mutable containers while sharing immutable Value
+// payloads. v1 operations allocate before changing bytes or list contents, so
+// a local reduction need not recursively copy the complete compiler state at
+// every instruction.
+func copyStateForStep(state State) State {
+	result := State{
+		Stack:  append([]Value(nil), state.Stack...),
+		Data:   make(map[string]Value, len(state.Data)),
+		Frames: make([]Frame, len(state.Frames)),
+	}
+	for key, value := range state.Data {
+		result.Data[key] = value
+	}
+	for index, frame := range state.Frames {
+		result.Frames[index] = Frame{Return: frame.Return, Locals: make(map[string]Value, len(frame.Locals))}
+		for key, value := range frame.Locals {
+			result.Frames[index].Locals[key] = value
+		}
+	}
 	return result
 }
 
 func cloneValue(value Value) Value {
 	value.Bytes = append([]byte(nil), value.Bytes...)
+	items := value.List
+	value.List = make([]Value, len(items))
+	for index, item := range items {
+		value.List[index] = cloneValue(item)
+	}
 	return value
 }

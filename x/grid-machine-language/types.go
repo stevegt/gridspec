@@ -23,6 +23,7 @@ const (
 	ValueText  ValueKind = "text"
 	ValueBytes ValueKind = "bytes"
 	ValueCID   ValueKind = "cid"
+	ValueList  ValueKind = "list"
 )
 
 // Value is the deliberately small value model admitted by profile v0.
@@ -33,6 +34,7 @@ type Value struct {
 	Text  string
 	Bytes []byte
 	CID   cid.Cid
+	List  []Value
 }
 
 func Null() Value             { return Value{Kind: ValueNull} }
@@ -44,10 +46,27 @@ func Bytes(value []byte) Value {
 }
 func Link(value cid.Cid) Value { return Value{Kind: ValueCID, CID: value} }
 
+// List constructs a detached immutable-list value admitted by profile v1.
+func List(values ...Value) Value {
+	result := make([]Value, len(values))
+	for index, value := range values {
+		result[index] = cloneValue(value)
+	}
+	return Value{Kind: ValueList, List: result}
+}
+
+// Frame is one v1 call frame. Return is the instruction after the call and may
+// be undefined only when returning from the outermost frame.
+type Frame struct {
+	Return cid.Cid
+	Locals map[string]Value
+}
+
 // State is an immutable machine stack plus text-keyed application data.
 type State struct {
-	Stack []Value
-	Data  map[string]Value
+	Stack  []Value
+	Data   map[string]Value
+	Frames []Frame
 }
 
 // Instruction names a portable opcode module and supplies its operands.
@@ -63,8 +82,11 @@ type Label struct {
 	Index int
 }
 
-// Assembly is the low-level, non-authoritative input to the v0 assembler.
+// Assembly is the low-level, non-authoritative input to a selected assembler.
 type Assembly struct {
+	// Profile selects the object family. An undefined Profile preserves the v0
+	// API default and therefore cannot change existing v0 image identities.
+	Profile      cid.Cid
 	Environment  cid.Cid
 	StaticData   cid.Cid
 	Entry        int
@@ -104,6 +126,50 @@ type Builtins struct {
 	StatePut      cid.Cid
 	EffectRequest cid.Cid
 	StaticData    cid.Cid
+}
+
+// BuiltinsV1 contains the v1 protocol family and portable opcode modules.
+// Modules is keyed by the canonical source-level operation name.
+type BuiltinsV1 struct {
+	Protocols  Protocols
+	Modules    map[string]cid.Cid
+	StaticData cid.Cid
+}
+
+// Module returns a named v1 opcode module.
+func (builtins BuiltinsV1) Module(name string) (cid.Cid, bool) {
+	value, ok := builtins.Modules[name]
+	return value, ok
+}
+
+// AssemblyBlock is one generated immutable block. Data is independently
+// owned by the result.
+type AssemblyBlock struct {
+	CID  cid.Cid
+	Data []byte
+}
+
+// AssemblyResult separates generated blocks from pre-existing dependencies.
+// Both sets are strictly sorted by complete CID bytes, unique, and disjoint.
+type AssemblyResult struct {
+	Image    Image
+	Blocks   []AssemblyBlock
+	Required []cid.Cid
+}
+
+// RunRequest executes a loaded program without granting an external-effect
+// handler. Await, trap, exhaustion, and halt are returned as outcomes.
+type RunRequest struct {
+	Descriptor cid.Cid
+	Initial    State
+	Fuel       uint64
+	MaxSteps   uint64
+}
+
+// RunResult contains the terminal machine outcome and decoded terminal state.
+type RunResult struct {
+	Outcome Outcome
+	State   State
 }
 
 type OutcomeKind string

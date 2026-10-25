@@ -14,7 +14,11 @@ import (
 	"github.com/ipfs/go-cid"
 )
 
-const assemblyHeader = "#!gridasm/v0"
+const (
+	assemblyHeader   = "#!gridasm/v0"
+	assemblyHeaderV1 = "#!gridasm/v1"
+	maxSourceBytes   = 1 << 20
+)
 
 // AssemblyError reports a source error using a stable classification and a
 // one-based byte location.
@@ -49,6 +53,9 @@ type assemblyEntry struct {
 // ParseAssembly parses the versioned Grid assembly notation into the existing
 // low-level Assembly representation. It does not access or mutate a Store.
 func ParseAssembly(source []byte) (Assembly, error) {
+	if len(source) > maxSourceBytes {
+		return Assembly{}, assemblyError("source-too-large", 1, 1, "source exceeds %d bytes", maxSourceBytes)
+	}
 	if !utf8.Valid(source) {
 		return Assembly{}, assemblyError("invalid-encoding", 1, 1, "source must be UTF-8")
 	}
@@ -56,15 +63,15 @@ func ParseAssembly(source []byte) (Assembly, error) {
 	for index := range lines {
 		lines[index] = strings.TrimSuffix(lines[index], "\r")
 	}
-	if len(lines) == 0 || lines[0] != assemblyHeader {
-		return Assembly{}, assemblyError("invalid-header", 1, 1, "first line must be exactly %q", assemblyHeader)
+	if len(lines) == 0 {
+		return Assembly{}, assemblyError("invalid-header", 1, 1, "source is empty")
 	}
-
-	protocols, err := ProtocolCIDs()
+	target, err := targetForHeader(lines[0])
 	if err != nil {
-		return Assembly{}, err
+		return Assembly{}, assemblyError("invalid-header", 1, 1, "first line must select gridasm/v0 or gridasm/v1")
 	}
-	var result Assembly
+	protocols := target.Protocols
+	result := Assembly{Profile: protocols.Profile}
 	var profile cid.Cid
 	var entry assemblyEntry
 	imports := make(map[string]assemblyImport)
@@ -110,7 +117,15 @@ func ParseAssembly(source []byte) (Assembly, error) {
 				case ".profile":
 					profile, err = parseAssemblyCID(body, lineNumber, column)
 					if err == nil && !profile.Equals(protocols.Profile) {
-						err = assemblyError("unsupported-profile", lineNumber, column, "profile %s is not gridasm/v0 profile %s", profile, protocols.Profile)
+						code := "unsupported-profile"
+						if targets, targetErr := machineTargets(); targetErr == nil {
+							for _, candidate := range targets {
+								if candidate.Protocols.Profile.Equals(profile) {
+									code = "invalid-header"
+								}
+							}
+						}
+						err = assemblyError(code, lineNumber, column, "profile %s does not match %s profile %s", profile, target.Header, protocols.Profile)
 					}
 				case ".environment":
 					result.Environment, err = parseAssemblyCID(body, lineNumber, column)
@@ -210,7 +225,7 @@ func ParseAssembly(source []byte) (Assembly, error) {
 		if strings.HasPrefix(trimmed, ".") {
 			return Assembly{}, assemblyError("unexpected-token", lineNumber, firstAssemblyColumn(line), "unexpected directive in text section")
 		}
-		instruction, alias, err := parseAssemblyInstruction(line, lineNumber, imports)
+		instruction, alias, err := parseAssemblyInstruction(line, lineNumber, imports, target.Version == "v1")
 		if err != nil {
 			return Assembly{}, err
 		}
@@ -262,8 +277,8 @@ func AssembleText(ctx context.Context, store Store, source []byte) (Image, error
 	return Assemble(ctx, store, assembly)
 }
 
-// Disassemble renders a validated program descriptor in canonical gridasm/v0
-// form. Reassembling the result against the same referenced blocks reproduces
+// Disassemble renders a validated program descriptor in its canonical Grid
+// assembly version. Reassembling it against the same dependencies reproduces
 // the descriptor CID.
 func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, error) {
 	machine, err := Load(ctx, store, descriptor)
@@ -309,7 +324,11 @@ func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, 
 	}
 
 	var output strings.Builder
-	output.WriteString(assemblyHeader)
+	target, err := targetForProfile(machine.descriptor.Profile)
+	if err != nil {
+		return nil, err
+	}
+	output.WriteString(target.Header)
 	output.WriteString("\n\n.profile ")
 	output.WriteString(renderAssemblyCID(machine.descriptor.Profile))
 	output.WriteString("\n.environment ")
@@ -418,9 +437,9 @@ func parseAssemblyLabel(source string, line, column int) (string, error) {
 	return value.Text, nil
 }
 
-func parseAssemblyInstruction(line string, lineNumber int, imports map[string]assemblyImport) (Instruction, string, error) {
+func parseAssemblyInstruction(line string, lineNumber int, imports map[string]assemblyImport, allowList bool) (Instruction, string, error) {
 	column := firstAssemblyColumn(line)
-	cursor := newAssemblyCursor(strings.TrimLeft(line, " \t"), lineNumber, column)
+	cursor := newAssemblyCursor(strings.TrimLeft(line, " \t"), lineNumber, column, allowList)
 	alias, err := cursor.identifier()
 	if err != nil {
 		return Instruction{}, "", err
@@ -543,14 +562,19 @@ func assemblyError(code string, line, column int, format string, args ...any) er
 }
 
 type assemblyCursor struct {
-	source string
-	line   int
-	base   int
-	pos    int
+	source    string
+	line      int
+	base      int
+	pos       int
+	allowList bool
 }
 
-func newAssemblyCursor(source string, line, column int) *assemblyCursor {
-	return &assemblyCursor{source: source, line: line, base: column}
+func newAssemblyCursor(source string, line, column int, allowList ...bool) *assemblyCursor {
+	value := false
+	if len(allowList) > 0 {
+		value = allowList[0]
+	}
+	return &assemblyCursor{source: source, line: line, base: column, allowList: value}
 }
 
 func (cursor *assemblyCursor) done() bool { return cursor.pos >= len(cursor.source) }
@@ -665,8 +689,29 @@ func (cursor *assemblyCursor) value() (Value, error) {
 			return Value{}, err
 		}
 		return Link(value), nil
+	case cursor.allowList && cursor.consume("list("):
+		cursor.skipSpace()
+		values := make([]Value, 0)
+		if cursor.consume(")") {
+			return List(), nil
+		}
+		for {
+			value, err := cursor.value()
+			if err != nil {
+				return Value{}, err
+			}
+			values = append(values, value)
+			cursor.skipSpace()
+			if cursor.consume(")") {
+				return List(values...), nil
+			}
+			if !cursor.consume(",") {
+				return Value{}, cursor.err("invalid-value", "list items must be separated by commas")
+			}
+			cursor.skipSpace()
+		}
 	default:
-		return Value{}, cursor.err("invalid-value", "expected null, bool(...), i64(...), text(...), bytes(h\"...\"), or cid\"...\"")
+		return Value{}, cursor.err("invalid-value", "expected a value admitted by the selected profile")
 	}
 }
 
@@ -746,6 +791,16 @@ func renderAssemblyValue(value Value) (string, error) {
 		return "bytes(h\"" + hex.EncodeToString(value.Bytes) + "\")", nil
 	case ValueCID:
 		return renderAssemblyCID(value.CID), nil
+	case ValueList:
+		items := make([]string, len(value.List))
+		for index, item := range value.List {
+			rendered, err := renderAssemblyValue(item)
+			if err != nil {
+				return "", err
+			}
+			items[index] = rendered
+		}
+		return "list(" + strings.Join(items, ", ") + ")", nil
 	default:
 		return "", fmt.Errorf("unsupported value kind %q", value.Kind)
 	}

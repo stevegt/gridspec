@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/ipfs/go-cid"
+
+	"github.com/promisegrid/gridspec/internal/gridwire"
 )
 
 const maxProgramEvents = 1_000_000
@@ -28,15 +30,20 @@ func Load(ctx context.Context, store Store, descriptorCID cid.Cid) (*Machine, er
 	if store == nil || !descriptorCID.Defined() {
 		return nil, machineError(ErrorInvalidProgram, descriptorCID, "store and descriptor are required")
 	}
-	protocols, err := ProtocolCIDs()
-	if err != nil {
-		return nil, err
-	}
-	if err := ensureProtocolDocuments(ctx, store, protocols); err != nil {
-		return nil, err
-	}
 	descriptorBytes, err := readExact(ctx, store, descriptorCID)
 	if err != nil {
+		return nil, err
+	}
+	descriptorEnvelope, err := gridwire.ParseEnvelope(descriptorBytes)
+	if err != nil {
+		return nil, machineError(ErrorInvalidProgram, descriptorCID, "%v", err)
+	}
+	target, err := targetForDescriptorProtocol(descriptorEnvelope.Protocol)
+	if err != nil {
+		return nil, err
+	}
+	protocols := target.Protocols
+	if err := ensureProtocolDocumentsFor(ctx, store, protocols, target.Paths); err != nil {
 		return nil, err
 	}
 	descriptor, err := decodeDescriptor(descriptorCID, descriptorBytes, protocols)
@@ -165,7 +172,7 @@ func validateInstruction(event programEvent, module opcodeModule, control map[st
 			return fmt.Errorf("unsupported operand type %q", want)
 		}
 	}
-	if module.Body.Operation == "branch-if-label" {
+	if module.Body.Operation == "branch-if-label" || module.Body.Operation == "jump-label" || module.Body.Operation == "call-label" {
 		label := event.Operands[module.Body.Operand].Text
 		if _, ok := control[label]; !ok {
 			return fmt.Errorf("branch label %q is unresolved", label)
