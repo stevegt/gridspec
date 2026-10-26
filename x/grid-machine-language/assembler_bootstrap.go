@@ -11,9 +11,9 @@ import (
 
 const (
 	// GridAssemblerSourceCIDV1 pins the canonical v1 assembler source bytes.
-	GridAssemblerSourceCIDV1 = "bafkreiay5m6kd3dnicet5xknnbtyzkdcemhdah3pnjzvb6aiafxh2lekge"
+	GridAssemblerSourceCIDV1 = "bafkreifi3loyaxvz3jyhjlhqp5mwfvjnme7f2ruv23tytrn3wcf57jqsf4"
 	// GridAssemblerDescriptorCIDV1 pins the executable v1 assembler image.
-	GridAssemblerDescriptorCIDV1 = "bagtsaeraewjuro4ufav6ntxgl2iusk4aqdkyrks2mauoxfr7na6vdwwikuga"
+	GridAssemblerDescriptorCIDV1 = "bagtsaera46tajj6t75rkbqkgskvobf4nikabmljomutnhk3yfpkuipeka2dq"
 )
 
 //go:embed grid-assembler-v1.gridasm

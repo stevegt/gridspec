@@ -1,43 +1,43 @@
 #!gridasm/v1
 
-.profile cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq"
-.environment cid"bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm"
-.static cid"bafyreifaoxqrkbprnbqwuch7zrwevzdvhru276lxee46az7gl7uii7qlh4"
+.profile cid("bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq")
+.environment cid("bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm")
+.static cid("bafyreifaoxqrkbprnbqwuch7zrwevzdvhru276lxee46az7gl7uii7qlh4")
 .entry @0
-.import text-strip-prefix = cid"bagtsaeraan5seyuw4oq64tffro64i6kek6xsb27wr6e4tjmbce6upfgwcbsq"
-.import list-append = cid"bagtsaeraba73icbhy5bd7sfennjcwawdrvef5ek6pwf2fed7b2s2u3slmxia"
-.import compare = cid"bagtsaerabmwqzjjquqouzh47gz45jizvlemfmz6wyxxra67tktbignair2lq"
-.import int-add = cid"bagtsaerabzv4tfadwktfftqihwxvr7ygesklw5q4urqqojdh54xjgzi4njuq"
-.import text-decode-utf8 = cid"bagtsaeracub6i3hoviigaoodq6f6salddnimshhmj7jjami3s6tiegrya4kq"
-.import global-put = cid"bagtsaeraengnetnapvnlr2vhln7czge6g6dwgcrgy3zkp2g3avqgrijnsriq"
-.import values-source-parse = cid"bagtsaerafhcwxys3qpsyveyou2pjtkorgefxhiqgvb3ha5ttsymsaz6menfa"
-.import cid-parse = cid"bagtsaeraftmwmsj736jm4e6ivji2n7bfzn25qdoawleo3dtw77jhf76myqma"
-.import text-slice = cid"bagtsaerafwtr6qm6sci4azdi7wc46gpvgrn5sswoqd47zedrtqgdouelis3q"
-.import cbor-encode = cid"bagtsaeraggjpgp7matx6hy2y7las6q2pkiaqf5p3hvr65mxseecpk4cmwckq"
-.import text-split = cid"bagtsaerahnowdgzjmuj77m6wltsdayu2tgnzxiuawf4ukwj2xaqpv2yoekhq"
-.import equal = cid"bagtsaerajaajxznbcnagjxa7q4rl5cyyjlwtv435khfexhk2fdfvt3ujlbha"
-.import decimal-parse = cid"bagtsaerakdzqgh3fymtdxeuity36ienx72vvfvxvjyngh7ohoy2wpjyhisha"
-.import constant = cid"bagtsaeramaa45kj5hlt64esh6u2abzl5wxafecl22qjkd5xiri2lb7zbof6a"
-.import branch-if = cid"bagtsaerama5to4iny7jordjwoqhou3qutdarggmbjgkg2e4cunigubmmfk4a"
-.import global-get = cid"bagtsaeranbim3527b5cdpntne7penk6q67n35okvoykdqonbgqsnolbb4xrq"
-.import jump = cid"bagtsaeranek6y3scmw22e3gh3qfqdqrksrlxleoe3sylzsoe77p5rvh4it7q"
-.import text-len = cid"bagtsaeranitkmneoidbqwa53hynt3ottot2gbe3ssndqrpxsi2bw6neoqv4a"
-.import value-encode = cid"bagtsaerapzufnxfv2edmbrcvxs7d3cat6z77bjqebm75tqlwuzazd2i7tzeq"
-.import grid-envelope = cid"bagtsaeraqmadznu2czd73ziucijfsyw26bauk6agdsdz4kcb77rojtd6hcka"
-.import text-strip-suffix = cid"bagtsaerasjrdoy7a2b53oivob67bc5ix67tywcq4sm5bacaqaf5u2tgoxuiq"
-.import swap = cid"bagtsaeratolkpasrrrcnzlahlrhj2lhc5cnejg7ekwmu3g3znj5bwhqwnawq"
-.import text-lines = cid"bagtsaeratyq3qsau3smch7dxivcj3zpzr367szpup3ovxr7lrmkbtrm4lina"
-.import list-new = cid"bagtsaerauqallm75c3pyfte476g7h6vlwjqjxstjvwzgbwzvwaqdnfhdi4ua"
-.import list-unique = cid"bagtsaeravxcunwzsbmqzjv62pxpo5xqzxvo7jo7xsngrhe2yocmsycg4hh6q"
-.import text-prefix = cid"bagtsaeraxg4sknvt7usqhv3d2dcewfi2ixqusawv2dkynypiltfuhgstywla"
-.import json-unquote = cid"bagtsaerax56uv5pwygkgbjb2bjsxc6rohnmim3vay5xbkvrvf5z5cns3fl3a"
-.import list-get = cid"bagtsaerax7lokhs36d3nhmnkshddo4yb2tnfcvd22bczeatpy7zsnxq7lgnq"
-.import list-concat = cid"bagtsaerayzyk4lsdtshtfbh26rc6kpe5tt77rehifekaiy5tp254qs63absq"
-.import text-find = cid"bagtsaera2ugz57wh3lcuk2hv7zf54wg67eq26jawb6yxqprb6fj7a7xyeeha"
-.import cbor-array = cid"bagtsaera44sskgr3j44lccovmfqy3w4h226v6kdqlerqkebaelbhsms4voga"
-.import int-sub = cid"bagtsaera5ivjus47pjgjpyccplcxyyje5joyg7rjqdfvzbniegazzb3r3o4a"
-.import list-sort = cid"bagtsaera557oqvj2mnjc4kxxs4z363paunxr4kgqrd6wsymr7jeasqsq54wa"
-.import list-len = cid"bagtsaera742ycjs2gsvqqwiuxd5nbistsrnlryxpdkr45gpovdifqufhtvaa"
+.import text-strip-prefix = cid("bagtsaeraan5seyuw4oq64tffro64i6kek6xsb27wr6e4tjmbce6upfgwcbsq")
+.import list-append = cid("bagtsaeraba73icbhy5bd7sfennjcwawdrvef5ek6pwf2fed7b2s2u3slmxia")
+.import compare = cid("bagtsaerabmwqzjjquqouzh47gz45jizvlemfmz6wyxxra67tktbignair2lq")
+.import int-add = cid("bagtsaerabzv4tfadwktfftqihwxvr7ygesklw5q4urqqojdh54xjgzi4njuq")
+.import text-decode-utf8 = cid("bagtsaeracub6i3hoviigaoodq6f6salddnimshhmj7jjami3s6tiegrya4kq")
+.import global-put = cid("bagtsaeraengnetnapvnlr2vhln7czge6g6dwgcrgy3zkp2g3avqgrijnsriq")
+.import values-source-parse = cid("bagtsaerafhcwxys3qpsyveyou2pjtkorgefxhiqgvb3ha5ttsymsaz6menfa")
+.import cid-parse = cid("bagtsaeraftmwmsj736jm4e6ivji2n7bfzn25qdoawleo3dtw77jhf76myqma")
+.import text-slice = cid("bagtsaerafwtr6qm6sci4azdi7wc46gpvgrn5sswoqd47zedrtqgdouelis3q")
+.import cbor-encode = cid("bagtsaeraggjpgp7matx6hy2y7las6q2pkiaqf5p3hvr65mxseecpk4cmwckq")
+.import text-split = cid("bagtsaerahnowdgzjmuj77m6wltsdayu2tgnzxiuawf4ukwj2xaqpv2yoekhq")
+.import equal = cid("bagtsaerajaajxznbcnagjxa7q4rl5cyyjlwtv435khfexhk2fdfvt3ujlbha")
+.import decimal-parse = cid("bagtsaerakdzqgh3fymtdxeuity36ienx72vvfvxvjyngh7ohoy2wpjyhisha")
+.import constant = cid("bagtsaeramaa45kj5hlt64esh6u2abzl5wxafecl22qjkd5xiri2lb7zbof6a")
+.import branch-if = cid("bagtsaerama5to4iny7jordjwoqhou3qutdarggmbjgkg2e4cunigubmmfk4a")
+.import global-get = cid("bagtsaeranbim3527b5cdpntne7penk6q67n35okvoykdqonbgqsnolbb4xrq")
+.import jump = cid("bagtsaeranek6y3scmw22e3gh3qfqdqrksrlxleoe3sylzsoe77p5rvh4it7q")
+.import text-len = cid("bagtsaeranitkmneoidbqwa53hynt3ottot2gbe3ssndqrpxsi2bw6neoqv4a")
+.import value-encode = cid("bagtsaerapzufnxfv2edmbrcvxs7d3cat6z77bjqebm75tqlwuzazd2i7tzeq")
+.import grid-envelope = cid("bagtsaeraqmadznu2czd73ziucijfsyw26bauk6agdsdz4kcb77rojtd6hcka")
+.import text-strip-suffix = cid("bagtsaerasjrdoy7a2b53oivob67bc5ix67tywcq4sm5bacaqaf5u2tgoxuiq")
+.import swap = cid("bagtsaeratolkpasrrrcnzlahlrhj2lhc5cnejg7ekwmu3g3znj5bwhqwnawq")
+.import text-lines = cid("bagtsaeratyq3qsau3smch7dxivcj3zpzr367szpup3ovxr7lrmkbtrm4lina")
+.import list-new = cid("bagtsaerauqallm75c3pyfte476g7h6vlwjqjxstjvwzgbwzvwaqdnfhdi4ua")
+.import list-unique = cid("bagtsaeravxcunwzsbmqzjv62pxpo5xqzxvo7jo7xsngrhe2yocmsycg4hh6q")
+.import text-prefix = cid("bagtsaeraxg4sknvt7usqhv3d2dcewfi2ixqusawv2dkynypiltfuhgstywla")
+.import json-unquote = cid("bagtsaerax56uv5pwygkgbjb2bjsxc6rohnmim3vay5xbkvrvf5z5cns3fl3a")
+.import list-get = cid("bagtsaerax7lokhs36d3nhmnkshddo4yb2tnfcvd22bczeatpy7zsnxq7lgnq")
+.import list-concat = cid("bagtsaerayzyk4lsdtshtfbh26rc6kpe5tt77rehifekaiy5tp254qs63absq")
+.import text-find = cid("bagtsaera2ugz57wh3lcuk2hv7zf54wg67eq26jawb6yxqprb6fj7a7xyeeha")
+.import cbor-array = cid("bagtsaera44sskgr3j44lccovmfqy3w4h226v6kdqlerqkebaelbhsms4voga")
+.import int-sub = cid("bagtsaera5ivjus47pjgjpyccplcxyyje5joyg7rjqdfvzbniegazzb3r3o4a")
+.import list-sort = cid("bagtsaera557oqvj2mnjc4kxxs4z363paunxr4kgqrd6wsymr7jeasqsq54wa")
+.import list-len = cid("bagtsaera742ycjs2gsvqqwiuxd5nbistsrnlryxpdkr45gpovdifqufhtvaa")
 
 .text
 
@@ -66,27 +66,27 @@
     branch-if text("target-v1")
     global-get text("invalid-source")
 .label text("target-v0")
-    constant cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu"
+    constant cid("bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu")
     global-put text("target-profile")
-    constant cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi"
+    constant cid("bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi")
     global-put text("target-descriptor")
-    constant cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe"
+    constant cid("bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe")
     global-put text("target-instruction")
-    constant cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa"
+    constant cid("bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa")
     global-put text("target-control")
-    constant list(cid"bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu", cid"bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi", cid"bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe", cid"bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa", cid"bafkreih5ixc6kvhdy2di5biogvneul6lptuxeb3c5aiqtgpfg3af5b3ihe", cid"bafkreihybide7eiho4n7ks4vhiycwrrdkl37vfwld4svswhaynx26arl3i", cid"bafkreiejji6gwkcsbwlfhdw6gskt2rfe7gvojaom7uxly3ocqe5zwlvqna", cid"bafkreic7rmmd2jnap2mz2gpeoc3f24csf4pdymejq3xut2q7msfjezi5k4", cid"bafkreie4p7jrsnvplp6n7zgy5q2eaac4auimu2uigvvmequqkyro5fvgia")
+    constant list(cid("bafkreifioob44o2u6gv5vrfgpfxmg6kkgmpejop7xpaqig2rna7tjmklmu"), cid("bafkreihzneyx2lmg2ey74qhdbov5dxg2nlfmca7oncpq22x64xhp5s7opi"), cid("bafkreiaa6rf4vm2unx5zye6gd55orhbc2hqbhf6lhijhq5c576ywtm3rqe"), cid("bafkreia5nlnimutadn6gatxddbrxgrsxzz4nvnz7aux2euxdbkfmth3hpa"), cid("bafkreih5ixc6kvhdy2di5biogvneul6lptuxeb3c5aiqtgpfg3af5b3ihe"), cid("bafkreihybide7eiho4n7ks4vhiycwrrdkl37vfwld4svswhaynx26arl3i"), cid("bafkreiejji6gwkcsbwlfhdw6gskt2rfe7gvojaom7uxly3ocqe5zwlvqna"), cid("bafkreic7rmmd2jnap2mz2gpeoc3f24csf4pdymejq3xut2q7msfjezi5k4"), cid("bafkreie4p7jrsnvplp6n7zgy5q2eaac4auimu2uigvvmequqkyro5fvgia"))
     global-put text("target-protocols")
     jump text("parse-fixed")
 .label text("target-v1")
-    constant cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq"
+    constant cid("bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq")
     global-put text("target-profile")
-    constant cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm"
+    constant cid("bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm")
     global-put text("target-descriptor")
-    constant cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy"
+    constant cid("bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy")
     global-put text("target-instruction")
-    constant cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe"
+    constant cid("bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe")
     global-put text("target-control")
-    constant list(cid"bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq", cid"bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm", cid"bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy", cid"bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe", cid"bafkreiclf56k5nwfe7jllhkhf2yemza27aq2ubc6zv3q4saqp55qepilam", cid"bafkreid5apysf4a4mphly3wrjp3y6lzyct7bxi3qrs77s6v2drv7bgo23e", cid"bafkreie2jxvs6uivla53lbe74idipvf5pdu4ktvl6aetjija5xcyqo2hj4", cid"bafkreighahqju2inuezixocyjn32la36rnuifxjit5oouw27q6hxi5afay", cid"bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm")
+    constant list(cid("bafkreih3bxse3vmpfjnn4yk5ujf5ygshoapily7dozltxatn57bsxqpveq"), cid("bafkreicxv2qful3bdkoiio7yg6nridrxvkatn7z5uizm4vrqhdk5ixrpxm"), cid("bafkreigradkyiutr6urgtayid3ejox27mevx7e3ftto6trzwqfawxdy4vy"), cid("bafkreibnfregy75mrbrd7ucc4ki44vwzt6utulkkv344f3hhsujesm5vfe"), cid("bafkreiclf56k5nwfe7jllhkhf2yemza27aq2ubc6zv3q4saqp55qepilam"), cid("bafkreid5apysf4a4mphly3wrjp3y6lzyct7bxi3qrs77s6v2drv7bgo23e"), cid("bafkreie2jxvs6uivla53lbe74idipvf5pdu4ktvl6aetjija5xcyqo2hj4"), cid("bafkreighahqju2inuezixocyjn32la36rnuifxjit5oouw27q6hxi5afay"), cid("bafkreiaf5ezk57bxj6kbh27oz2jcuqxym5fygyevle3nsd2ecrkj4i2yqm"))
     global-put text("target-protocols")
     jump text("parse-fixed")
 .label text("parse-fixed")
@@ -101,9 +101,9 @@
     global-get text("lines")
     constant i64(2)
     list-get
-    constant text(".profile cid\"")
+    constant text(".profile cid(\"")
     text-strip-prefix
-    constant text("\"")
+    constant text("\")")
     text-strip-suffix
     cid-parse
     global-put text("profile")
@@ -116,18 +116,18 @@
     global-get text("lines")
     constant i64(3)
     list-get
-    constant text(".environment cid\"")
+    constant text(".environment cid(\"")
     text-strip-prefix
-    constant text("\"")
+    constant text("\")")
     text-strip-suffix
     cid-parse
     global-put text("environment")
     global-get text("lines")
     constant i64(4)
     list-get
-    constant text(".static cid\"")
+    constant text(".static cid(\"")
     text-strip-prefix
-    constant text("\"")
+    constant text("\")")
     text-strip-suffix
     cid-parse
     global-put text("static")
@@ -150,7 +150,7 @@
     global-get text("lines")
     global-get text("i")
     list-get
-    constant text(".capability cid\"")
+    constant text(".capability cid(\"")
     text-prefix
     branch-if text("header-capability")
     global-get text("lines")
@@ -230,9 +230,9 @@
     global-get text("lines")
     global-get text("i")
     list-get
-    constant text(".capability cid\"")
+    constant text(".capability cid(\"")
     text-strip-prefix
-    constant text("\"")
+    constant text("\")")
     text-strip-suffix
     cid-parse
     global-get text("capabilities")
@@ -250,9 +250,9 @@
     list-get
     constant text(".import ")
     text-strip-prefix
-    constant text("\"")
+    constant text("\")")
     text-strip-suffix
-    constant text(" = cid\"")
+    constant text(" = cid(\"")
     text-split
     global-put text("import-parts")
     global-get text("import-parts")

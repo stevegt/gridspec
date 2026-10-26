@@ -120,6 +120,7 @@ func Load(ctx context.Context, store Store, descriptorCID cid.Cid) (*Machine, er
 	}
 
 	modules := make(map[string]opcodeModule, len(descriptor.Modules))
+	moduleNames := make(map[string]cid.Cid, len(descriptor.Modules))
 	for _, moduleCID := range descriptor.Modules {
 		data, err := readExact(ctx, store, moduleCID)
 		if err != nil {
@@ -129,6 +130,14 @@ func Load(ctx context.Context, store Store, descriptorCID cid.Cid) (*Machine, er
 		if err != nil {
 			return nil, err
 		}
+		if previous, duplicate := moduleNames[module.Name]; duplicate {
+			return nil, machineError(
+				ErrorInvalidProgram, descriptorCID,
+				"opcode modules %s and %s declare duplicate name %q",
+				previous, moduleCID, module.Name,
+			)
+		}
+		moduleNames[module.Name] = moduleCID
 		modules[moduleCID.String()] = module
 	}
 	actualSet := make(map[string]cid.Cid)

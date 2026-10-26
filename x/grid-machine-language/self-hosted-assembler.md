@@ -9,8 +9,8 @@ image. The assembler is an ordinary predecessor-linked v1 program.
 Its exact identities are pinned:
 
 ```text
-source      bafkreiay5m6kd3dnicet5xknnbtyzkdcemhdah3pnjzvb6aiafxh2lekge
-descriptor  bagtsaeraewjuro4ufav6ntxgl2iusk4aqdkyrks2mauoxfr7na6vdwwikuga
+source      bafkreifi3loyaxvz3jyhjlhqp5mwfvjnme7f2ruv23tytrn3wcf57jqsf4
+descriptor  bagtsaera46tajj6t75rkbqkgskvobf4nikabmljomutnhk3yfpkuipeka2dq
 ```
 
 [`grid-assembler-v1.gridasm`](grid-assembler-v1.gridasm) is the maintained

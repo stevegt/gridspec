@@ -2,17 +2,17 @@
 
 Status: experimental working model; non-normative.
 
-This document synthesizes the language and runtime discussion of October 24,
-2026. It describes a possible runtime for programs that execute at machine,
-human, and organizational timescales across machines controlled by autonomous
-people and organizations.
+This document synthesizes the language and runtime discussion of October 24
+and 25, 2026. It describes a possible runtime for programs that execute at
+machine, human, and organizational timescales across machines controlled by
+autonomous people and organizations.
 
 The companion [machine.md](machine.md) concentrates on content-addressed
 language environments, portable program images, deterministic execution, and
-the experimental v0 semantic kernel. This document begins with that substrate
-and asks what it means for an application to remain alive for days, months, or
-years while its executors, resource providers, and cooperating organizations
-change.
+the experimental v0 and v1 semantic kernels. This document begins with that
+substrate and asks what it means for an application to remain alive for days,
+months, or years while its executors, resource providers, and cooperating
+organizations change.
 
 No source language, distributed acceptance protocol, currency, trust policy,
 or production machine representation is selected here. The document states a
@@ -102,6 +102,467 @@ This is closer to a durable, content-addressed, extensible processor for
 cooperative processes than to a conventional compiler targeting one operating
 system process.
 
+## October 25, 2026 Design Record
+
+This section records the complete next-day refinement of the model. It is
+deliberately more concrete than the surrounding synthesis: it distinguishes
+what the experimental implementation now proves from what a distributed
+application runtime still needs, and it preserves the reasoning behind the
+assembly, storage, packaging, portability, and application boundaries.
+
+### Implemented Assembler Baseline
+
+The experimental v1 machine profile now has enough deterministic, portable
+microcode to run a Grid assembler as an ordinary Grid program. The assembler
+uses immutable lists, call frames, text and byte operations, canonical JSON
+and CBOR operations, CID parsing and construction, Grid-envelope construction,
+and bounded execution. It has no privileged `parse-gridasm`, `assemble`, host
+call, or external-effect opcode.
+
+The implemented path is:
+
+~~~text
+checked-in canonical Grid assembly
+    -> seed parser and low-level assembler
+    -> v1 assembler program image
+    -> normal Grid machine execution
+    -> detached AssemblyResult
+    -> isolated closure validation
+    -> optional CAS materialization
+    -> optional CARv2 transport
+~~~
+
+The seed implementation remains necessary to establish the first executable
+assembler image. After that seed step, the Grid assembler can assemble
+canonical v0 source, canonical v1 source, and its own exact source. The
+qualification fixed point is identity of the descriptor, member CIDs,
+generated CID-to-bytes map, and required dependency set, not merely similar
+observable behavior:
+
+~~~text
+GridAssembler(canonical-v0-source) == SeedAssembler(canonical-v0-source)
+GridAssembler(canonical-v1-source) == SeedAssembler(canonical-v1-source)
+GridAssembler(source(GridAssembler)) == GridAssembler
+~~~
+
+The result passed the ordinary test suite, race instrumentation, static
+analysis, formatting checks, and the repository's specification validator.
+The implementation also preserves the frozen v0 identities while adding the
+parallel v1 family. The repository's Go toolchain minimum is currently 1.25.7.
+
+### The Assembler's Maintained Source
+
+An early implementation generated the assembler's Grid instructions from a Go
+builder and then described the result as though the assembler were written in
+Grid assembly. That was not an adequate source-of-truth claim. A generated
+representation can be self-reproducing while its maintained authority remains
+somewhere else.
+
+The corrected arrangement makes
+[`grid-assembler-v1.gridasm`](grid-assembler-v1.gridasm) the maintained source.
+The bootstrap code embeds those exact checked-in bytes, verifies their pinned
+source identity, assembles them once through the seed path, and verifies the
+pinned descriptor identity. The former Go instruction builder is gone.
+
+This makes the fixed point meaningful:
+
+- the source humans and language tools inspect is the source the bootstrap
+  consumes;
+- canonical self-assembly starts from that file, not from a hidden Go program;
+- a source change necessarily changes the pinned source identity and normally
+  the program descriptor; and
+- the bootstrap discrepancy is visible rather than disguised as
+  self-hosting.
+
+The first proof deliberately accepts canonical assembly rather than every
+authored convenience. Comments, flexible whitespace, shorthand labels, and
+arbitrary local aliases remain front-end concerns. They need not become
+privileged machine operations merely to claim a larger bootstrap.
+
+### Assembly Syntax And Names
+
+The discussion settled several small syntax choices because low-level source
+is read and generated often enough that small irregularities accumulate.
+
+CID values use the same parenthesized typed-value form as the other scalar
+values:
+
+~~~asm
+cid("baf...")
+text("example")
+i64(42)
+bool(true)
+~~~
+
+The rejected `cid"baf..."` form was compact and made a CID look like a tagged
+literal, but it was an isolated grammatical special case. `cid("...")` costs
+two characters yet is more regular for readers, parsers, formatters, and LLM
+generation. Mixing the two models was worse than either consistent choice.
+
+Import declarations put the short local symbol before the long CID:
+
+~~~asm
+.import constant = cid("<opcode-module-CID>")
+~~~
+
+There is no useful `opcode` keyword in that declaration. The directive already
+defines the relationship, and putting the alias first keeps readable names
+aligned instead of hiding them after base-encoded content.
+
+Canonical disassembly uses each imported module's declared opcode name, such
+as `constant`, `global-get`, or `grid-envelope`, rather than opaque generated
+names such as `op0`. The alias is presentation; the module CID remains the
+executable identity.
+
+The implementation briefly considered suffixing duplicate declared names with
+`.2`, `.3`, and so on. The actual v0 and v1 opcode sets contained no such
+duplicates, and silently inventing aliases would conceal a bad executable
+interface. A loaded descriptor now rejects duplicate declared opcode names.
+Authored local aliases must also be unique, but need not equal the canonical
+declared names.
+
+### Exact Assembler Output
+
+The assembler does not produce Go, an operating-system executable, or a flat
+native bytecode file. It produces a portable content-addressed program image:
+
+~~~text
+program descriptor CID                 executable root
+    |
+    +-- predecessor-linked instruction-event blocks
+    +-- CID-valued entry point
+    +-- control and label table
+    +-- exact machine-profile CID
+    +-- language-environment CID
+    +-- static-data CID
+    +-- imported opcode-module CIDs
+    +-- declared capability CIDs
+~~~
+
+Each instruction event carries its predecessor CID, executable opcode-module
+CID, and typed operands. Canonical bytes determine each event CID. The program
+counter is an instruction CID, not an integer offset. The descriptor CID is
+the program's executable identity.
+
+There are two useful host interfaces:
+
+- direct assembly writes generated blocks into a caller-supplied `Store` and
+  returns an `Image` containing the important CIDs; and
+- self-hosted assembly returns a detached `AssemblyResult` before publication.
+
+`AssemblyResult` separates three concerns:
+
+| Field | Meaning |
+| --- | --- |
+| `Image` | Descriptor, head, entry, control table, and ordered event CIDs |
+| `Blocks` | Newly generated event, control-table, and descriptor bytes |
+| `Required` | Pre-existing protocols, environment, static data, modules, and declared capability blocks |
+
+Generated blocks and required CIDs are sorted, unique, and disjoint. Every
+generated block is rehashed. Validation constructs a fresh store containing
+exactly the reported generated and required sets, loads the descriptor there,
+and rejects both omitted and unrelated closure members. `Materialize` publishes
+generated blocks only after that isolated proof succeeds.
+
+That exactness matters to compiler trust. Validation against the caller's
+entire store could accidentally succeed because an undeclared dependency was
+already present. An exact detached result can be compared, signed, packaged,
+or rejected before it mutates the destination store.
+
+### What A Store Contains
+
+The in-memory reference store is only this abstraction:
+
+~~~text
+CID -> exact bytes
+~~~
+
+It has no built-in distinction between source, code, data, protocol, or
+evidence. During bootstrap, assembly, and execution it may contain:
+
+- raw protocol Markdown;
+- canonical Grid-CBOR opcode modules;
+- instruction events, control tables, and descriptors;
+- DAG-CBOR static values;
+- machine state, budgets, and continuations; and
+- effect requests, observations, and receipts.
+
+It normally does not contain Go source, a Go binary, architecture-specific
+machine code, or the original assembly source. Assembly source arrives as an
+input byte string. The checked-in assembler source is embedded and hash
+checked, but the assembler does not automatically install that source as a CAS
+object.
+
+The imported CIDs in the assembly file are addresses, not inline blocks. The
+current bootstrap deterministically reconstructs their protocol, static-data,
+and opcode-module bytes in a caller-supplied store. Tests and examples usually
+use a volatile in-memory store, so those blocks disappear with the process
+unless they are exported. The checkout does not yet contain a persistent
+directory of all such blocks or a checked-in bootstrap archive.
+
+Calling the result bytecode is approximately right but incomplete. The current
+machine code is a graph of canonical structured CBOR and Grid messages whose
+opcode modules contain typed microcode ASTs. It is not one linear byte stream.
+The choice among this representation, a compact custom bytecode, restricted
+WebAssembly, or another portable form remains open.
+
+### Portability And Multi-Node Execution
+
+The assembly language does not assign instructions to machines. Instead, it
+makes executable meaning and suspended state location-independent:
+
+- program counters are CIDs;
+- program images, modules, inputs, state, and continuations are CID-addressed;
+- a continuation names the exact closure needed to resume;
+- a compatible executor can fetch and verify missing blocks;
+- execution occurs for a bounded quantum; and
+- the executor publishes a candidate next state or continuation with retained
+  evidence.
+
+Moving execution therefore means making a continuation closure available to a
+new eligible executor, not copying an operating-system process image, memory
+address space, stack, or file descriptor table.
+
+This is the intended distributed model, not the current networking feature
+set. The reference package implements local `Step`, bounded `Run`, immutable
+states, and serializable continuations. It does not yet implement discovery,
+network transfer, scheduling, executor signatures, transition acceptance,
+pricing, privacy negotiation, or distributed accounting. Content-addressed
+mobility makes those protocols possible; it does not replace them.
+
+The assembler also does not target x86, ARM, an operating system, or a native
+ABI. It targets an exact Grid machine-profile CID. The same program bytes and
+CIDs should mean the same thing on any hardware with a conforming VM.
+
+A node may interpret, JIT-compile, or ahead-of-time compile portable opcode
+modules. A native cache should be keyed by at least:
+
+~~~text
+portable opcode-module CID
+machine-profile CID
+compiler or JIT CID
+target architecture and operating-system profile
+~~~
+
+Such a native artifact is a disposable implementation cache. It is not the
+authoritative opcode identity. This preserves mobile execution while allowing
+hardware-specific optimization.
+
+### CARv2 As An Executable Container
+
+CARv2 is a strong container for storing or transmitting a complete assembled
+program, provided the semantic boundary remains clear. The descriptor and its
+exact closure define the executable. CARv2 supplies containment, indexing,
+integrity transport, and random access; it does not itself define entry points,
+instructions, linking, permissions, or an ABI.
+
+The useful ELF analogy is:
+
+| ELF concept | Grid analogue |
+| --- | --- |
+| ELF file | Complete one-root program CARv2 |
+| ELF header | Program descriptor |
+| Machine or ABI field | Machine-profile CID |
+| Entry address | Entry instruction CID |
+| Loadable sections | Events, static data, and control table |
+| Linked libraries | Exact opcode-module CIDs |
+| Executable identity | Descriptor CID |
+| File integrity | CID verification for every block |
+| Code signature | Signed event or promise naming the descriptor |
+| Process state | Separate run-state and continuation closure |
+
+Operationally, a complete program CAR resembles a statically linked ELF.
+Structurally, it is closer to an indexed executable archive or an image-layer
+container. Two CAR files with different block order or incidental container
+layout can represent the same executable when they have the same root and
+exact CID-to-bytes set. The descriptor CID, not the container file hash, is the
+program identity.
+
+The implemented writer already derives a one-root CARv2 from a validated
+`AssemblyResult`. Verification compares semantic meaning: the root and exact
+complete block set must match. Import verifies the CAR version and index,
+rehashes every block, proves the closure contains neither missing nor extra
+blocks, loads the descriptor in a fresh store, and only then copies blocks to
+the destination. The writer uses a caller-owned, exclusively created private
+path and does not silently publish, replace, or delete it.
+
+A formal executable-CAR profile should require:
+
+- exactly one root;
+- a root that decodes as a valid program descriptor;
+- the exact complete descriptor closure and no unrelated blocks;
+- a supported machine profile;
+- valid whole CIDs, block hashes, and embedded CARv2 index;
+- only static descriptions of required capability classes; and
+- no live bearer capabilities, private keys, secrets, or run-private state.
+
+Authorship and adoption remain separate. A signed event, promise, or commit may
+name the descriptor CID and relevant source or compiler identities. It should
+not be confused with bytes embedded in the transport container.
+
+Different lifecycle artifacts should remain distinct:
+
+~~~text
+program CAR       = immutable executable closure
+continuation CAR  = portable suspended-run checkpoint
+source CAR        = source closure and build provenance
+~~~
+
+A full program CAR is useful for installation, cold start, archival, audit, or
+air-gapped transfer. Routine migration between peers should usually exchange a
+descriptor or continuation root and fetch only blocks the receiver lacks.
+Repeatedly shipping the entire program container would discard most of the
+benefit of content addressing.
+
+### One Workflow, Not One Program Per Authority
+
+The application rewrite thought experiment initially made an incorrect
+inference: because outside organizations and resource controllers are
+autonomous, each role should compile into a separate authoritative program.
+That confuses authority separation with program separation.
+
+The corrected rule is:
+
+> One workflow compiles into one long-running program. Autonomous participants
+> remain separate at promise, capability, signature, acceptance, and effect
+> boundaries.
+
+One run may cover the entire path from receiving an order through accounting,
+manufacturing, inspection, human approval, carrier service, printing, and
+completion. The descriptor remains unchanged. Each wait serializes a durable
+continuation, and any eligible node may execute a later bounded segment.
+
+The program cannot assert that another party acted. It can construct a
+capability-mediated request and suspend. An autonomous controller may return
+evidence of success, rejection, denial, unavailability, or uncertainty. The
+same workflow resumes from that evidence and follows its declared retry,
+reconciliation, compensation, or failure branch.
+
+Likewise, a transition that needs a participant's signature does not carry the
+participant's private key. It can be routed to a controller holding an
+appropriate signing capability. That controller applies local policy and
+either produces signed evidence or refuses.
+
+One logical run still need not have a universally accepted head. A coordinator
+may select its own accepted head while referencing evidence produced by other
+participants; particular transitions may require named or multiple
+acceptances; and independent observers may retain different accepted heads or
+forks. Those are run-governance rules. They do not require the primary
+workflow to fragment into unrelated source programs.
+
+Compilers may derive role-specific validators, private keepers, deployment
+fragments, or restricted views for confidentiality and local adoption. These
+are projections of the authoritative workflow unless an adopter explicitly
+promotes one to an independent program.
+
+### Application And Native-Controller Boundary
+
+The thought experiment considered replacing a substantial existing workflow
+system with either raw Grid assembly or a domain language that lowers to Grid
+assembly. A line-for-line rewrite in raw assembly would be the wrong goal.
+Grid assembly is the portable machine boundary, not the preferred language for
+business rules.
+
+A higher-level DSL is a good home for logic whose meaning should be durable,
+portable, testable, and authoritative:
+
+- workflow states and transitions;
+- message validation and classification;
+- domain records, tagged results, and invariants;
+- promise and acceptance protocols;
+- retry, reconciliation, compensation, and timeout policy;
+- capability requirements;
+- participant and signature requirements; and
+- rules for accepting evidence and selecting successor transitions.
+
+Host integration remains in narrow native controllers:
+
+- filesystems, atomic installation, and durable block storage;
+- networking, TLS, WebSockets, and peer transport;
+- private-key custody and signature devices;
+- operating-system process supervision and signals;
+- accounting-system adapters;
+- carrier or other third-party HTTP APIs;
+- printing and other physical-device protocols; and
+- interactive terminal or graphical rendering.
+
+Those controllers do not disappear. They become explicit implementations of
+typed effect protocols. The portable program constructs requests, suspends,
+and reasons over retained evidence. A controller holds the local authority and
+performs or declines the effect.
+
+### Runtime Work Needed For Domain Programs
+
+The present assembler milestone is not yet a complete application platform.
+Before a large workflow can become authoritative DSL source, the runtime needs
+at least:
+
+1. A production profile combining the useful v1 computation operations with
+   durable effect suspension and resumption.
+2. Imported effect-protocol CIDs in place of free-form effect strings.
+3. Static capability requirements plus run-time binding to accepted grants or
+   bearer promises.
+4. Records, tagged unions, option and result types, and safe domain values for
+   quantities such as money and time.
+5. Defined durable-workflow conventions or operations for await, timers,
+   cancellation, spawn, join, selection, compensation, and reconciliation.
+6. A versioned native-controller ABI for storage, signing, networking, user
+   decisions, remote services, and physical devices.
+7. Durable scheduling, signed transition candidates, and explicit local
+   acceptance of a run head.
+8. Source maps, typed diagnostics, effect checking, compiler conformance, and
+   deterministic lowering.
+9. Explicit program upgrades and state-migration rules for runs that outlive
+   a particular program version.
+10. Retention, privacy, pricing, accounting, and succession protocols suitable
+    for execution across organizational boundaries.
+
+### Migration Strategy
+
+A practical migration should build evidence incrementally rather than attempt
+a wholesale rewrite:
+
+1. Treat complete executable CARv2 artifacts as the installable form of the
+   current assembler output.
+2. Define a small typed promise-and-effect DSL and the production machine
+   profile it targets.
+3. Port one pure function or state-reconstruction slice and compare it with the
+   existing implementation on retained fixtures.
+4. Port one complete workflow segment using fabricated controllers for every
+   effect.
+5. Run the old and new implementations in shadow mode on the same accepted
+   inputs; compare requested transitions, output blocks and CIDs, evidence
+   links, and failure classifications.
+6. Move authoritative domain policy into the DSL a bounded area at a time
+   while retaining proven native resource controllers.
+7. Generate graphs, textual explanations, conformance vectors, and adapter
+   skeletons from the typed source-oriented IR.
+8. Attempt further compiler self-hosting only after the language, runtime, and
+   controller contracts stabilize.
+
+The resulting architectural target is:
+
+~~~text
+domain-specific workflow source
+    -> deterministic compiler
+    -> typed multi-role workflow IR
+    -> canonical Grid assembly
+    -> detached exact AssemblyResult
+    -> content-addressed program image
+    -> complete program CARv2 when transport is needed
+
+program descriptor
+    -> many durable run instances
+    -> serialized continuations
+    -> bounded execution on eligible nodes
+    -> autonomous native controllers at effect boundaries
+    -> signed evidence and local transition acceptance
+~~~
+
+This keeps the DSL specification as application source, the portable program
+image as executable authority, CARv2 as derived transport, and native code as
+the bootstrap, VM, controller layer, and optional optimization cache.
+
 ## Necessary Separations
 
 Several superficially similar objects carry different authority and evidence.
@@ -176,9 +637,9 @@ The discussion explored:
 - role modules that separate a public promise bundle from private keeper logic;
 - capability promises represented as signed, constrained protocol objects;
 - event rules driven by observed kept, broken, denied, or uncertain outcomes;
-- one source module per autonomous agent;
-- collaboration choreographies compiled into independently adopted local
-  projections;
+- one workflow source with explicit role and authority boundaries;
+- optional local validators or keepers derived from that workflow for privacy,
+  deployment, or independent acceptance;
 - promise protocols used as interface types;
 - graph-rewrite rules over promises, requests, and observations;
 - desired-state keepers that assess and converge local promises;
@@ -190,11 +651,12 @@ The discussion explored:
 A promising working combination is:
 
 ~~~text
-per-agent source modules
+one authoritative workflow program
     + promise protocols as types
-    + signed local projections
-    + deterministic private keeper logic
-    + event or graph rules for cross-agent progress
+    + explicit capability-mediated effects
+    + durable continuations and workflow state
+    + signed evidence from autonomous participants
+    + optional derived local projections
 ~~~
 
 This remains a candidate, not a selected source language.
@@ -205,6 +667,80 @@ boundaries: storage, execution, payment, physical work, human approval,
 communication, confidentiality, and acceptance. A domain language can
 therefore combine an ordinary deterministic expression language internally
 with promise-aware protocols at its boundaries.
+
+### One Workflow Program, Several Authorities
+
+Authority separation does not require program separation. One long-running
+program may describe an entire workflow, retain one program descriptor and one
+logical run, and carry that run from initial request through human,
+organizational, and physical activity to completion. Its continuations may
+execute on different machines without changing the program's identity.
+
+For example, one order-fulfillment run may advance through this complete
+sequence:
+
+~~~text
+receive order
+    -> request an accounting observation
+    -> await continuation K1
+    -> resume with signed accounting evidence
+    -> request human approval
+    -> await continuation K2
+    -> resume with signed approval evidence
+    -> request carrier service
+    -> await continuation K3
+    -> resume with carrier evidence or uncertainty
+    -> request delivery or printing
+    -> await continuation K4
+    -> complete
+~~~
+
+The program descriptor remains the same throughout. The run retains its
+workflow state, program counter, pending request, and continuation while no
+machine is executing it. A replacement executor may resume the next bounded
+transition after retrieving the exact closure and obtaining the required
+delegation.
+
+The program describes requests, accepted evidence, decisions, recovery, and
+compensation. It does not thereby command an autonomous participant or claim
+that an outside effect occurred. An effect request suspends the workflow. A
+resource controller may answer with an observation of success, rejection,
+denial, unavailability, or uncertainty. The same workflow program consumes
+that retained evidence and follows the declared branch.
+
+Likewise, reaching a transition that requires a particular signature does not
+put the signer's private key in the program or grant the executor signing
+authority. The continuation can be offered where an eligible signing
+controller is available. That controller applies its own policy and decides
+whether to use its capability. The program resumes only from the resulting
+signed evidence or explicit refusal.
+
+One logical run also need not imply one universally authoritative state. A
+coordinator may control the accepted workflow head while other participants
+control their own promises and evidence. A transition may instead require a
+named participant's acceptance, several signatures, or another explicit
+selection rule. Different observers may retain different accepted heads or
+forks while still referring to the same program and run context. These are
+run-acceptance rules, not reasons to divide the workflow source into one
+program per participant.
+
+A compiler may derive role-specific validators, private keepers, deployment
+fragments, or views from the workflow when local policy or confidentiality
+requires them. Such projections are derived artifacts of the one authoritative
+workflow unless their adopters explicitly select them as independent programs.
+They do not replace the complete source or silently create separate logical
+runs.
+
+The corresponding compilation and execution model is:
+
+~~~text
+one domain workflow source
+    -> typed multi-role workflow IR
+    -> one portable Grid program image
+    -> many durable run instances
+    -> continuations executed by eligible delegated nodes
+    -> autonomous controllers at effect and acceptance boundaries
+~~~
 
 ### Imports And Exact Identity
 
@@ -249,15 +785,15 @@ implements the versioned [`gridasm/v0`](gridasm.md) notation:
 ~~~asm
 #!gridasm/v0
 
-.profile     cid"<machine-profile-CID>"
-.environment cid"<language-environment-CID>"
-.static      cid"<static-data-CID>"
+.profile     cid("<machine-profile-CID>")
+.environment cid("<language-environment-CID>")
+.static      cid("<static-data-CID>")
 .entry       @0
 
-.import push = cid"<constant-opcode-CID>"
-.import add.i64 = cid"<add-opcode-CID>"
-.import state.put = cid"<state-put-opcode-CID>"
-.import effect.await = cid"<effect-opcode-CID>"
+.import push = cid("<constant-opcode-CID>")
+.import add.i64 = cid("<add-opcode-CID>")
+.import state.put = cid("<state-put-opcode-CID>")
+.import effect.await = cid("<effect-opcode-CID>")
 
 .text
 
@@ -274,8 +810,8 @@ implements the versioned [`gridasm/v0`](gridasm.md) notation:
 Typed operands include null, booleans, signed 64-bit integers, text, bytes, and
 CIDs. The local aliases do not become executable identities; their imported
 module CIDs do. Canonical disassembly replaces authored aliases with each
-opcode module's declared name, adding a deterministic numeric suffix only for
-duplicate names, and emits entry as an instruction ordinal.
+opcode module's unique declared name and emits entry as an instruction ordinal.
+The loader rejects a descriptor whose imported modules declare the same name.
 
 ### Exact Lowering
 
@@ -1618,23 +2154,31 @@ The synthesis leaves important choices unresolved.
   maintain while preserving autonomous local projection?
 - How are source-level promise errors explained through machine-level traces?
 
-## Proposed Experiments
+## Experiment Status And Next Steps
 
-The next experiments should force the unresolved boundaries into executable
-form without claiming a production architecture.
+The completed baseline and next experiments force unresolved boundaries into
+executable form without claiming a production architecture.
 
-### 1. Canonical Grid Assembly
+### 1. Completed: Assembly And Self-Hosting
 
-Implement a tiny assembler and canonical disassembler for the existing v0
-opcodes. Require:
+The canonical assembler/disassembler baseline is implemented for v0 and v1.
+It provides typed values, checked imports and labels, exact descriptor
+round-trips, a checked-in self-hosted assembler, detached closure validation,
+and verified CARv2 export and import. It requires:
 
 ~~~text
 assemble(disassemble(program-descriptor-CID))
     == program-descriptor-CID
+
+GridAssembler(source(GridAssembler))
+    == GridAssembler
 ~~~
 
-The experiment should reject duplicate labels, unresolved targets, unknown
-types, unsorted imports, invalid ancestry, and mismatched profiles.
+The implementation rejects duplicate labels and opcode names, unresolved
+targets, unknown types, invalid imports and ancestry, mismatched profiles,
+inexact result closures, and corrupt or inexact CAR payloads. Authored-source
+ergonomics beyond the documented front end and an independently implemented
+second assembler remain future qualification work.
 
 ### 2. Target Manifest And Typed Effects
 

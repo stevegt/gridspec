@@ -308,7 +308,6 @@ func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, 
 		return nil, machineError(ErrorInvalidProgram, descriptor, "entry is outside selected ancestry")
 	}
 	aliases := make(map[string]string, len(machine.descriptor.Modules))
-	usedAliases := make(map[string]bool, len(machine.descriptor.Modules))
 	for _, moduleCID := range machine.descriptor.Modules {
 		module, found := machine.modules[moduleCID.String()]
 		if !found {
@@ -317,12 +316,7 @@ func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, 
 		if !isAssemblyIdentifier(module.Name) {
 			return nil, machineError(ErrorInvalidProgram, moduleCID, "opcode name %q is not an assembly identifier", module.Name)
 		}
-		alias := module.Name
-		for suffix := 2; usedAliases[alias]; suffix++ {
-			alias = fmt.Sprintf("%s.%d", module.Name, suffix)
-		}
-		usedAliases[alias] = true
-		aliases[moduleCID.String()] = alias
+		aliases[moduleCID.String()] = module.Name
 	}
 	labels := make(map[int][]string)
 	for name, target := range machine.control {
@@ -696,7 +690,7 @@ func (cursor *assemblyCursor) value() (Value, error) {
 			return Value{}, cursor.err("invalid-value", "bytes value is missing )")
 		}
 		return Bytes(decoded), nil
-	case strings.HasPrefix(cursor.source[cursor.pos:], "cid\""):
+	case strings.HasPrefix(cursor.source[cursor.pos:], "cid("):
 		value, err := cursor.cidValue()
 		if err != nil {
 			return Value{}, err
@@ -729,12 +723,17 @@ func (cursor *assemblyCursor) value() (Value, error) {
 }
 
 func (cursor *assemblyCursor) cidValue() (cid.Cid, error) {
-	if !cursor.consume("cid") {
-		return cid.Undef, cursor.err("invalid-cid", "expected cid\"...\"")
+	if !cursor.consume("cid(") {
+		return cid.Undef, cursor.err("invalid-cid", "expected cid(\"...\")")
 	}
+	cursor.skipSpace()
 	encoded, err := cursor.jsonString()
 	if err != nil {
 		return cid.Undef, cursor.err("invalid-cid", "CID must be a quoted canonical CID: %v", err)
+	}
+	cursor.skipSpace()
+	if !cursor.consume(")") {
+		return cid.Undef, cursor.err("invalid-cid", "CID value is missing )")
 	}
 	parsed, err := cid.Parse(encoded)
 	if err != nil || !parsed.Defined() {
@@ -784,7 +783,7 @@ func (cursor *assemblyCursor) err(code, format string, args ...any) error {
 }
 
 func renderAssemblyCID(value cid.Cid) string {
-	return "cid\"" + value.String() + "\""
+	return "cid(\"" + value.String() + "\")"
 }
 
 func renderAssemblyValue(value Value) (string, error) {

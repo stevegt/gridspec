@@ -43,13 +43,13 @@ The source codes include `invalid-encoding`, `invalid-header`,
 ```asm
 #!gridasm/v0
 
-.profile cid"bafk..."
-.environment cid"bafk..."
-.static cid"bafy..."
+.profile cid("bafk...")
+.environment cid("bafk...")
+.static cid("bafy...")
 .entry @0
-.capability cid"bafk..."
-.import push = cid"bagt..."
-.import add.i64 = cid"bagt..."
+.capability cid("bafk...")
+.import push = cid("bagt...")
+.import add.i64 = cid("bagt...")
 
 .text
 
@@ -72,16 +72,17 @@ The four singleton directives must appear once in this order:
 
 Zero or more `.capability` and `.import` directives follow, then one `.text`
 directive and at least one instruction. Capability and imported module CIDs
-must be unique. Import aliases must be unique and every import must be used.
-All referenced blocks must be available to `AssembleText`, even when the v0
-runtime does not inspect their contents.
+must be unique. Imported opcode modules must also have unique declared names.
+Import aliases must be unique and every import must be used. All referenced
+blocks must be available to `AssembleText`, even when the v0 runtime does not
+inspect their contents.
 
 ## Imports And Instructions
 
 An import binds a local source alias to one exact portable opcode module:
 
 ```asm
-.import local.name = cid"<opcode-module-CID>"
+.import local.name = cid("<opcode-module-CID>")
 ```
 
 The alias comes first so that readable symbols remain aligned and easy to
@@ -136,17 +137,19 @@ bool(true)
 i64(-42)
 text("JSON-escaped UTF-8")
 bytes(h"00deadff")
-cid"bafk..."
+cid("bafk...")
 ```
 
 Integers are signed decimal 64-bit values. Text uses JSON string escaping.
 Bytes use even-length lowercase hexadecimal. CIDs use their canonical string
-spelling. No Unicode normalization is applied.
+spelling inside the same parenthesized typed-value form as the other scalar
+types; the former `cid"..."` spelling is not accepted. No Unicode normalization
+is applied.
 
 Profile v1 additionally admits recursive immutable lists:
 
 ```asm
-list(i64(1), text("two"), list(cid"bafk..."))
+list(i64(1), text("two"), list(cid("bafk...")))
 ```
 
 Lists nest at most 64 levels. The v1 state also carries bounded call frames;
@@ -159,8 +162,7 @@ source. It:
 
 - emits the singleton directives in fixed order;
 - orders capability and module CIDs by complete CID bytes;
-- uses each opcode module's declared name as its alias, adding a deterministic
-  numeric suffix only when two imported modules declare the same name;
+- uses each opcode module's unique declared name as its alias;
 - emits entry as an instruction ordinal;
 - emits labels in instruction order, then UTF-8 byte order at each target;
 - emits canonical decimal, JSON, hexadecimal, and CID forms;

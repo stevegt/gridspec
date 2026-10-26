@@ -140,7 +140,7 @@ Source-level imports bind local names to exact content identities:
 ```text
 use ship = pcid"<shipping-protocol-CID>"
 use store = pcid"<storage-protocol-CID>"
-use ui = cid"<ui-language-module-CID>"
+use ui = cid("<ui-language-module-CID>")
 ```
 
 This syntax is illustrative. A local alias is not an identity and disappears
@@ -829,6 +829,8 @@ protocols.
 - The versioned [`gridasm/v0`](gridasm.md) parser and canonical disassembler
   reproduce an exact program descriptor CID from readable assembly when the
   same referenced blocks are available.
+- A loaded descriptor rejects imported opcode modules with duplicate declared
+  names, so canonical disassembly never invents aliases.
 - Portable opcode-module bytes contain typed-CBOR AST operations; the runtime
   does not select behavior by opcode-module CID or name.
 - The reference runtime implements constant, checked int64 addition,

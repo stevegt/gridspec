@@ -86,8 +86,9 @@ func TestGridAssemblyPreservesProgramIdentityAndValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(source)
-	if strings.Contains(text, ".import op0") || !strings.Contains(text, ".import constant = cid\"") ||
-		!strings.Contains(text, ".import branch-if = cid\"") {
+	if strings.Contains(text, ".import op0") || strings.Contains(text, `cid"`) ||
+		!strings.Contains(text, ".import constant = cid(\"") ||
+		!strings.Contains(text, ".import branch-if = cid(\"") {
 		t.Fatalf("unexpected import syntax:\n%s", text)
 	}
 	if !strings.HasSuffix(text, "\n") || strings.HasSuffix(text, "\n\n") {
@@ -133,7 +134,7 @@ func TestGridAssemblyPreservesProgramIdentityAndValues(t *testing.T) {
 	assertMachineError(t, err, ErrorMissingBlock)
 }
 
-func TestGridAssemblyDisambiguatesDuplicateOpcodeNames(t *testing.T) {
+func TestGridAssemblyRejectsDuplicateOpcodeNames(t *testing.T) {
 	ctx, store, builtins, _ := testMachineStore(t)
 	secondConstant, err := putOpcodeModule(ctx, store, builtins.Protocols, opcodeModule{
 		Profile: builtins.Protocols.Profile, Name: "constant",
@@ -143,31 +144,16 @@ func TestGridAssemblyDisambiguatesDuplicateOpcodeNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	image, err := Assemble(ctx, store, Assembly{
+	_, err = Assemble(ctx, store, Assembly{
 		Environment: builtins.Protocols.Environment, StaticData: builtins.StaticData,
 		Instructions: []Instruction{
 			{Opcode: builtins.Constant, Operands: []Value{Int(1)}},
 			{Opcode: secondConstant, Operands: []Value{Int(2)}},
 		},
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	source, err := Disassemble(ctx, store, image.Descriptor)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	if !strings.Contains(text, ".import constant = cid\"") ||
-		!strings.Contains(text, ".import constant.2 = cid\"") {
-		t.Fatalf("duplicate opcode names were not disambiguated:\n%s", text)
-	}
-	reassembled, err := AssembleText(ctx, store, source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reassembled.Descriptor.Equals(image.Descriptor) {
-		t.Fatalf("descriptor = %s, want %s", reassembled.Descriptor, image.Descriptor)
+	assertMachineError(t, err, ErrorInvalidProgram)
+	if !strings.Contains(err.Error(), `declare duplicate name "constant"`) {
+		t.Fatalf("error = %v, want duplicate declared opcode name", err)
 	}
 }
 
@@ -247,7 +233,8 @@ func TestGridAssemblyDiagnostics(t *testing.T) {
 		{name: "missing core directive", code: "unexpected-token", source: strings.Replace(canonical, staticLine, "", 1)},
 		{name: "duplicate directive", code: "duplicate-directive", source: strings.Replace(canonical, profileLine, profileLine+profileLine, 1)},
 		{name: "unsupported profile", code: "unsupported-profile", source: strings.Replace(canonical, renderAssemblyCID(builtins.Protocols.Profile), renderAssemblyCID(otherCID), 1)},
-		{name: "invalid cid", code: "invalid-cid", source: strings.Replace(canonical, renderAssemblyCID(builtins.Protocols.Environment), "cid\"not-a-cid\"", 1)},
+		{name: "invalid cid", code: "invalid-cid", source: strings.Replace(canonical, renderAssemblyCID(builtins.Protocols.Environment), "cid(\"not-a-cid\")", 1)},
+		{name: "old cid syntax", code: "invalid-cid", source: strings.Replace(canonical, renderAssemblyCID(builtins.Protocols.Environment), "cid\""+builtins.Protocols.Environment.String()+"\"", 1)},
 		{name: "old import syntax", code: "unexpected-token", source: strings.Replace(canonical, constantImport, ".import opcode "+renderAssemblyCID(builtins.Constant)+" as op0\n", 1)},
 		{name: "duplicate alias", code: "duplicate-alias", source: strings.Replace(canonical, constantImport, constantImport+constantImport, 1)},
 		{name: "duplicate import", code: "duplicate-import", source: strings.Replace(canonical, constantImport, constantImport+strings.Replace(constantImport, ".import "+strings.Fields(constantImport)[1], ".import duplicate", 1), 1)},
