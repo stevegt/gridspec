@@ -11,6 +11,13 @@ import (
 	"github.com/promisegrid/gridspec/internal/cas"
 )
 
+// AssembleDetached assembles into an isolated overlay and returns the exact
+// generated and required block sets without publishing generated blocks into
+// base. Call AssemblyResult.Materialize after reviewing the candidate result.
+func AssembleDetached(ctx context.Context, base Store, assembly Assembly) (AssemblyResult, error) {
+	return assembleDetached(ctx, base, assembly)
+}
+
 func assembleDetached(ctx context.Context, base Store, assembly Assembly) (AssemblyResult, error) {
 	if base == nil {
 		return AssemblyResult{}, fmt.Errorf("store is required")

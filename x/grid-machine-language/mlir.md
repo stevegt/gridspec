@@ -1239,12 +1239,33 @@ improve mobility; it should not be pursued merely for symmetry.
     opcode representation.
 11. Build a small Grid-native framework before considering an MLIR dependency.
 
+## Grid IR v0 Experiment Decisions
+
+The first implementation slice under `gridir/` makes several earlier choices
+concrete without claiming that they are final for later profiles:
+
+- one canonical module block is the v0 global identity boundary;
+- depth-first preorder block and operation ordinals provide local references;
+- type, operation, dialect, pass, pipeline, and legality descriptors are exact
+  content-addressed Grid-CBOR objects;
+- operation and type definitions do not backlink to dialect manifests, avoiding
+  a content-address cycle;
+- native lowering code is registered by exact pass CID and runs under the
+  pipeline's deterministic rewrite bound;
+- lowering produces a detached terminal module, v1 image, composed source map,
+  and transformation receipt; and
+- exact-closure validation occurs before materialization.
+
+The pure order-calculation example deliberately stops at the rich-IR-to-machine
+boundary. It does not yet select a surface syntax or a portable rewrite
+language. Those remain separate experiments rather than hidden parts of v0.
+
 ## Open Questions
 
-- Is the universal rich-IR object one canonical module block, a Merkle tree of
-  regions, or a hybrid selected by profile?
-- Which local-reference scheme gives stable canonical identity without
-  preserving accidental authored names?
+- At what size or collaboration boundary should a later profile replace the
+  v0 single-module block with canonical Merkle regions?
+- Do preorder local ordinals remain sufficient once independently edited
+  regions and richer cyclic control flow are admitted?
 - What is the smallest portable verifier language that can express useful
   operation constraints safely?
 - Are rewrite rules declarative graphs, portable opcode modules, ordinary Grid
