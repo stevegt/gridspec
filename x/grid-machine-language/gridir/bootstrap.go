@@ -15,7 +15,7 @@ type orderPassSpec struct {
 	Terminal TerminalBuiltins
 }
 
-var orderPasses sync.Map
+var nativeOrderPasses sync.Map
 
 // Bootstrap materializes the Grid IR protocols, current v1 machine profile,
 // terminal arithmetic dialect, and the pure order-calculation demonstration.
@@ -98,8 +98,72 @@ func Bootstrap(ctx context.Context, store Store) (Builtins, error) {
 	if err != nil {
 		return Builtins{}, err
 	}
+	lineTotalPattern, err := PutRewritePattern(ctx, store, RewritePattern{
+		Profile: protocols.Profile,
+		Match:   lineTotal,
+		Replacements: []RewriteOperation{
+			{
+				Definition: constant,
+				Attributes: []RewriteAttribute{{Name: "value", Kind: RewriteAttributeSource, Source: "quantity"}},
+			},
+			{
+				Definition: constant,
+				Attributes: []RewriteAttribute{{Name: "value", Kind: RewriteAttributeSource, Source: "unit-price"}},
+			},
+			{
+				Definition: multiply,
+				Operands: []RewriteReference{
+					{Kind: RewriteReplacementResult, Owner: 0},
+					{Kind: RewriteReplacementResult, Owner: 1},
+				},
+			},
+		},
+		Exports: []RewriteReference{{Kind: RewriteReplacementResult, Owner: 2}},
+	})
+	if err != nil {
+		return Builtins{}, err
+	}
+	totalPattern, err := PutRewritePattern(ctx, store, RewritePattern{
+		Profile: protocols.Profile,
+		Match:   total,
+		Replacements: []RewriteOperation{{
+			Definition: add,
+			Operands: []RewriteReference{
+				{Kind: RewriteSourceOperand, Owner: 0},
+				{Kind: RewriteSourceOperand, Owner: 1},
+			},
+		}},
+		Exports: []RewriteReference{{Kind: RewriteReplacementResult, Owner: 0}},
+	})
+	if err != nil {
+		return Builtins{}, err
+	}
+	yieldPattern, err := PutRewritePattern(ctx, store, RewritePattern{
+		Profile: protocols.Profile,
+		Match:   orderYield,
+		Replacements: []RewriteOperation{{
+			Definition: yield,
+			Operands:   []RewriteReference{{Kind: RewriteSourceOperand, Owner: 0}},
+		}},
+	})
+	if err != nil {
+		return Builtins{}, err
+	}
+	patterns := []cid.Cid{lineTotalPattern, totalPattern, yieldPattern}
+	patterns, err = canonicalCIDs(patterns)
+	if err != nil {
+		return Builtins{}, err
+	}
+	rewriteSet, err := PutRewriteSet(ctx, store, RewriteSet{
+		Profile: protocols.Profile, InputDialects: []cid.Cid{orderDialect},
+		OutputDialect: terminalDialect, Patterns: patterns,
+	})
+	if err != nil {
+		return Builtins{}, err
+	}
 	pass, err := PutPass(ctx, store, Pass{
-		Profile: protocols.Profile, Name: "order-v0-to-terminal-v1", InputDialects: []cid.Cid{orderDialect}, OutputDialect: terminalDialect,
+		Profile: protocols.Profile, Name: "order-v0-to-terminal-v1", InputDialects: []cid.Cid{orderDialect},
+		OutputDialect: terminalDialect, RewriteSet: rewriteSet,
 	})
 	if err != nil {
 		return Builtins{}, err
@@ -136,9 +200,9 @@ func Bootstrap(ctx context.Context, store Store) (Builtins, error) {
 	}
 	order := OrderBuiltins{
 		Dialect: orderDialect, Amount: amount, LineTotal: lineTotal, Total: total, Yield: orderYield,
-		Pass: pass, Target: target, Pipeline: pipeline,
+		Patterns: patterns, RewriteSet: rewriteSet, Pass: pass, Target: target, Pipeline: pipeline,
 	}
-	orderPasses.Store(pass.KeyString(), orderPassSpec{Order: order, Terminal: terminal})
+	nativeOrderPasses.Store(pass.KeyString(), orderPassSpec{Order: order, Terminal: terminal})
 	return Builtins{Protocols: protocols, Machine: machine, Terminal: terminal, Order: order}, nil
 }
 

@@ -145,7 +145,17 @@ func validateLoweringResult(ctx context.Context, base Store, result LoweringResu
 	requiredSet[result.Target.KeyString()] = result.Target
 	requiredSet[receipt.Compiler.KeyString()] = receipt.Compiler
 	for _, passCID := range pipeline.Passes {
-		requiredSet[passCID.KeyString()] = passCID
+		pass, err := LoadPass(ctx, exact, passCID)
+		if err != nil {
+			return err
+		}
+		program, err := loadRewriteProgram(ctx, exact, passCID, pass)
+		if err != nil {
+			return err
+		}
+		for _, required := range program.required {
+			requiredSet[required.KeyString()] = required
+		}
 	}
 	for _, binding := range target.Bindings {
 		if binding.Opcode.Defined() {

@@ -15,8 +15,10 @@ type loweredModule struct {
 	mapOps []OperationMapEntry
 }
 
-// Lower verifies an exact input closure, runs the selected bounded native
-// pass, requires full target legality, and returns a detached v1 candidate.
+// Lower verifies an exact input closure, runs the selected bounded portable
+// rewrite program, requires full target legality, and returns a detached v1
+// candidate. EngineNative may select a registered implementation of the same
+// exact pass for differential testing or acceleration.
 func Lower(ctx context.Context, store Store, request LowerRequest) (LoweringResult, error) {
 	if store == nil || !request.Input.Defined() || !request.Pipeline.Defined() ||
 		!request.Target.Defined() || !request.Compiler.Defined() {
@@ -24,6 +26,13 @@ func Lower(ctx context.Context, store Store, request LowerRequest) (LoweringResu
 	}
 	if _, err := readExact(ctx, store, request.Compiler); err != nil {
 		return LoweringResult{}, err
+	}
+	engine := request.Engine
+	if engine == "" {
+		engine = EnginePortable
+	}
+	if engine != EnginePortable && engine != EngineNative {
+		return LoweringResult{}, irError(ErrorInvalidResult, cid.Undef, "request.engine", "unknown lowering engine %q", request.Engine)
 	}
 	pipeline, err := LoadPipeline(ctx, store, request.Pipeline)
 	if err != nil {
@@ -47,21 +56,36 @@ func Lower(ctx context.Context, store Store, request LowerRequest) (LoweringResu
 	current := input
 	var mapping []OperationMapEntry
 	steps := uint64(0)
+	passRequired := make(map[string]cid.Cid)
 	for passIndex, passCID := range pipeline.Passes {
 		pass, err := LoadPass(ctx, overlay, passCID)
 		if err != nil {
 			return LoweringResult{}, err
 		}
-		specValue, registered := orderPasses.Load(passCID.KeyString())
-		if !registered {
-			return LoweringResult{}, irError(ErrorUnsupportedPass, passCID, fmt.Sprintf("pipeline.pass[%d]", passIndex), "pass CID has no registered implementation")
+		program, err := loadRewriteProgram(ctx, overlay, passCID, pass)
+		if err != nil {
+			return LoweringResult{}, err
 		}
-		spec := specValue.(orderPassSpec)
-		if len(pass.InputDialects) != 1 || !pass.InputDialects[0].Equals(spec.Order.Dialect) ||
-			!pass.OutputDialect.Equals(spec.Terminal.Dialect) {
-			return LoweringResult{}, irError(ErrorUnsupportedPass, passCID, fmt.Sprintf("pipeline.pass[%d]", passIndex), "registered pass contract does not match descriptor")
+		for _, required := range program.required {
+			passRequired[required.KeyString()] = required
 		}
-		lowered, used, err := lowerOrder(current, spec, pipeline.MaxSteps-steps)
+		var lowered loweredModule
+		var used uint64
+		switch engine {
+		case EnginePortable:
+			lowered, used, err = applyRewriteProgram(current, program, pipeline.MaxSteps-steps)
+		case EngineNative:
+			specValue, registered := nativeOrderPasses.Load(passCID.KeyString())
+			if !registered {
+				return LoweringResult{}, irError(ErrorUnsupportedPass, passCID, fmt.Sprintf("pipeline.pass[%d]", passIndex), "pass CID has no registered native implementation")
+			}
+			spec := specValue.(orderPassSpec)
+			if len(pass.InputDialects) != 1 || !pass.InputDialects[0].Equals(spec.Order.Dialect) ||
+				!pass.OutputDialect.Equals(spec.Terminal.Dialect) {
+				return LoweringResult{}, irError(ErrorUnsupportedPass, passCID, fmt.Sprintf("pipeline.pass[%d]", passIndex), "registered native pass contract does not match descriptor")
+			}
+			lowered, used, err = lowerOrderNative(current, spec, pipeline.MaxSteps-steps)
+		}
 		if err != nil {
 			return LoweringResult{}, err
 		}
@@ -137,6 +161,9 @@ func Lower(ctx context.Context, store Store, request LowerRequest) (LoweringResu
 	for _, blockCID := range append(append([]cid.Cid(nil), input.required...), current.required...) {
 		requiredSet[blockCID.KeyString()] = blockCID
 	}
+	for _, blockCID := range passRequired {
+		requiredSet[blockCID.KeyString()] = blockCID
+	}
 	protocols, err := ProtocolCIDs()
 	if err != nil {
 		return LoweringResult{}, err
@@ -169,7 +196,7 @@ func Lower(ctx context.Context, store Store, request LowerRequest) (LoweringResu
 	return result, nil
 }
 
-func lowerOrder(input *verifiedModule, spec orderPassSpec, remaining uint64) (loweredModule, uint64, error) {
+func lowerOrderNative(input *verifiedModule, spec orderPassSpec, remaining uint64) (loweredModule, uint64, error) {
 	if len(input.module.Dialects) != 1 || !input.module.Dialects[0].Equals(spec.Order.Dialect) {
 		return loweredModule{}, 0, irError(ErrorUnknownDialect, cid.Undef, "module.dialects", "order pass requires exactly the order-v0 dialect")
 	}
@@ -195,6 +222,9 @@ func lowerOrder(input *verifiedModule, spec orderPassSpec, remaining uint64) (lo
 		return ordinal, nil
 	}
 	for inputOrdinal, operation := range block.Operations {
+		if err := consumeRewriteStep(&steps, remaining, cid.Undef, "rewrite-pattern.match"); err != nil {
+			return loweredModule{}, 0, err
+		}
 		location := cloneLocation(operation.Location)
 		switch {
 		case operation.Definition.Equals(spec.Order.LineTotal):

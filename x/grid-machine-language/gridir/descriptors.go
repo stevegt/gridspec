@@ -257,8 +257,8 @@ func PutPass(ctx context.Context, store Store, value Pass) (cid.Cid, error) {
 		return cid.Undef, err
 	}
 	value.Profile, err = profileOrDefault(value.Profile, protocols)
-	if err != nil || !validName(value.Name) || !value.OutputDialect.Defined() {
-		return cid.Undef, irError(ErrorInvalidDescriptor, cid.Undef, "pass", "profile, name, and output dialect are required")
+	if err != nil || !validName(value.Name) || !value.OutputDialect.Defined() || !value.RewriteSet.Defined() {
+		return cid.Undef, irError(ErrorInvalidDescriptor, cid.Undef, "pass", "profile, name, output dialect, and rewrite set are required")
 	}
 	value.InputDialects, err = canonicalCIDs(value.InputDialects)
 	if err != nil || len(value.InputDialects) == 0 {
@@ -269,7 +269,8 @@ func PutPass(ctx context.Context, store Store, value Pass) (cid.Cid, error) {
 	name, _ := slot(value.Name)
 	inputSlot, _ := slot(inputs)
 	output, _ := gridwire.EncodeCID(value.OutputDialect)
-	return putEnvelope(ctx, store, protocols.Pass, profile, name, inputSlot, output)
+	rewriteSet, _ := gridwire.EncodeCID(value.RewriteSet)
+	return putEnvelope(ctx, store, protocols.Pass, profile, name, inputSlot, output, rewriteSet)
 }
 
 func LoadPass(ctx context.Context, store Store, blockCID cid.Cid) (Pass, error) {
@@ -277,7 +278,7 @@ func LoadPass(ctx context.Context, store Store, blockCID cid.Cid) (Pass, error) 
 	if err != nil {
 		return Pass{}, err
 	}
-	slots, err := loadEnvelope(ctx, store, blockCID, protocols.Pass, 4)
+	slots, err := loadEnvelope(ctx, store, blockCID, protocols.Pass, 5)
 	if err != nil {
 		return Pass{}, err
 	}
@@ -292,8 +293,11 @@ func LoadPass(ctx context.Context, store Store, blockCID cid.Cid) (Pass, error) 
 	if err == nil {
 		value.OutputDialect, err = gridwire.DecodeCID(slots[3])
 	}
+	if err == nil {
+		value.RewriteSet, err = gridwire.DecodeCID(slots[4])
+	}
 	if err != nil || !value.Profile.Equals(protocols.Profile) || !validName(value.Name) ||
-		len(value.InputDialects) == 0 || !isCanonicalCIDs(value.InputDialects) {
+		len(value.InputDialects) == 0 || !isCanonicalCIDs(value.InputDialects) || !value.RewriteSet.Defined() {
 		return Pass{}, irError(ErrorInvalidDescriptor, blockCID, "pass", "invalid pass descriptor")
 	}
 	return value, nil

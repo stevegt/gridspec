@@ -28,6 +28,8 @@ type Protocols struct {
 	Target              cid.Cid
 	SourceMap           cid.Cid
 	Receipt             cid.Cid
+	RewritePattern      cid.Cid
+	RewriteSet          cid.Cid
 }
 
 type SourceLocation struct {
@@ -132,6 +134,75 @@ type Pass struct {
 	Name          string
 	InputDialects []cid.Cid
 	OutputDialect cid.Cid
+	RewriteSet    cid.Cid
+}
+
+type RewriteReferenceKind uint64
+
+const (
+	RewriteSourceOperand RewriteReferenceKind = iota
+	RewriteReplacementResult
+)
+
+// RewriteReference selects either one already-lowered source operand or one
+// result of an earlier replacement operation. Source-operand references use
+// Owner as the operand index and require Index to be zero.
+type RewriteReference struct {
+	Kind  RewriteReferenceKind
+	Owner uint64
+	Index uint64
+}
+
+type GuardPredicate string
+
+const (
+	GuardEqual    GuardPredicate = "equal"
+	GuardNotEqual GuardPredicate = "not-equal"
+)
+
+type RewriteGuard struct {
+	Attribute string
+	Predicate GuardPredicate
+	Value     gridmachine.Value
+}
+
+type RewriteAttributeKind uint64
+
+const (
+	RewriteAttributeSource RewriteAttributeKind = iota
+	RewriteAttributeLiteral
+)
+
+// RewriteAttribute supplies one replacement attribute by copying a matched
+// source attribute or by using an exact literal value.
+type RewriteAttribute struct {
+	Name   string
+	Kind   RewriteAttributeKind
+	Source string
+	Value  gridmachine.Value
+}
+
+type RewriteOperation struct {
+	Definition cid.Cid
+	Operands   []RewriteReference
+	Attributes []RewriteAttribute
+}
+
+// RewritePattern is one bounded local operation rewrite. Exports map every
+// matched result, in result order, to a replacement value.
+type RewritePattern struct {
+	Profile      cid.Cid
+	Match        cid.Cid
+	Guards       []RewriteGuard
+	Replacements []RewriteOperation
+	Exports      []RewriteReference
+}
+
+type RewriteSet struct {
+	Profile       cid.Cid
+	InputDialects []cid.Cid
+	OutputDialect cid.Cid
+	Patterns      []cid.Cid
 }
 
 type Pipeline struct {
@@ -210,14 +281,16 @@ type TerminalBuiltins struct {
 }
 
 type OrderBuiltins struct {
-	Dialect   cid.Cid
-	Amount    cid.Cid
-	LineTotal cid.Cid
-	Total     cid.Cid
-	Yield     cid.Cid
-	Pass      cid.Cid
-	Target    cid.Cid
-	Pipeline  cid.Cid
+	Dialect    cid.Cid
+	Amount     cid.Cid
+	LineTotal  cid.Cid
+	Total      cid.Cid
+	Yield      cid.Cid
+	Patterns   []cid.Cid
+	RewriteSet cid.Cid
+	Pass       cid.Cid
+	Target     cid.Cid
+	Pipeline   cid.Cid
 }
 
 // Builtins is the complete deterministic v0 demonstration environment.
@@ -233,7 +306,19 @@ type LowerRequest struct {
 	Pipeline cid.Cid
 	Target   cid.Cid
 	Compiler cid.Cid
+	Engine   LowerEngine
 }
+
+type LowerEngine string
+
+const (
+	// EnginePortable executes the content-addressed rewrite objects and is the
+	// default when LowerRequest.Engine is empty.
+	EnginePortable LowerEngine = "portable"
+	// EngineNative runs a registered implementation of the same exact pass as
+	// an optional accelerator and differential-conformance reference.
+	EngineNative LowerEngine = "native"
+)
 
 // LoweringResult is detached. Blocks contains generated Grid IR provenance
 // objects while Assembly contains the detached v1 machine image.
@@ -263,6 +348,8 @@ const (
 	ErrorIllegalOperation   ErrorCode = "illegal-operation"
 	ErrorUnknownOperation   ErrorCode = "unknown-operation"
 	ErrorUnsupportedPass    ErrorCode = "unsupported-pass"
+	ErrorMissingRewrite     ErrorCode = "missing-rewrite"
+	ErrorAmbiguousRewrite   ErrorCode = "ambiguous-rewrite"
 	ErrorRewriteLimit       ErrorCode = "rewrite-limit"
 	ErrorUnsupportedControl ErrorCode = "unsupported-control-flow"
 	ErrorInvalidResult      ErrorCode = "invalid-result"

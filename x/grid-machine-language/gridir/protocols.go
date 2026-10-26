@@ -24,6 +24,8 @@ var protocolPaths = []string{
 	"protocols/conversion-target-v0.md",
 	"protocols/source-map-v0.md",
 	"protocols/transformation-receipt-v0.md",
+	"protocols/rewrite-pattern-v0.md",
+	"protocols/rewrite-set-v0.md",
 }
 
 func ProtocolCIDs() (Protocols, error) {
@@ -50,6 +52,7 @@ func deriveProtocols() (Protocols, map[string][]byte, error) {
 		Profile: values[0], Module: values[1], TypeDefinition: values[2],
 		OperationDefinition: values[3], Dialect: values[4], Pass: values[5],
 		Pipeline: values[6], Target: values[7], SourceMap: values[8], Receipt: values[9],
+		RewritePattern: values[10], RewriteSet: values[11],
 	}, documents, nil
 }
 
@@ -74,5 +77,6 @@ func protocolCIDSlice(value Protocols) []cid.Cid {
 	return []cid.Cid{
 		value.Profile, value.Module, value.TypeDefinition, value.OperationDefinition,
 		value.Dialect, value.Pass, value.Pipeline, value.Target, value.SourceMap, value.Receipt,
+		value.RewritePattern, value.RewriteSet,
 	}
 }

@@ -1250,15 +1250,19 @@ concrete without claiming that they are final for later profiles:
   content-addressed Grid-CBOR objects;
 - operation and type definitions do not backlink to dialect manifests, avoiding
   a content-address cycle;
-- native lowering code is registered by exact pass CID and runs under the
-  pipeline's deterministic rewrite bound;
+- each pass links content-addressed local rewrite patterns executed by a
+  deterministic portable interpreter under the pipeline's rewrite bound;
+- native lowering code is optional and is tested against the same exact pass
+  as a differential accelerator rather than serving as semantic authority;
 - lowering produces a detached terminal module, v1 image, composed source map,
   and transformation receipt; and
 - exact-closure validation occurs before materialization.
 
 The pure order-calculation example deliberately stops at the rich-IR-to-machine
-boundary. It does not yet select a surface syntax or a portable rewrite
-language. Those remain separate experiments rather than hidden parts of v0.
+boundary. It now exercises the smallest portable rewrite language needed for
+local operation replacement, but does not yet select a surface syntax or a
+language for general rewrite-side computation. Those remain separate
+experiments rather than hidden parts of v0.
 
 ## Open Questions
 
@@ -1266,10 +1270,10 @@ language. Those remain separate experiments rather than hidden parts of v0.
   v0 single-module block with canonical Merkle regions?
 - Do preorder local ordinals remain sufficient once independently edited
   regions and richer cyclic control flow are admitted?
-- What is the smallest portable verifier language that can express useful
-  operation constraints safely?
-- Are rewrite rules declarative graphs, portable opcode modules, ordinary Grid
-  programs, or several admitted forms?
+- Which constraints beyond exact signatures, attributes, effects, regions,
+  terminators, and local equality guards justify a portable verifier language?
+- When should a rewrite remain a declarative local pattern, and when should it
+  invoke a portable opcode module or ordinary Grid program?
 - How is semantic-preservation evidence attached to a lowering receipt?
 - Which high-level artifacts enter a source or audit package but remain outside
   the executable closure?

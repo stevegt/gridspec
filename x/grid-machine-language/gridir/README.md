@@ -10,7 +10,7 @@ The implemented path is:
 ~~~text
 Grid IR module CID
     -> structural and dialect verification
-    -> exact CID-selected lowering pass
+    -> exact CID-selected portable rewrite set
     -> full conversion-target legality
     -> terminal Grid IR module CID
     -> detached gridasm/v1 AssemblyResult
@@ -25,9 +25,10 @@ it does not replace the rich input IR as design authority. A transformation
 receipt records exact provenance but is not a proof of semantic equivalence.
 
 Protocol documents in `protocols/` define each envelope shape and serve as the
-pCIDs embedded in those envelopes. Dialect, type, operation, pass, pipeline,
-and conversion-target descriptors are immutable CAS objects. Names are for
-diagnostics; their containing descriptor CIDs are identities.
+pCIDs embedded in those envelopes. Dialect, type, operation, rewrite-pattern,
+rewrite-set, pass, pipeline, and conversion-target descriptors are immutable
+CAS objects. Names are for diagnostics; their containing descriptor CIDs are
+identities.
 
 ## Object model
 
@@ -46,6 +47,21 @@ The verifier resolves the exact dialect closure and checks:
 - fixed byte, nesting, object-count, and rewrite limits; and
 - full target legality, where both illegal and unknown operations fail.
 
+## Portable rewriting
+
+Each pass links an exact rewrite set. Its patterns match operation-definition
+CIDs, test canonical equality or inequality guards, construct ordered
+replacement operations, copy or supply attributes, and export replacement
+values for later source uses. Pattern order has no meaning: zero matches fail
+as missing and multiple matches fail as ambiguous.
+
+The default engine interprets those objects directly under the pipeline's
+rewrite budget. The retained native Go order pass is optional; tests require it
+to produce the same terminal module, source map, and machine image as the
+portable engine. Their receipts name their distinct compiler artifacts. Native
+registration therefore accelerates an existing content-addressed contract
+rather than supplying otherwise-missing semantics.
+
 ## Detached lowering
 
 `Lower` accepts input, pipeline, conversion-target, and compiler artifact CIDs.
@@ -53,10 +69,11 @@ It writes only to an overlay and returns a `LoweringResult`. The result separate
 new Grid IR provenance blocks, their required dependencies, and the existing
 detached machine `AssemblyResult`.
 
-`Materialize` reconstructs exactly the reported IR and machine closures in an
-isolated store. Missing, extra, overlapping, reordered, corrupt, or unreachable
-members are rejected before immutable output blocks are published. An unrelated
-block already present in the destination cannot hide an omitted dependency.
+`Materialize` reconstructs exactly the reported IR and machine closures,
+including every pass, rewrite set, and pattern, in an isolated store. Missing,
+extra, overlapping, reordered, corrupt, or unreachable members are rejected
+before immutable output blocks are published. An unrelated block already
+present in the destination cannot hide an omitted dependency.
 
 ## Demonstration dialect
 
@@ -69,7 +86,7 @@ total(first, second)                 -> amount
 yield(total)
 ~~~
 
-The registered pass expands this into terminal constants, multiplication,
+Three portable patterns expand this into terminal constants, multiplication,
 addition, and yield operations. The v1 emitter uses a private call frame and
 stable local names to carry SSA results without application-visible global
 state. Running the emitted program halts with one `int64(42)` value.
@@ -80,8 +97,13 @@ entry, control-transfer, and halt framing is marked synthetic.
 
 ## Deliberate v0 limits
 
-- Lowering implementations are native Go functions registered by exact pass
-  CID; there is no declarative rewrite language yet.
+- Portable patterns rewrite one operation at a time. They cannot yet create
+  regions, successors, block arguments, or multi-operation matches.
+- Guards support exact attribute equality and inequality; there is no portable
+  arithmetic, constraint solver, or general rewrite-side computation yet.
+- A native implementation may be registered for an exact pass CID, but the
+  current experiment establishes equivalence through tests rather than a
+  portable proof object.
 - There is no surface DSL parser, LLM call, optimizer, effect operation,
   capability model, CLI, or CAR packaging in this experiment.
 - The generic IR can represent nested regions and multiple blocks, but the
