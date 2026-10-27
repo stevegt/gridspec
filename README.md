@@ -26,6 +26,11 @@ gridspec init --project example.com/my/system
 initial transaction event, and a signed Grid Commit v3 selection. The key is
 never placed in the content-addressed closure or sent to an LLM.
 
+Repository Go packages live outside Go's specially restricted `internal`
+directories so they can be reused by other modules. The `layoutcheck` test
+examines every tracked path and Go import; `go test ./...` fails if an exact
+`internal` path component is introduced.
+
 Write or generate a transaction, publish it as a proposal, and explicitly
 accept it:
 

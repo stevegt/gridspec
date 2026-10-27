@@ -15,7 +15,7 @@ import (
 	car "github.com/ipld/go-car/v2"
 	"github.com/ipld/go-car/v2/blockstore"
 
-	internalcas "github.com/promisegrid/gridspec/internal/cas"
+	internalcas "github.com/promisegrid/gridspec/cas"
 )
 
 var assemblyCARProvisionalRoot = []byte("specdot:assembly-car-provisional-root:v1")

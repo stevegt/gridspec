@@ -7,7 +7,7 @@ import (
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/gridwire"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 //go:embed protocols/*.md

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/promisegrid/gridspec/internal/cas"
+	"github.com/promisegrid/gridspec/cas"
 )
 
 func TestAssemblyCARv2RoundTripAndSemanticVerification(t *testing.T) {

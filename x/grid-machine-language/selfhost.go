@@ -7,8 +7,8 @@ import (
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/cas"
-	"github.com/promisegrid/gridspec/internal/gridwire"
+	"github.com/promisegrid/gridspec/cas"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 // AssembleWithProgram executes an exact Grid program as the assembler. The

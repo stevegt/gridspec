@@ -11,7 +11,7 @@ import (
 	"github.com/fxamacker/cbor/v2"
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/gridwire"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 type programDescriptor struct {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/gridwire"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 // Run reduces a program locally until it halts, traps, awaits an observation,

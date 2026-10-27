@@ -6,7 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 
-	"github.com/promisegrid/gridspec/internal/gridwire"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 const (

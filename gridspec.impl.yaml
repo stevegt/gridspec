@@ -8,129 +8,129 @@ go:
       package: ./cmd/gridspec
 
 bindings:
-  - {spec_id: graph.specdot.vet, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Vet}
-  - {spec_id: vet.request, package: github.com/promisegrid/gridspec/internal/app, kind: type, name: VetOptions}
-  - {spec_id: vet.resolve.manifest, package: github.com/promisegrid/gridspec/internal/config, kind: func, name: Discover}
-  - {spec_id: vet.load.config, package: github.com/promisegrid/gridspec/internal/config, kind: func, name: Load}
-  - {spec_id: vet.select.profile, package: github.com/promisegrid/gridspec/internal/config, kind: method, receiver: Config, name: SelectedProfile}
-  - {spec_id: vet.discover.sources, package: github.com/promisegrid/gridspec/internal/source, kind: func, name: Discover}
-  - {spec_id: vet.parse.sources, package: github.com/promisegrid/gridspec/internal/source, kind: func, name: Parse}
-  - {spec_id: vet.compile.ir, package: github.com/promisegrid/gridspec/internal/compile, kind: func, name: IR}
-  - {spec_id: vet.run.rules, package: github.com/promisegrid/gridspec/internal/rules, kind: func, name: Run}
-  - {spec_id: vet.run.checker, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: vet.seal.ir, package: github.com/promisegrid/gridspec/internal/model, kind: method, receiver: IR, name: Seal}
-  - {spec_id: vet.emit.ir, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: emitIR}
-  - {spec_id: vet.write.report, package: github.com/promisegrid/gridspec/internal/report, kind: func, name: Write}
-  - {spec_id: vet.has.errors, package: github.com/promisegrid/gridspec/internal/diag, kind: func, name: HasErrors}
-  - {spec_id: type.vet.request, package: github.com/promisegrid/gridspec/internal/app, kind: type, name: VetOptions}
-  - {spec_id: type.vet.result, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: IR}
-  - {spec_id: graph.specdot.checker, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.initialize.configuration, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: checkMachine}
-  - {spec_id: checker.supported.semantics, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: prepare}
-  - {spec_id: checker.input.ir, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: IR}
-  - {spec_id: checker.enumerate.machines, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.explore.bfs, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: checkMachine}
-  - {spec_id: checker.analyze.liveness, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: livenessCounterexample}
-  - {spec_id: checker.build.shortest.trace, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: buildTrace}
-  - {spec_id: checker.classify.passed, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.classify.violated, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.classify.inconclusive, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.classify.assumed, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.classify.unchecked, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.collect.run, package: github.com/promisegrid/gridspec/internal/checker, kind: func, name: RunAll}
-  - {spec_id: checker.output.runs, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: CheckRun}
-  - {spec_id: graph.specdot.data, package: github.com/promisegrid/gridspec/internal/model, kind: package}
-  - {spec_id: type.source, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: Source}
-  - {spec_id: type.ir.graph, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: Graph}
-  - {spec_id: type.ir.contract, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: Contract}
-  - {spec_id: type.ir.binding, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: Binding}
-  - {spec_id: type.diagnostic, package: github.com/promisegrid/gridspec/internal/diag, kind: type, name: Diagnostic}
-  - {spec_id: type.check.run, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: CheckRun}
-  - {spec_id: type.canonical.ir, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: IR}
-  - {spec_id: graph.specdot.conform, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Conform}
-  - {spec_id: conform.request, package: github.com/promisegrid/gridspec/internal/app, kind: type, name: ConformOptions}
-  - {spec_id: conform.load.sidecar, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: Load}
-  - {spec_id: conform.vet.specification, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: analyzeModule}
-  - {spec_id: conform.resolve.symbols, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: resolveBindings}
-  - {spec_id: conform.build.artifacts, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: buildArtifacts}
-  - {spec_id: conform.run.scenarios, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: runScenarios}
-  - {spec_id: conform.collect.evidence, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: Run}
-  - {spec_id: conform.check.coverage, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: Run}
-  - {spec_id: conform.compare.baseline, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: compareBaseline}
-  - {spec_id: conform.write.report, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: WriteReport}
-  - {spec_id: type.implementation.sidecar, package: github.com/promisegrid/gridspec/internal/conform, kind: type, name: Config}
+  - {spec_id: graph.specdot.vet, package: github.com/promisegrid/gridspec/app, kind: func, name: Vet}
+  - {spec_id: vet.request, package: github.com/promisegrid/gridspec/app, kind: type, name: VetOptions}
+  - {spec_id: vet.resolve.manifest, package: github.com/promisegrid/gridspec/config, kind: func, name: Discover}
+  - {spec_id: vet.load.config, package: github.com/promisegrid/gridspec/config, kind: func, name: Load}
+  - {spec_id: vet.select.profile, package: github.com/promisegrid/gridspec/config, kind: method, receiver: Config, name: SelectedProfile}
+  - {spec_id: vet.discover.sources, package: github.com/promisegrid/gridspec/source, kind: func, name: Discover}
+  - {spec_id: vet.parse.sources, package: github.com/promisegrid/gridspec/source, kind: func, name: Parse}
+  - {spec_id: vet.compile.ir, package: github.com/promisegrid/gridspec/compile, kind: func, name: IR}
+  - {spec_id: vet.run.rules, package: github.com/promisegrid/gridspec/rules, kind: func, name: Run}
+  - {spec_id: vet.run.checker, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: vet.seal.ir, package: github.com/promisegrid/gridspec/model, kind: method, receiver: IR, name: Seal}
+  - {spec_id: vet.emit.ir, package: github.com/promisegrid/gridspec/app, kind: func, name: emitIR}
+  - {spec_id: vet.write.report, package: github.com/promisegrid/gridspec/report, kind: func, name: Write}
+  - {spec_id: vet.has.errors, package: github.com/promisegrid/gridspec/diag, kind: func, name: HasErrors}
+  - {spec_id: type.vet.request, package: github.com/promisegrid/gridspec/app, kind: type, name: VetOptions}
+  - {spec_id: type.vet.result, package: github.com/promisegrid/gridspec/model, kind: type, name: IR}
+  - {spec_id: graph.specdot.checker, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.initialize.configuration, package: github.com/promisegrid/gridspec/checker, kind: func, name: checkMachine}
+  - {spec_id: checker.supported.semantics, package: github.com/promisegrid/gridspec/checker, kind: func, name: prepare}
+  - {spec_id: checker.input.ir, package: github.com/promisegrid/gridspec/model, kind: type, name: IR}
+  - {spec_id: checker.enumerate.machines, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.explore.bfs, package: github.com/promisegrid/gridspec/checker, kind: func, name: checkMachine}
+  - {spec_id: checker.analyze.liveness, package: github.com/promisegrid/gridspec/checker, kind: func, name: livenessCounterexample}
+  - {spec_id: checker.build.shortest.trace, package: github.com/promisegrid/gridspec/checker, kind: func, name: buildTrace}
+  - {spec_id: checker.classify.passed, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.classify.violated, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.classify.inconclusive, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.classify.assumed, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.classify.unchecked, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.collect.run, package: github.com/promisegrid/gridspec/checker, kind: func, name: RunAll}
+  - {spec_id: checker.output.runs, package: github.com/promisegrid/gridspec/model, kind: type, name: CheckRun}
+  - {spec_id: graph.specdot.data, package: github.com/promisegrid/gridspec/model, kind: package}
+  - {spec_id: type.source, package: github.com/promisegrid/gridspec/model, kind: type, name: Source}
+  - {spec_id: type.ir.graph, package: github.com/promisegrid/gridspec/model, kind: type, name: Graph}
+  - {spec_id: type.ir.contract, package: github.com/promisegrid/gridspec/model, kind: type, name: Contract}
+  - {spec_id: type.ir.binding, package: github.com/promisegrid/gridspec/model, kind: type, name: Binding}
+  - {spec_id: type.diagnostic, package: github.com/promisegrid/gridspec/diag, kind: type, name: Diagnostic}
+  - {spec_id: type.check.run, package: github.com/promisegrid/gridspec/model, kind: type, name: CheckRun}
+  - {spec_id: type.canonical.ir, package: github.com/promisegrid/gridspec/model, kind: type, name: IR}
+  - {spec_id: graph.specdot.conform, package: github.com/promisegrid/gridspec/app, kind: func, name: Conform}
+  - {spec_id: conform.request, package: github.com/promisegrid/gridspec/app, kind: type, name: ConformOptions}
+  - {spec_id: conform.load.sidecar, package: github.com/promisegrid/gridspec/conform, kind: func, name: Load}
+  - {spec_id: conform.vet.specification, package: github.com/promisegrid/gridspec/app, kind: func, name: analyzeModule}
+  - {spec_id: conform.resolve.symbols, package: github.com/promisegrid/gridspec/conform, kind: func, name: resolveBindings}
+  - {spec_id: conform.build.artifacts, package: github.com/promisegrid/gridspec/conform, kind: func, name: buildArtifacts}
+  - {spec_id: conform.run.scenarios, package: github.com/promisegrid/gridspec/conform, kind: func, name: runScenarios}
+  - {spec_id: conform.collect.evidence, package: github.com/promisegrid/gridspec/conform, kind: func, name: Run}
+  - {spec_id: conform.check.coverage, package: github.com/promisegrid/gridspec/conform, kind: func, name: Run}
+  - {spec_id: conform.compare.baseline, package: github.com/promisegrid/gridspec/conform, kind: func, name: compareBaseline}
+  - {spec_id: conform.write.report, package: github.com/promisegrid/gridspec/conform, kind: func, name: WriteReport}
+  - {spec_id: type.implementation.sidecar, package: github.com/promisegrid/gridspec/conform, kind: type, name: Config}
   - {spec_id: type.conformance.trace.event, package: github.com/promisegrid/gridspec/conformance/trace, kind: type, name: Event}
-  - {spec_id: type.conformance.report, package: github.com/promisegrid/gridspec/internal/conform, kind: type, name: Report}
-  - {spec_id: type.conformance.baseline, package: github.com/promisegrid/gridspec/internal/conform, kind: type, name: Baseline}
-  - {spec_id: type.conform.request, package: github.com/promisegrid/gridspec/internal/app, kind: type, name: ConformOptions}
-  - {spec_id: type.conform.result, package: github.com/promisegrid/gridspec/internal/conform, kind: type, name: Report}
-  - {spec_id: resource.spec.module, package: github.com/promisegrid/gridspec/internal/config, kind: type, name: Config}
-  - {spec_id: resource.remote.markdown, package: github.com/promisegrid/gridspec/internal/source, kind: type, name: Document}
-  - {spec_id: resource.ir.output, package: github.com/promisegrid/gridspec/internal/model, kind: type, name: IR}
-  - {spec_id: resource.report.stream, package: github.com/promisegrid/gridspec/internal/report, kind: package}
-  - {spec_id: resource.implementation.sidecar, package: github.com/promisegrid/gridspec/internal/conform, kind: type, name: Config}
+  - {spec_id: type.conformance.report, package: github.com/promisegrid/gridspec/conform, kind: type, name: Report}
+  - {spec_id: type.conformance.baseline, package: github.com/promisegrid/gridspec/conform, kind: type, name: Baseline}
+  - {spec_id: type.conform.request, package: github.com/promisegrid/gridspec/app, kind: type, name: ConformOptions}
+  - {spec_id: type.conform.result, package: github.com/promisegrid/gridspec/conform, kind: type, name: Report}
+  - {spec_id: resource.spec.module, package: github.com/promisegrid/gridspec/config, kind: type, name: Config}
+  - {spec_id: resource.remote.markdown, package: github.com/promisegrid/gridspec/source, kind: type, name: Document}
+  - {spec_id: resource.ir.output, package: github.com/promisegrid/gridspec/model, kind: type, name: IR}
+  - {spec_id: resource.report.stream, package: github.com/promisegrid/gridspec/report, kind: package}
+  - {spec_id: resource.implementation.sidecar, package: github.com/promisegrid/gridspec/conform, kind: type, name: Config}
   - {spec_id: resource.go.module, package: golang.org/x/tools/go/packages, kind: type, name: Package}
-  - {spec_id: resource.conformance.baseline, package: github.com/promisegrid/gridspec/internal/conform, kind: type, name: Baseline}
-  - {spec_id: graph.specdot.effects, package: github.com/promisegrid/gridspec/internal/app, kind: package}
-  - {spec_id: graph.specdot.interfaces, package: github.com/promisegrid/gridspec/internal/app, kind: package}
-  - {spec_id: machine.specdot.vet, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Vet}
-  - {spec_id: vet.emit.requested, package: github.com/promisegrid/gridspec/internal/app, kind: type, name: VetOptions}
-  - {spec_id: vet.result.clean, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Vet}
-  - {spec_id: vet.result.findings, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Vet}
-  - {spec_id: vet.result.failure, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Vet}
-  - {spec_id: conform.result.clean, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Conform}
-  - {spec_id: conform.result.mismatch, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Conform}
-  - {spec_id: conform.result.failure, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: Conform}
-  - {spec_id: effect.specdot.read.module, package: github.com/promisegrid/gridspec/internal/source, kind: func, name: Discover}
-  - {spec_id: effect.specdot.probe.remote, package: github.com/promisegrid/gridspec/internal/rules, kind: func, name: probeURL}
-  - {spec_id: effect.specdot.read.implementation, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: Load}
-  - {spec_id: effect.specdot.execute.implementation, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: runScenarios}
-  - {spec_id: effect.specdot.replace.ir, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: emitIR}
-  - {spec_id: effect.specdot.replace.baseline, package: github.com/promisegrid/gridspec/internal/conform, kind: func, name: WriteBaseline}
-  - {spec_id: effect.specdot.write.report, package: github.com/promisegrid/gridspec/internal/report, kind: func, name: Write}
-  - {spec_id: graph.gridspec.authority, package: github.com/promisegrid/gridspec/internal/project, kind: package}
-  - {spec_id: gridspec.transaction, package: github.com/promisegrid/gridspec/internal/txnlang, kind: type, name: Program}
-  - {spec_id: gridspec.replay, package: github.com/promisegrid/gridspec/internal/transaction, kind: func, name: Verify}
-  - {spec_id: gridspec.materialized.state, package: github.com/promisegrid/gridspec/internal/specstate, kind: func, name: Load}
-  - {spec_id: gridspec.vet, package: github.com/promisegrid/gridspec/internal/app, kind: func, name: VetState}
-  - {spec_id: gridspec.proposal, package: github.com/promisegrid/gridspec/internal/project, kind: method, receiver: Project, name: Propose}
-  - {spec_id: gridspec.acceptance.decision, package: github.com/promisegrid/gridspec/internal/project, kind: method, receiver: Project, name: Accept}
-  - {spec_id: gridspec.signed.commit, package: github.com/promisegrid/gridspec/internal/commitv3, kind: func, name: Build}
-  - {spec_id: gridspec.rejected, package: github.com/promisegrid/gridspec/internal/project, kind: method, receiver: Project, name: Accept}
-  - {spec_id: gridspec.derived.outputs, package: github.com/promisegrid/gridspec/internal/artifact, kind: func, name: Build}
-  - {spec_id: graph.gridspec.describe, package: github.com/promisegrid/gridspec/internal/describe, kind: package}
-  - {spec_id: gridspec.describe.accepted, package: github.com/promisegrid/gridspec/internal/project, kind: method, receiver: Project, name: Load}
-  - {spec_id: gridspec.describe.select, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Pending}
-  - {spec_id: gridspec.describe.complete, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Pending}
-  - {spec_id: gridspec.describe.request, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Generate}
-  - {spec_id: gridspec.describe.validate, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Generate}
-  - {spec_id: gridspec.describe.audit, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Audit}
-  - {spec_id: gridspec.describe.transaction, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Generate}
-  - {spec_id: gridspec.describe.proposal, package: github.com/promisegrid/gridspec/internal/project, kind: method, receiver: Project, name: ProposeFrom}
-  - {spec_id: gridspec.describe.noop, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Generate}
-  - {spec_id: gridspec.describe.failure, package: github.com/promisegrid/gridspec/internal/describe, kind: func, name: Generate}
-  - {spec_id: graph.gridspec.qualification, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: package}
-  - {spec_id: gridspec.qualification.accepted, package: github.com/promisegrid/gridspec/internal/scenarios, kind: func, name: Definitions}
-  - {spec_id: gridspec.qualification.available, package: github.com/promisegrid/gridspec/internal/scenarios, kind: func, name: Missing}
-  - {spec_id: gridspec.qualification.propose, package: github.com/promisegrid/gridspec/internal/scenarios, kind: func, name: Generate}
-  - {spec_id: gridspec.qualification.stop, package: github.com/promisegrid/gridspec/internal/scenarios, kind: func, name: Generate}
-  - {spec_id: gridspec.qualification.generate, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: Build}
-  - {spec_id: gridspec.qualification.gotest, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: runGoTests}
-  - {spec_id: gridspec.qualification.command, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: RunAcceptedScenarios}
-  - {spec_id: gridspec.qualification.passed, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: qualify}
-  - {spec_id: gridspec.qualification.publish, package: github.com/promisegrid/gridspec/internal/project, kind: method, receiver: Project, name: PublishCandidate}
-  - {spec_id: gridspec.qualification.reject, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: Build}
-  - {spec_id: gridspec.qualification.flow.accepted.available, package: github.com/promisegrid/gridspec/internal/scenarios, kind: func, name: Definitions}
-  - {spec_id: gridspec.qualification.flow.available.propose, package: github.com/promisegrid/gridspec/internal/scenarios, kind: func, name: Generate}
-  - {spec_id: gridspec.qualification.flow.propose.stop, package: github.com/promisegrid/gridspec/internal/scenarios, kind: func, name: Generate}
-  - {spec_id: gridspec.qualification.flow.available.generate, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: Build}
-  - {spec_id: gridspec.qualification.flow.generate.gotest, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: runGoTests}
-  - {spec_id: gridspec.qualification.flow.gotest.command, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: qualify}
-  - {spec_id: gridspec.qualification.flow.gotest.reject, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: qualify}
-  - {spec_id: gridspec.qualification.flow.command.passed, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: qualify}
-  - {spec_id: gridspec.qualification.flow.command.reject, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: qualify}
-  - {spec_id: gridspec.qualification.flow.passed.publish, package: github.com/promisegrid/gridspec/internal/project, kind: method, receiver: Project, name: PublishCandidate}
-  - {spec_id: gridspec.qualification.flow.passed.reject, package: github.com/promisegrid/gridspec/internal/goworkflow, kind: func, name: Build}
+  - {spec_id: resource.conformance.baseline, package: github.com/promisegrid/gridspec/conform, kind: type, name: Baseline}
+  - {spec_id: graph.specdot.effects, package: github.com/promisegrid/gridspec/app, kind: package}
+  - {spec_id: graph.specdot.interfaces, package: github.com/promisegrid/gridspec/app, kind: package}
+  - {spec_id: machine.specdot.vet, package: github.com/promisegrid/gridspec/app, kind: func, name: Vet}
+  - {spec_id: vet.emit.requested, package: github.com/promisegrid/gridspec/app, kind: type, name: VetOptions}
+  - {spec_id: vet.result.clean, package: github.com/promisegrid/gridspec/app, kind: func, name: Vet}
+  - {spec_id: vet.result.findings, package: github.com/promisegrid/gridspec/app, kind: func, name: Vet}
+  - {spec_id: vet.result.failure, package: github.com/promisegrid/gridspec/app, kind: func, name: Vet}
+  - {spec_id: conform.result.clean, package: github.com/promisegrid/gridspec/app, kind: func, name: Conform}
+  - {spec_id: conform.result.mismatch, package: github.com/promisegrid/gridspec/app, kind: func, name: Conform}
+  - {spec_id: conform.result.failure, package: github.com/promisegrid/gridspec/app, kind: func, name: Conform}
+  - {spec_id: effect.specdot.read.module, package: github.com/promisegrid/gridspec/source, kind: func, name: Discover}
+  - {spec_id: effect.specdot.probe.remote, package: github.com/promisegrid/gridspec/rules, kind: func, name: probeURL}
+  - {spec_id: effect.specdot.read.implementation, package: github.com/promisegrid/gridspec/conform, kind: func, name: Load}
+  - {spec_id: effect.specdot.execute.implementation, package: github.com/promisegrid/gridspec/conform, kind: func, name: runScenarios}
+  - {spec_id: effect.specdot.replace.ir, package: github.com/promisegrid/gridspec/app, kind: func, name: emitIR}
+  - {spec_id: effect.specdot.replace.baseline, package: github.com/promisegrid/gridspec/conform, kind: func, name: WriteBaseline}
+  - {spec_id: effect.specdot.write.report, package: github.com/promisegrid/gridspec/report, kind: func, name: Write}
+  - {spec_id: graph.gridspec.authority, package: github.com/promisegrid/gridspec/project, kind: package}
+  - {spec_id: gridspec.transaction, package: github.com/promisegrid/gridspec/txnlang, kind: type, name: Program}
+  - {spec_id: gridspec.replay, package: github.com/promisegrid/gridspec/transaction, kind: func, name: Verify}
+  - {spec_id: gridspec.materialized.state, package: github.com/promisegrid/gridspec/specstate, kind: func, name: Load}
+  - {spec_id: gridspec.vet, package: github.com/promisegrid/gridspec/app, kind: func, name: VetState}
+  - {spec_id: gridspec.proposal, package: github.com/promisegrid/gridspec/project, kind: method, receiver: Project, name: Propose}
+  - {spec_id: gridspec.acceptance.decision, package: github.com/promisegrid/gridspec/project, kind: method, receiver: Project, name: Accept}
+  - {spec_id: gridspec.signed.commit, package: github.com/promisegrid/gridspec/commitv3, kind: func, name: Build}
+  - {spec_id: gridspec.rejected, package: github.com/promisegrid/gridspec/project, kind: method, receiver: Project, name: Accept}
+  - {spec_id: gridspec.derived.outputs, package: github.com/promisegrid/gridspec/artifact, kind: func, name: Build}
+  - {spec_id: graph.gridspec.describe, package: github.com/promisegrid/gridspec/describe, kind: package}
+  - {spec_id: gridspec.describe.accepted, package: github.com/promisegrid/gridspec/project, kind: method, receiver: Project, name: Load}
+  - {spec_id: gridspec.describe.select, package: github.com/promisegrid/gridspec/describe, kind: func, name: Pending}
+  - {spec_id: gridspec.describe.complete, package: github.com/promisegrid/gridspec/describe, kind: func, name: Pending}
+  - {spec_id: gridspec.describe.request, package: github.com/promisegrid/gridspec/describe, kind: func, name: Generate}
+  - {spec_id: gridspec.describe.validate, package: github.com/promisegrid/gridspec/describe, kind: func, name: Generate}
+  - {spec_id: gridspec.describe.audit, package: github.com/promisegrid/gridspec/describe, kind: func, name: Audit}
+  - {spec_id: gridspec.describe.transaction, package: github.com/promisegrid/gridspec/describe, kind: func, name: Generate}
+  - {spec_id: gridspec.describe.proposal, package: github.com/promisegrid/gridspec/project, kind: method, receiver: Project, name: ProposeFrom}
+  - {spec_id: gridspec.describe.noop, package: github.com/promisegrid/gridspec/describe, kind: func, name: Generate}
+  - {spec_id: gridspec.describe.failure, package: github.com/promisegrid/gridspec/describe, kind: func, name: Generate}
+  - {spec_id: graph.gridspec.qualification, package: github.com/promisegrid/gridspec/goworkflow, kind: package}
+  - {spec_id: gridspec.qualification.accepted, package: github.com/promisegrid/gridspec/scenarios, kind: func, name: Definitions}
+  - {spec_id: gridspec.qualification.available, package: github.com/promisegrid/gridspec/scenarios, kind: func, name: Missing}
+  - {spec_id: gridspec.qualification.propose, package: github.com/promisegrid/gridspec/scenarios, kind: func, name: Generate}
+  - {spec_id: gridspec.qualification.stop, package: github.com/promisegrid/gridspec/scenarios, kind: func, name: Generate}
+  - {spec_id: gridspec.qualification.generate, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: Build}
+  - {spec_id: gridspec.qualification.gotest, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: runGoTests}
+  - {spec_id: gridspec.qualification.command, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: RunAcceptedScenarios}
+  - {spec_id: gridspec.qualification.passed, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: qualify}
+  - {spec_id: gridspec.qualification.publish, package: github.com/promisegrid/gridspec/project, kind: method, receiver: Project, name: PublishCandidate}
+  - {spec_id: gridspec.qualification.reject, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: Build}
+  - {spec_id: gridspec.qualification.flow.accepted.available, package: github.com/promisegrid/gridspec/scenarios, kind: func, name: Definitions}
+  - {spec_id: gridspec.qualification.flow.available.propose, package: github.com/promisegrid/gridspec/scenarios, kind: func, name: Generate}
+  - {spec_id: gridspec.qualification.flow.propose.stop, package: github.com/promisegrid/gridspec/scenarios, kind: func, name: Generate}
+  - {spec_id: gridspec.qualification.flow.available.generate, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: Build}
+  - {spec_id: gridspec.qualification.flow.generate.gotest, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: runGoTests}
+  - {spec_id: gridspec.qualification.flow.gotest.command, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: qualify}
+  - {spec_id: gridspec.qualification.flow.gotest.reject, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: qualify}
+  - {spec_id: gridspec.qualification.flow.command.passed, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: qualify}
+  - {spec_id: gridspec.qualification.flow.command.reject, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: qualify}
+  - {spec_id: gridspec.qualification.flow.passed.publish, package: github.com/promisegrid/gridspec/project, kind: method, receiver: Project, name: PublishCandidate}
+  - {spec_id: gridspec.qualification.flow.passed.reject, package: github.com/promisegrid/gridspec/goworkflow, kind: func, name: Build}
 
 scenarios:
   - spec_id: scenario.specdot.clean
@@ -145,7 +145,7 @@ scenarios:
       - scenario.flow.clean.validate.report
       - scenario.flow.clean.report.result
     go_test:
-      package: ./internal/app
+      package: ./app
       test: TestVetSelfSpecificationBuildReady
       timeout: 30s
 
@@ -161,7 +161,7 @@ scenarios:
       - scenario.flow.findings.diagnose.report
       - scenario.flow.findings.report.result
     go_test:
-      package: ./internal/app
+      package: ./app
       test: TestVetCatchesCarMisfireClass
       timeout: 30s
 
@@ -175,7 +175,7 @@ scenarios:
       - scenario.flow.config.load.stderr
       - scenario.flow.config.stderr.result
     go_test:
-      package: ./internal/app
+      package: ./app
       test: TestVetLegacyConfigFailure
       timeout: 30s
 
@@ -191,7 +191,7 @@ scenarios:
       - scenario.flow.emit.write.retain
       - scenario.flow.emit.retain.result
     go_test:
-      package: ./internal/app
+      package: ./app
       test: TestVetLegacyEmitFailure
       timeout: 30s
 
@@ -207,7 +207,7 @@ scenarios:
       - scenario.flow.inconclusive.exhaust.diagnose
       - scenario.flow.inconclusive.diagnose.result
     go_test:
-      package: ./internal/checker
+      package: ./checker
       test: TestRequiredHistorySemanticsAreInconclusive
       timeout: 30s
 
@@ -223,7 +223,7 @@ scenarios:
       - scenario.flow.repeat.second.compare
       - scenario.flow.repeat.compare.result
     go_test:
-      package: ./internal/app
+      package: ./app
       test: TestEmittedIRIsDeterministic
       timeout: 30s
 
@@ -241,7 +241,7 @@ scenarios:
       - scenario.flow.conform.execute.compare
       - scenario.flow.conform.compare.result
     go_test:
-      package: ./internal/conform
+      package: ./conform
       test: TestRunRequiresEvidenceOrExplicitExclusion
       timeout: 30s
 

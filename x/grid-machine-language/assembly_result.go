@@ -8,7 +8,7 @@ import (
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/cas"
+	"github.com/promisegrid/gridspec/cas"
 )
 
 // AssembleDetached assembles into an isolated overlay and returns the exact

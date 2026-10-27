@@ -8,7 +8,7 @@ import (
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/gridwire"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 func putContinuation(ctx context.Context, store Store, protocols Protocols, value continuation) (cid.Cid, error) {

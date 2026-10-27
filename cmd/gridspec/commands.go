@@ -13,19 +13,19 @@ import (
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/app"
-	"github.com/promisegrid/gridspec/internal/conform"
-	"github.com/promisegrid/gridspec/internal/describe"
-	"github.com/promisegrid/gridspec/internal/diag"
-	"github.com/promisegrid/gridspec/internal/goworkflow"
-	"github.com/promisegrid/gridspec/internal/gridwire"
-	"github.com/promisegrid/gridspec/internal/migrate"
-	"github.com/promisegrid/gridspec/internal/project"
-	"github.com/promisegrid/gridspec/internal/provider"
-	"github.com/promisegrid/gridspec/internal/report"
-	scenarioengine "github.com/promisegrid/gridspec/internal/scenarios"
-	"github.com/promisegrid/gridspec/internal/specdiff"
-	"github.com/promisegrid/gridspec/internal/view"
+	"github.com/promisegrid/gridspec/app"
+	"github.com/promisegrid/gridspec/conform"
+	"github.com/promisegrid/gridspec/describe"
+	"github.com/promisegrid/gridspec/diag"
+	"github.com/promisegrid/gridspec/goworkflow"
+	"github.com/promisegrid/gridspec/gridwire"
+	"github.com/promisegrid/gridspec/migrate"
+	"github.com/promisegrid/gridspec/project"
+	"github.com/promisegrid/gridspec/provider"
+	"github.com/promisegrid/gridspec/report"
+	scenarioengine "github.com/promisegrid/gridspec/scenarios"
+	"github.com/promisegrid/gridspec/specdiff"
+	"github.com/promisegrid/gridspec/view"
 )
 
 func runInit(args []string, stdout, stderr io.Writer) int {

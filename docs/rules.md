@@ -49,7 +49,7 @@ those formats authoritative.
 - `SDV701`: a proof could not finish within its model or configured bounds.
 
 The safety-critical non-waivable set is defined in
-[`internal/rules/rules.go`](../internal/rules/rules.go). Profile severity
+[`rules/rules.go`](../rules/rules.go). Profile severity
 overrides can disable advisory rules, but they should be reviewed like compiler
 flag changes.
 

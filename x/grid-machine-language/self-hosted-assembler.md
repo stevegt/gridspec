@@ -121,7 +121,7 @@ The checked-in `.gridasm` file contains addresses, not the addressed bytes.
 In the current reference implementation, `BootstrapV1` deterministically
 constructs the protocol, static-data, and opcode-module blocks and writes them
 to the `Store` supplied by its caller. Tests and examples supply
-`internal/cas.Memory`, so those blocks exist only in process memory. Protocol
+`cas.Memory`, so those blocks exist only in process memory. Protocol
 text also has checked-in Markdown source, but opcode-module envelopes are not
 currently checked in as individual block files.
 

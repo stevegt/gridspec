@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/promisegrid/gridspec/internal/gridwire"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 func TestFrozenProtocolCIDs(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/promisegrid/gridspec/internal/cas"
+	"github.com/promisegrid/gridspec/cas"
 )
 
 func TestV1ListsCallsAndCanonicalRoundTrip(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/internal/cas"
+	"github.com/promisegrid/gridspec/cas"
 	gridmachine "github.com/promisegrid/gridspec/x/grid-machine-language"
 )
 
