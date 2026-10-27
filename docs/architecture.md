@@ -55,6 +55,25 @@ GridSpec transactions are semantic transitions and the result is an
 independently verified semantic snapshot. Git commits carry the blocks, but the
 Grid CIDs—not Git object IDs or mutable refs—identify compiler inputs.
 
+## Experimental executable programs
+
+The non-normative experiment under
+[`x/grid-machine-language`](../x/grid-machine-language/machine.md) applies the
+same CAS rule to long-running executable specifications. Its v2 compiler target
+is one exact Grid ISA descriptor CID. A program descriptor, predecessor-linked
+instructions, runnable opcode programs, state, continuations, side-effect
+request and reply messages, capability promises, execution limits, and signed
+agent-local transitions are all immutable CAS objects.
+
+The experiment compiles one six-role order workflow into one portable program
+and runs bounded role regions in independently restarted processes with
+separate stores and keys. Exact CARv2 files move verified closures between
+those stores. CARv2 is a transport projection; the descriptor and block CIDs
+remain the executable identities. The next milestone replaces local file
+delivery with networked agent daemons without changing the ISA, program, or
+message bytes. This experiment does not change the finite authoritative
+GridSpec transaction language described above.
+
 ## Compiler and disassembler
 
 The forward path is:

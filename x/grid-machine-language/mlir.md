@@ -1173,7 +1173,7 @@ source
 Compare the generated program against an existing implementation and retain
 source maps through the final machine trace.
 
-### Phase 5: Typed Effects And Capabilities
+### Phase 5: Side Effects And Capabilities
 
 Define the production successor to the current experimental profiles with:
 

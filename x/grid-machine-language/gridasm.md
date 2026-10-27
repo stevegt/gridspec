@@ -1,16 +1,19 @@
-# Grid Assembly v0 and v1
+# Grid Assembly v0, v1, and v2
 
 Status: implemented experimental tooling notation; non-normative.
 
-`gridasm/v0` and `gridasm/v1` are readable, versioned notations for the
-experimental Grid machine program image. They map nearly one-to-one to the immutable descriptor,
-instruction timeline, control table, imports, and capability requirements.
-It is useful for tests, inspection, interchange, and exact round trips.
+`gridasm/v0`, `gridasm/v1`, and `gridasm/v2` are readable, versioned notations
+for experimental Grid machine program images. They map nearly one-to-one to
+immutable descriptors, instruction timelines, control tables, imports, and
+declared requirements. They are useful for tests, inspection, interchange,
+and exact round trips.
 
 Grid assembly is not an application DSL and does not replace the language
-environment named by a program descriptor. The assembly header selects this
-tooling grammar. The `.environment` directive retains the exact source-language
-environment identity in the resulting program image.
+environment used to produce a program. The assembly header selects this
+tooling grammar. In v0 and v1, `.environment` retains the exact source-language
+environment identity. In v2, `.isa` selects the exact machine semantics; a
+higher-level source environment remains a compiler input rather than a machine
+field.
 
 ## Interface
 
@@ -21,6 +24,9 @@ func ParseAssembly(source []byte) (Assembly, error)
 func AssembleText(ctx context.Context, store Store, source []byte) (Image, error)
 func Disassemble(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, error)
 func AssembleWithProgram(ctx context.Context, store Store, assembler cid.Cid, source []byte, fuel uint64) (AssemblyResult, error)
+func ParseISAAssembly(source []byte) (ISAAssembly, error)
+func AssembleISAText(ctx context.Context, store Store, source []byte) (ISAImage, error)
+func DisassembleISAProgram(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, error)
 ```
 
 `ParseAssembly` is pure and does not access a block store. `AssembleText`
@@ -31,6 +37,9 @@ Source diagnostics are `*AssemblyError` values with a stable `Code` and
 one-based byte `Line` and `Column`. Missing, corrupt, unsupported, or invalid
 stored objects remain classified as `*MachineError` values.
 
+The first four functions handle v0 and v1. The three `ISA` functions handle
+v2 and target the exact Grid ISA directly.
+
 The source codes include `invalid-encoding`, `invalid-header`,
 `unexpected-token`, `duplicate-directive`, `missing-directive`, `invalid-cid`,
 `invalid-value`, `unsupported-profile`, `duplicate-capability`,
@@ -38,7 +47,69 @@ The source codes include `invalid-encoding`, `invalid-header`,
 `duplicate-label`, `invalid-label`, `unknown-entry-label`,
 `entry-out-of-range`, and `missing-instruction`.
 
-## Example
+## Version 2
+
+Version 2 selects one exact ISA descriptor, imports runnable opcode artifacts
+and application declarations, and emits the program family used by the
+durable multi-agent experiment:
+
+```asm
+#!gridasm/v2
+
+.isa cid("bagt...")
+.entry start
+.import start-order = cid("bagt...")
+.import role-buyer = cid("bagt...")
+.import side-effect-reserve = cid("bagt...")
+.import reserve-capability = cid("bafk...")
+.role role-buyer
+.side-effect side-effect-reserve
+.requires reserve-capability
+
+.text
+
+.label text("start")
+    start-order
+```
+
+The first physical line is exactly `#!gridasm/v2`. `.isa` and `.entry` appear
+once and in that order. `.import name = cid("...")` puts the readable name
+before the long CID. Each imported CID and local name is unique, and every
+import is used by an instruction or declaration.
+
+Zero or more `.role`, `.side-effect`, and `.requires` declarations follow the
+imports. They name imported role definitions, side-effect protocol objects,
+and capability-class blocks. `.text` starts a nonempty instruction list.
+Instructions name runnable opcode artifacts and use the same typed operands as
+v1. Opcode artifacts in one program have unique declared names.
+
+Canonical v2 disassembly sorts import lines by local name, retains descriptor
+order for declarations, emits every label in instruction order, selects entry
+by ordinal, and ends with one newline. Given the same exact closure:
+
+```text
+AssembleISAText(DisassembleISAProgram(descriptor)).Descriptor == descriptor
+```
+
+The checked-in
+[`order-fulfillment-v2.gridasm`](testdata/order-fulfillment-v2.gridasm) file is
+the maintained low-level source of the six-role reference program. Bootstrap
+first materializes its imported opcode, role, side-effect, and capability
+blocks, then assembles these exact checked-in bytes. Its ISA, program, head,
+entry, and control-table CIDs are pinned by tests.
+
+When an imported artifact intentionally changes, a test-only seed path can
+write a candidate canonical file to `/tmp/order-fulfillment-v2.gridasm`:
+
+```sh
+GRID_MACHINE_WRITE_ORDER_SOURCE=1 go test ./x/grid-machine-language \
+  -run '^TestOrderWorkflowSourceProposal$'
+```
+
+That output is a proposal for review. Normal bootstrap never uses the seed
+assembly path; it consumes the checked-in source.
+
+## Version 0 Example
 
 ```asm
 #!gridasm/v0

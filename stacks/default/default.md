@@ -1,40 +1,32 @@
-# 1793070676095011425 — Define the exact Grid ISA
+# 1793113049775302040 — Run workflow through agent daemons
 
 ## Actor
 specdot
 
 ## Purpose
-Give compilers, programs, verifiers, and executors one immutable CID that identifies the exact deterministic machine semantics they use.
+Prove that independent long-running services can execute the same durable workflow without changing its program or machine semantics.
 
 ## Requested result
-Define and implement a content-addressed Grid instruction set architecture, then exercise its generic effect boundary with one synthetic typed effect whose application protocol and capability requirement remain outside the ISA.
+Replace the controlled CARv2 file-delivery harness with independently restarted networked agent daemons while reusing the exact ISA, order-fulfillment program, messages, and conformance vectors.
 
 ## Acceptance
-- One canonical Grid ISA object and CID directly identify the value model, instruction encoding, machine state, control flow, opcode-module interface, transition rules, traps, and resource-bound semantics.
-- Program descriptors target the ISA CID directly, without a redundant target-manifest or machine-profile indirection.
-- The ISA defines the generic construction and consumption rules for effect requests and observations but does not absorb application-specific effect semantics, capability grants, scheduling, CAR packaging, or run acceptance.
-- Existing frozen v0 and v1 machine, assembler, and program identities remain unchanged; incompatible semantics receive a new ISA identity.
-- Effect instructions identify an imported effect-protocol CID rather than a free-form effect-kind string.
-- The imported effect protocol binds canonical request and observation contracts to one required capability-class CID without embedding a live grant or conferring authority.
-- Assembly, loading, verification, execution, materialization, and CARv2 closure checks reject missing ISA members, mixed instruction families, unlisted effects, wrong contracts, and capability-class mismatches.
-- One fabricated effect demonstrates request, suspension, recorded observation, and deterministic resumption without performing external I/O.
-- Positive and negative conformance vectors freeze canonical encoding, exact CIDs, failure classifications, and exact-closure behavior.
-- Architecture, machine, assembly, and protocol documentation consistently distinguish the ISA, opcode modules, application effect protocols, capability requirements, live authority, and transport packaging.
-- `go test ./...`, `go vet ./...`, `go run ./cmd/gridspec vet --profile build`, the Grid-machine race suite, todo-stack validation, and `git diff --check` pass.
+- Buyer, accounting, manufacturer, inspector, and both carrier roles run as independent daemons with separate persistent stores and signing keys.
+- Daemons exchange the existing canonical handoff, side-effect, continuation, acceptance, signature, and capability objects over an actual socket transport without changing their CIDs.
+- Durable inboxes, acknowledgements, retries, duplicate suppression, delayed delivery, reordering, and temporary unavailability are exercised.
+- Killing and restarting any daemon preserves its accepted local head and resumes the same workflow run without repeating an accepted side effect.
+- The checked-in order-fulfillment program and exact ISA descriptor are reused byte-for-byte; transport concerns do not enter ISA or program semantics.
+- The complete validation suite and network race tests pass.
 
 ## Graph
-- Name: define_exact_grid_isa
+- Name: run_workflow_agent_daemons
 - Kind: task
-- URL: ../x/grid-machine-language/machine.md#complete-synthesis
+- URL: ../x/grid-machine-language/durable-runtime.md#cross-process-migration
 
 ## Prerequisites
-None.
+- default/1793070676095011425 | desired | exact ISA and local process proof | ../x/grid-machine-language/machine.md#complete-synthesis
 
 ## Source evidence
-- Repository owner's 2026-10-26 decision to call the semantic target an ISA rather than a target manifest or machine profile
-- x/grid-machine-language/durable-runtime.md experiment 2
-- x/grid-machine-language/runtime_wire.go currently encodes an effect kind as free-form text
-- x/grid-machine-language/gridir/README.md establishes exact compiler conversion targets but not an exact runtime ISA root
+- Repository owner's 2026-10-27 decision to implement the isolated local-process proof now and queue networked daemons next
 
 ## Details
-The ISA is the compiler target and deterministic execution contract. CARv2 already transports exact closures, so the design must not add a packaging manifest under another name. Application-specific effects and live authority remain explicit imports and run-time inputs outside the ISA.
+The transport may use loopback during automated tests, but it must cross real process and socket boundaries. It must not replace the canonical program or messages with transport-specific equivalents.

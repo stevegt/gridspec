@@ -1,0 +1,65 @@
+{
+  "version": "grid-machine-conformance/v2",
+  "protocols": {
+    "capability": "bafkreihvw5mq5if44qqzwjp7sdij4ltknaruykfbtoly3ojwauud5e5ecu",
+    "continuation": "bafkreigf33xzmtxxmyqysddcolkrxp3rorxnm6gdbw6nrew5snxwx2foii",
+    "control": "bafkreibcy6va4qet2xt6n3sidi4smbvjwjwvzh33cbvz63dadgqp575pmy",
+    "document": "bafkreidt3xsxqzz4zihmph3k2dcrmhvvvubphl45gznve73tj6o6ynoqyu",
+    "handoff": "bafkreielyfzwg3yjomflk4eyynaq6estfe63qy4y43pk53gr45ji3mwi6y",
+    "instruction": "bafkreie7anq4j4zxtc4yd7o3apvq2wfoadvxiacncwtlbs5jrucslmoaie",
+    "limits": "bafkreicecgvfuhd4uvrmyfwnpledqd7rf3e52lho4ox4metx3w74s7fkam",
+    "opcode": "bafkreihm6snnfgud4bfg5vt33hfci277qxkettkkyra6mcesahxy3wd3ea",
+    "program": "bafkreif4dpd6h625cju2rqp5ohuyaovsmg55y6qn4gdn5grot4h4yglhc4",
+    "role": "bafkreig6ttdqh5igzedmda7hyso3ksgp3bgxuzjgzb4cnp5fcmu4oec5su",
+    "run": "bafkreicgthfbvwfasciboi6h5ipnjyubuii767cd4jmbypauxit7oug4bi",
+    "side_effect": "bafkreid3tnkat644u6qpujinlpmtbcgso52j4auxfqre6ln6pq4fhldwku",
+    "signature": "bafkreiaf6tr26bs5h6b5asvbthikayq2tbw2a5wg6tu2kokcrkipuqbqjy",
+    "transition": "bafkreihwbe5xyxhvtb4slwv62axnyex2yeknmrq7z7anaqctt4f44sfhvi"
+  },
+  "isa": "bagtsaeraszqxlvxdknhnfxx7imftslmuw7asbkcc3ypniufhcz6hbm3pibyq",
+  "program": "bagtsaerafzulza3dk6cx2fbno6kifhqdxingohzws4sp5h5sgy6g2xmnmn6q",
+  "head": "bagtsaeraa3voj63cziy7oikgnkjk67tj62adv35l5dl3bjoawryf2iuwgqeq",
+  "entry": "bagtsaeradyy3jn2z7b2okmcuja6o52y5urepxz4ac4xjn3lmdcy3u5qkfptq",
+  "control": "bagtsaeraxv3wbfrcjlx5peu7jwim4l25qipginkxpf35al6462wi2hximyca",
+  "source": "order-fulfillment-v2.gridasm",
+  "source_cid": "bafkreiccblmbtx44p2h5rx3haskltenddi7oeo36rmdysllcjbbn6esdwq",
+  "program_closure_count": 519,
+  "program_closure_sha256": "e99ca25cbe2dc5a9188cbc2a0abdb6c9c3b901847e7250539cf51e2ef01373ac",
+  "default_limits": {
+    "cid": "bagtsaerajkzzb7efjh4l4urpnhb2iflhkxhjliioi5dwwdezp77pbrd67avq",
+    "max_opcode_fuel": 1000000,
+    "max_opcode_steps": 10000,
+    "max_segment_steps": 10000,
+    "max_input_bytes": 16777216,
+    "max_state_bytes": 16777216,
+    "max_returned_bytes": 16777216
+  },
+  "facts": {
+    "instructions": 28,
+    "roles": 6,
+    "side_effect_protocols": 11
+  },
+  "actions": [
+    "continue",
+    "request",
+    "handoff",
+    "halt"
+  ],
+  "reply_statuses": [
+    "success",
+    "refused",
+    "failed",
+    "unknown"
+  ],
+  "negative_codes": {
+    "bad_capability_scope": "invalid-observation",
+    "duplicate_declaration": "invalid-program",
+    "inexact_car": "exact-closure-mismatch",
+    "local_limit_exhausted": "invalid-budget",
+    "missing_block": "missing-block",
+    "mixed_isa": "unsupported-profile",
+    "replayed_message": "invalid-observation",
+    "unsigned_request": "invalid-observation",
+    "wrong_role": "invalid-program"
+  }
+}

@@ -62,11 +62,11 @@ deterministic compiler
         -> portable Grid program image
 
 portable Grid program image
-        -> exact machine profile
+        -> exact Grid ISA descriptor
         -> predecessor-linked instruction messages
         -> CID-valued program counters
         -> control table and static data
-        -> imported opcode and effect protocols
+        -> imported opcode artifacts and side-effect message protocols
 
 durable run
         -> exact program descriptor
@@ -74,7 +74,7 @@ durable run
         -> immutable state root
         -> serialized continuation
         -> pending requests and retained evidence
-        -> remaining execution budget
+        -> explicit local execution limits
 
 cross-agent cooperation
         -> voluntary promises and acceptance promises
@@ -85,11 +85,11 @@ cross-agent cooperation
         -> local accounting and settlement
 
 execution
-        -> any eligible delegated executor
+        -> role-bound agent or its chosen delegated executor
         -> bounded deterministic reduction
         -> capability-mediated effect handling
-        -> signed transition candidate
-        -> local validation and acceptance
+        -> signed transition naming the applied limits
+        -> agent-local validation and acceptance
 
 durability
         -> retained CAS closure
@@ -323,23 +323,25 @@ Moving execution therefore means making a continuation closure available to a
 new eligible executor, not copying an operating-system process image, memory
 address space, stack, or file descriptor table.
 
-This is the intended distributed model, not the current networking feature
-set. The reference package implements local `Step`, bounded `Run`, immutable
-states, and serializable continuations. It does not yet implement discovery,
-network transfer, scheduling, executor signatures, transition acceptance,
-pricing, privacy negotiation, or distributed accounting. Content-addressed
-mobility makes those protocols possible; it does not replace them.
+This is the intended distributed model, not a claim that transport is part of
+the machine. The reference package now implements bounded execution, immutable
+states and continuations, detached signatures, agent-local transition
+acceptance, an immutable disk store, and verified CARv2 delivery between
+restarted local processes. It does not yet implement socket transport,
+discovery, durable network inboxes, scheduling, pricing, privacy negotiation,
+or distributed accounting. Content-addressed mobility makes those protocols
+possible; it does not replace them.
 
 The assembler also does not target x86, ARM, an operating system, or a native
-ABI. It targets an exact Grid machine-profile CID. The same program bytes and
-CIDs should mean the same thing on any hardware with a conforming VM.
+ABI. Version 2 targets an exact Grid ISA descriptor CID. The same program bytes
+and CIDs should mean the same thing on any hardware with a conforming VM.
 
 A node may interpret, JIT-compile, or ahead-of-time compile portable opcode
 modules. A native cache should be keyed by at least:
 
 ~~~text
 portable opcode-module CID
-machine-profile CID
+Grid ISA descriptor CID
 compiler or JIT CID
 target architecture and operating-system profile
 ~~~
@@ -362,7 +364,7 @@ The useful ELF analogy is:
 | --- | --- |
 | ELF file | Complete one-root program CARv2 |
 | ELF header | Program descriptor |
-| Machine or ABI field | Machine-profile CID |
+| Machine or ABI field | Grid ISA descriptor CID |
 | Entry address | Entry instruction CID |
 | Loadable sections | Events, static data, and control table |
 | Linked libraries | Exact opcode-module CIDs |
@@ -391,7 +393,7 @@ A formal executable-CAR profile should require:
 - exactly one root;
 - a root that decodes as a valid program descriptor;
 - the exact complete descriptor closure and no unrelated blocks;
-- a supported machine profile;
+- a supported exact Grid ISA;
 - valid whole CIDs, block hashes, and embedded CARv2 index;
 - only static descriptions of required capability classes; and
 - no live bearer capabilities, private keys, secrets, or run-private state.
@@ -487,35 +489,32 @@ Host integration remains in narrow native controllers:
 - interactive terminal or graphical rendering.
 
 Those controllers do not disappear. They become explicit implementations of
-typed effect protocols. The portable program constructs requests, suspends,
-and reasons over retained evidence. A controller holds the local authority and
-performs or declines the effect.
+side-effect request and reply protocols. The portable program constructs
+messages, suspends, and reasons over retained evidence. A controller holds the
+local authority and performs or declines the side effect.
 
 ### Runtime Work Needed For Domain Programs
 
-The present assembler milestone is not yet a complete application platform.
-Before a large workflow can become authoritative DSL source, the runtime needs
-at least:
+The exact-ISA and local-process milestones are not yet a complete application
+platform. Remaining work includes:
 
-1. A production profile combining the useful v1 computation operations with
-   durable effect suspension and resumption.
-2. Imported effect-protocol CIDs in place of free-form effect strings.
-3. Static capability requirements plus run-time binding to accepted grants or
-   bearer promises.
-4. Records, tagged unions, option and result types, and safe domain values for
+1. Records, tagged unions, option and result types, and safe domain values for
    quantities such as money and time.
-5. Defined durable-workflow conventions or operations for await, timers,
+2. Defined durable-workflow conventions or operations for await, timers,
    cancellation, spawn, join, selection, compensation, and reconciliation.
-6. A versioned native-controller ABI for storage, signing, networking, user
+3. A versioned native-controller ABI for storage, signing, networking, user
    decisions, remote services, and physical devices.
-7. Durable scheduling, signed transition candidates, and explicit local
-   acceptance of a run head.
-8. Source maps, typed diagnostics, effect checking, compiler conformance, and
-   deterministic lowering.
-9. Explicit program upgrades and state-migration rules for runs that outlive
+4. Durable network inboxes, acknowledgements, retry policy, delayed delivery,
+   scheduling, and duplicate suppression around the existing messages.
+5. Separate attempt and reconciliation records for side effects whose outside
+   result can remain unknown after a crash.
+6. Bearer-promise redemption, attenuation, withdrawal, and revocation.
+7. Source maps, diagnostics, side-effect declaration checking, compiler
+   conformance, and deterministic lowering from an application DSL.
+8. Explicit program upgrades and state-migration rules for runs that outlive
    a particular program version.
-10. Retention, privacy, pricing, accounting, and succession protocols suitable
-    for execution across organizational boundaries.
+9. Retention, privacy, pricing, accounting, and succession protocols suitable
+   for execution across organizational boundaries.
 
 ### Migration Strategy
 
@@ -524,8 +523,8 @@ a wholesale rewrite:
 
 1. Treat complete executable CARv2 artifacts as the installable form of the
    current assembler output.
-2. Define a small typed promise-and-effect DSL and the production machine
-   profile it targets.
+2. Define a small promise-oriented workflow DSL and compile it to the exact
+   Grid ISA.
 3. Port one pure function or state-reconstruction slice and compare it with the
    existing implementation on retained fixtures.
 4. Port one complete workflow segment using fabricated controllers for every
@@ -562,6 +561,131 @@ program descriptor
 This keeps the DSL specification as application source, the portable program
 image as executable authority, CARv2 as derived transport, and native code as
 the bootstrap, VM, controller layer, and optional optimization cache.
+
+## October 27, 2026 Runtime Record
+
+The next executable slice now exists. It resolves several questions left open
+in the October 25 design record while deliberately stopping before network
+services.
+
+### Exact ISA And Assembly
+
+The compiler target is called the Grid ISA. Its identity is the descriptor CID
+of a portable coordinator program running on the frozen v1 kernel. The
+coordinator's static-data root commits to the entire v2 protocol-document
+family. A program descriptor names that ISA CID directly; there is no target
+manifest or second machine-profile layer.
+
+`gridasm/v2` adds `.isa`, runnable opcode imports, role declarations,
+side-effect message-protocol declarations, and required capability-class
+declarations. Assembly and disassembly round-trip the exact descriptor CID.
+The checked-in order assembly is consumed during bootstrap and is the
+maintained low-level program source; it is not generated after the Go builder
+has independently chosen an instruction order.
+The executable closure includes the ISA coordinator, its frozen-v1 closure,
+every runnable opcode program, every instruction and control entry, every role
+and side-effect protocol object, every capability-class block, and every
+CID-valued opcode dependency, including terminal result blocks.
+
+Each opcode artifact has a readable unique name but names a runnable portable
+program. The runtime dispatches that program and interprets only its standard
+`continue`, `request`, `handoff`, or `halt` result. Names and CIDs do not select
+host-language behavior.
+
+### One Long-Running Program
+
+The checked implementation builds one order-fulfillment descriptor containing
+all control logic for six roles:
+
+~~~text
+buyer
+    -> accounting reservation
+    -> manufacturing
+    -> inspection and one possible rework
+    -> quotes from carrier A and carrier B
+    -> buyer-selected carrier
+    -> delivery or delivery-status reconciliation
+    -> accounting settlement or compensation
+    -> buyer-visible final result
+~~~
+
+This is one logical program and one run context. It is not six separately
+compiled services and not an omnipotent process with every participant's
+credentials. A run maps each role CID to that participant's public-key CID.
+The program crosses an organizational boundary by producing a canonical
+handoff or side-effect request message and stopping the current activation.
+
+Each participant remains autonomous. It chooses whether to accept an incoming
+handoff, whether to run its role region, which competing service promise to
+use, and whether to append the resulting signed transition to its own local
+history. The program can describe the whole workflow without acquiring the
+authority of every participant.
+
+### Messages, Promises, And Limits
+
+A side-effect protocol object binds one request-message pCID, one reply-message
+pCID, and one required capability-class CID. A live capability token is a
+controller's signed, subject-bound promise scoped to one run, one protocol,
+and one clock interval. It is supplied at run time and is not embedded in the
+program or continuation.
+
+Execution limits are also explicit data. Each bounded activation applies a
+content-addressed tuple of opcode, segment, state, input, and output ceilings;
+the accepted signed transition names that exact object. An executor can
+advertise those ceilings in a prior promise, and a caller can choose among
+competing promises. The ceilings are local safety conditions, analogous to a
+carrier's stated service terms. They do not imply a universally agreed price
+per unit.
+
+Requests, attempts, and results remain different facts. The current reply
+status can be `success`, `refused`, `failed`, or `unknown`. The reference order
+program responds to `unknown` delivery by asking the selected carrier for
+status before deciding whether to settle. A later controller protocol still
+needs separate attempt and reconciliation records for crash windows around a
+physical side effect.
+
+### Disk, CARv2, And Processes
+
+The local proof uses one immutable directory CAS and signing key per role.
+Every activation starts in a new OS process, loads only retained blocks and its
+local accepted-head pointer, executes one bounded role region, atomically
+appends a signed transition, writes any outgoing message, and exits. The next
+participant receives an exact one-root CARv2 closure and imports it only after
+container and block verification.
+
+The CAS is in the execution path, not an optional archive:
+
+~~~text
+v2 assembly source
+    -> immutable program and ISA blocks
+    -> exact descriptor CID
+    -> run, state, continuation, and message blocks
+    -> signed agent-local transition
+    -> CARv2 projection when blocks cross a process boundary
+~~~
+
+This resembles a Dockerfile and immutable image layers in one precise sense:
+later objects refer to earlier immutable content and reuse it by CID. CARv2 is
+the transport container, analogous in part to an executable archive or image
+export. It is not the program identity, ISA, or mutable run state.
+
+### Proven And Not Yet Proven
+
+The process scenario completes after a failed first inspection triggers
+rework, carrier B wins a deterministic price comparison, delivery returns
+`unknown`, carrier B's status reply confirms delivery, and accounting settles.
+Tests also reject an unbound handoff signer, a runner using the wrong role, a
+wrong or expired capability, an unsigned or mismatched side-effect request, a
+replayed incoming message, a stale local-head update, a mixed ISA, undeclared
+or duplicate application imports, resource exhaustion, and missing or extra
+CAR members.
+
+The proof does not yet include sockets, independent long-running daemons,
+durable network inboxes, acknowledgements, reordering, temporary network
+failure, or a second runtime implementation. Those are transport and
+qualification milestones. They must reuse the same ISA CID, program
+descriptor, continuations, messages, signatures, and capability objects
+without adding transport semantics to the machine.
 
 ## Necessary Separations
 
@@ -2095,7 +2219,8 @@ The synthesis leaves important choices unresolved.
 
 ### Machine And Program Image
 
-- What exact target manifest binds all production machine protocol pCIDs?
+- Which parts of the implemented v2 ISA should remain fixed when a later,
+  incompatible ISA descriptor and protocol closure are introduced?
 - Does a production instruction retain the uniform instruction envelope or use
   the opcode pCID directly in slot zero?
 - Which portable opcode format wins after comparing typed CBOR AST, compact
@@ -2180,39 +2305,34 @@ inexact result closures, and corrupt or inexact CAR payloads. Authored-source
 ergonomics beyond the documented front end and an independently implemented
 second assembler remain future qualification work.
 
-### 2. Target Manifest And Typed Effects
+### 2. Completed: Exact ISA And Processes
 
-Bind the v0 protocol family through one exact target manifest. Replace a
-free-form effect kind with an imported effect-protocol CID and connect that
-protocol to a required capability class.
+The v2 program descriptor targets one exact executable Grid ISA CID. Runnable
+opcode artifacts, application side-effect message protocols, capability-class
+requirements, role bindings, continuations, detached signatures, explicit
+execution limits, and agent-local transitions are canonical objects.
 
-### 3. Durable Local Run Timeline
+One six-role order program runs across restarted OS processes and separate
+stores. CARv2 moves exact closures. Atomic local-head updates select one
+successor, and duplicate input is rejected. The program exercises rework,
+compensation paths, competing carrier quotes, unknown-result reconciliation,
+and settlement.
 
-Define one agent-local launch and transition protocol. Demonstrate recovery
-after process termination from only the accepted head CID and its retained
-closure. Race two valid transition candidates and show that local acceptance,
-not completion order, selects the successor.
+### 3. Next: Networked Agent Daemons
 
-### 4. Effect Attempt And Reconciliation
+Run the same checked-in program through independently restarted role daemons
+over sockets. Add durable inboxes, acknowledgements, retries, delayed and
+reordered delivery, duplicate suppression, and temporary unavailability
+without changing program or message CIDs.
+
+### 4. Side-Effect Reconciliation
 
 Record request, authorization, attempt, observation, uncertainty, and
 assessment separately. Test crashes before the attempt record, after the
 attempt but before an observation, and after the observation but before local
 acceptance. Verification replay must perform no outside action.
 
-### 5. Cross-Process Migration
-
-Suspend on one process, terminate it, and resume on another process using the
-same program, continuation, state, run context, and evidence. Repeat with a
-different machine implementation if available.
-
-### 6. Multi-Agent Fulfillment Trace
-
-Model coordinator, manufacturer, inspector, escrow, carrier, executor, and
-storage provider as separate local timelines. Derive a workflow view without
-creating a global mutable status. Include disagreement and delayed evidence.
-
-### 7. Bearer Redemption
+### 5. Bearer Redemption
 
 Issue a transferable bearer promise, redeem it under one controller's policy,
 and mint a subject-bound capability for one transition. Test wrong issuer,
@@ -2222,21 +2342,21 @@ Then deliberately redeem the same bearer in two independent branches and
 retain both results as visible conflict evidence under an explicitly selected
 token protocol.
 
-### 8. Retention, Privacy, And Succession
+### 6. Retention, Privacy, And Succession
 
 Express a paid retention promise for an active run closure. Demonstrate that an
 authorized successor machine can resume after all original machines disappear,
 while an unauthorized executor cannot retrieve private blocks or advance the
 local timeline.
 
-### 9. Explicit Program Amendment
+### 7. Explicit Program Amendment
 
 Start a run under one descriptor and promise bundle. Propose a new descriptor,
 collect the required local acceptances, transform state, and preserve evidence
 linking the old and new meanings. Also demonstrate rejection by one affected
 agent without rewriting that agent's history.
 
-### 10. Independent Conformance
+### 8. Independent Conformance
 
 Run exact program, state, effect, continuation, budget, redemption, and
 transition vectors through a second implementation. Agreement should be on

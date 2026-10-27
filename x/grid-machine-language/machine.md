@@ -73,7 +73,7 @@ domain-specific source
     -> portable Grid program image
 
 program image
-    -> Grid machine-profile CID
+    -> exact Grid ISA descriptor CID
     -> predecessor-linked program timeline
     -> initial static-data root
     -> entry program-event CID
@@ -89,8 +89,8 @@ program event
     -> zero or more operands
 
 opcode-module CID
-    -> portable executable opcode container
-    -> types, effects, resource model, code, and conformance vectors
+    -> opcode artifact naming runnable portable microcode
+    -> operand types, required role, code, and conformance vectors
 
 Grid virtual machine
     -> deterministic reduction
@@ -98,14 +98,18 @@ Grid virtual machine
 
 mobile execution
     -> continuation closure offered to an eligible node
-    -> bounded execution produces a signed transition candidate
-    -> run owner accepts one candidate and advances its run head
+    -> role-bound agent applies explicit local limits
+    -> agent signs and accepts one transition in its own history
 
-accepted run/state timeline
-    -> predecessor-linked transition events
+agent-local accepted histories
+    -> predecessor-linked signed transition events
     -> successive state roots
-    -> effect requests, attempts, observations, and reconciliation evidence
-    -> budgets, resource receipts, and executor provenance
+    -> side-effect requests, replies, attempts, and reconciliation evidence
+    -> explicit limits, resource receipts, and executor provenance
+
+workflow view
+    -> derived from the one program plus several agent-local histories
+    -> no universally accepted mutable run head
 
 Go, Rust, native, or JIT artifacts
     -> disposable derived caches of exact portable machine code
@@ -855,6 +859,55 @@ protocols.
   validates through an isolated CAS overlay, and has verified CARv2 export and
   import as derived transport.
 
+### Implemented Exact ISA v2
+
+The additive v2 experiment now implements the exact machine boundary described
+above without changing any v0 or v1 identity:
+
+- The Grid ISA identity is the descriptor CID of a portable coordinator
+  program that runs on the frozen v1 kernel. Its static-data root commits to
+  the complete v2 protocol-document family.
+- A v2 program descriptor targets that ISA CID directly. There is no target
+  manifest or machine-profile object between the descriptor and the ISA.
+- Each instruction names an opcode artifact whose runnable implementation is
+  another frozen-v1 program descriptor. The host switches only on the four
+  standard actions returned by the ISA, never on opcode names or CIDs.
+- Roles, side-effect message protocols, and required capability classes are
+  explicit program imports. Application-specific request and reply meanings
+  remain outside the ISA.
+- [`gridasm/v2`](gridasm.md#version-2) parses, assembles, disassembles, and
+  round-trips exact v2 program descriptors. The checked-in order assembly is
+  the program's maintained low-level source, not a generated description.
+- One order-fulfillment descriptor contains the control logic for buyer,
+  accounting, manufacturer, inspector, and two competing carriers. It is one
+  long-running program, not a collection of separately compiled workflows.
+- A run binds each program role to an Ed25519 public-key CID. Role handoffs,
+  side-effect requests and replies, continuations, detached signatures, and
+  subject-bound capability promises are canonical CAS objects.
+- Every accepted transition names the exact execution-limits object applied
+  to its bounded activation. Those ceilings are local safety policy, not a
+  universal price or currency.
+- Each agent owns a separate predecessor-linked signed history and an atomic
+  local head pointer. No global accepted run head is introduced.
+- Exact one-root CARv2 files move verified closures between isolated stores.
+  CARv2 packages blocks; it does not define program or ISA semantics.
+- The process test terminates every activation, restarts the next role from
+  disk, and completes the same run through a manufacturing rework, competing
+  quotes, an unknown delivery result, a carrier status check, and settlement.
+- Negative checks reject an unbound handoff signer, wrong role, wrong or
+  expired capability scope, an unsigned or mismatched side-effect request,
+  duplicate delivery, stale local-head update, mismatched ISA declarations,
+  and inexact CAR membership.
+- [`conformance-v2.json`](testdata/conformance-v2.json) pins all protocol CIDs,
+  the ISA and order-program identities, the canonical source CID, a digest of
+  the complete program closure, default limits, actions, statuses, and stable
+  negative classifications.
+
+The current proof uses local files to deliver CARv2 containers between
+processes. Long-running network daemons, durable inboxes, retries, and socket
+transport are the next transport milestone; they must reuse these exact
+program and message objects unchanged.
+
 ### Unresolved Decisions
 
 - Production typed CBOR AST, custom bytecode, restricted WebAssembly, or
@@ -865,46 +918,52 @@ protocols.
 - Whether a language environment uses an existing identifier role or a new
   protocol-defined one.
 - How grammar fragments compose and how conflicts are diagnosed.
-- Production label/control-table representation for forward branches and
-  recursion; v0 uses sorted label-to-event-CID pairs.
-- Whether production opcode identity remains the executable container itself,
-  as in v0, or becomes a manifest linking one canonical executable payload.
+- Production label/control-table representation beyond the implemented v2
+  sorted label-to-instruction-CID table.
+- Whether a later ISA retains v2 opcode artifacts that name runnable portable
+  microcode or adopts another equally exact executable representation.
 - Capability delegation, attenuation, revocation, confidentiality, and
   distributed budget accounting.
-- Run ownership, candidate selection, forks, joins, and parallel execution.
-- Exact fresh-run context identity and its relationship to authored launch
-  requests, replay, and effect idempotency.
+- Cross-agent fork, join, disagreement, and reconciliation protocols.
+- The relationship between caller-selected run nonces, authored launch
+  requests, and application-level idempotency.
 - How much pure-step evidence a batched execution receipt must retain.
-- Runtime discovery, scheduling, pricing, privacy, and attestation protocols.
+- Runtime discovery, scheduling, competing execution promises, pricing,
+  privacy, and attestation protocols.
 - Bootstrap requirements for the smallest trusted loader and VM.
 
-## Proposed Executable Experiment
+## Executable Qualification Path
 
-A first executable experiment should remain deliberately small:
+The reference implementation now covers the first machine and durability
+slice:
 
-1. Define one deterministic CBOR program-event profile with predecessor links.
-2. Define five portable opcodes: constant, add, conditional branch, state put,
-   and effect request.
-3. Compile one tiny domain language into a program timeline and control table.
-4. Execute the same program under two independent interpreters.
-5. Verify identical pure transition and state CIDs.
-6. Suspend on a simulated label-purchase effect, record attempt and observation
-   evidence, and resume without repeating the effect during verification.
-7. Move the continuation closure between two local processes and retain exact
-   executor provenance.
-8. Exhaust a budget, deny a capability, corrupt a block, remove a block, and
-   present an unsupported opcode as distinct failure cases.
-9. Compare typed AST, compact bytecode, and restricted WebAssembly only after
-   the common semantics and evidence format pass the same scenarios.
+1. Frozen v0 and v1 kernels provide deterministic CBOR objects, executable
+   opcode modules, state, branches, calls, suspension, and bounded execution.
+2. The v2 ISA gives the compiler and runtime one exact executable semantic
+   target while leaving application message meanings and live authority
+   outside it.
+3. The order program exercises one long-running control graph across six
+   autonomous roles, explicit handoffs, side-effect requests, failure and
+   unknown statuses, compensation, and settlement.
+4. Independent OS processes resume from isolated disk stores and verified
+   CARv2 closures. Each accepted activation produces a signed local transition
+   with explicit limits.
+5. Tests pin canonical assembly, exact identities, failure classifications,
+   capability scope, duplicate suppression, and exact closure behavior.
 
-The experiment succeeds if the program and state remain reproducible, effect
-replay does not repeat the simulated purchase, independent runtimes agree on
-pure results, execution can migrate without changing program meaning, and all
-failure cases remain distinguishable. It does not by itself select a production
-language, virtual machine, capability protocol, or deployment architecture.
+The remaining qualification path is:
 
-The v0 kernel completes steps 1 and 2 and exercises the deterministic,
-effect-suspension, budget-exhaustion, and failure distinctions needed by steps
-5, 6, and 8. The tiny domain compiler, second independent interpreter,
-cross-process migration, signatures, and representation bakeoff remain later
-milestones.
+1. Run the same checked-in program through independently restarted agent
+   daemons over a real socket transport, with durable inboxes and
+   acknowledgements.
+2. Record side-effect attempts separately from requests and replies, including
+   crash windows and reconciliation of unknown results.
+3. Execute the same vectors in an independently implemented runtime.
+4. Add bearer-promise redemption, attenuation, revocation, retention, privacy,
+   and succession protocols without changing the ISA boundary.
+5. Compare typed AST, compact bytecode, and restricted WebAssembly only after
+   they can satisfy the same exact vectors.
+
+This experiment does not select a production application language, scheduler,
+price system, or deployment architecture. It establishes the machine contract
+those replaceable layers must preserve.
