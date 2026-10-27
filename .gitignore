@@ -2,3 +2,4 @@
 /dist/
 *.ir.json
 *.sarif
+/stacks/.runtime/
