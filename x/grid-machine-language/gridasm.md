@@ -29,9 +29,10 @@ func AssembleISAText(ctx context.Context, store Store, source []byte) (ISAImage,
 func DisassembleISAProgram(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, error)
 ```
 
-`ParseAssembly` is pure and does not access a block store. `AssembleText`
-parses and then uses the low-level assembler. `Disassemble` first loads and
-validates the complete selected program closure and then emits canonical text.
+`ParseAssembly` and `ParseISAAssembly` are pure and do not access a block
+store. The assemble functions materialize source declarations and then use the
+low-level assemblers. `Disassemble` first loads and validates the complete
+selected program closure and then emits canonical text.
 
 Source diagnostics are `*AssemblyError` values with a stable `Code` and
 one-based byte `Line` and `Column`. Missing, corrupt, unsupported, or invalid
@@ -49,26 +50,34 @@ The source codes include `invalid-encoding`, `invalid-header`,
 
 ## Version 2
 
-Version 2 selects one exact ISA descriptor, imports runnable opcode artifacts
-and application declarations, and emits the program family used by the
-durable multi-agent experiment:
+Version 2 selects one exact ISA descriptor. A linked source may import complete
+application opcode artifacts by CID. A self-contained source may instead
+declare its application data, roles, side-effect protocols, and opcode bodies,
+importing only standard kernel modules:
 
 ```asm
 #!gridasm/v2
 
 .isa cid("bagt...")
-.entry start
-.import start-order = cid("bagt...")
-.import role-buyer = cid("bagt...")
-.import side-effect-reserve = cid("bagt...")
-.import reserve-capability = cid("bafk...")
-.role role-buyer
-.side-effect side-effect-reserve
+.entry @0
+.import constant = cid("<standard-kernel-module-CID>")
+.import global-put = cid("<standard-kernel-module-CID>")
+
+.data reserve-capability = text("orders/reserve/capability/v1")
+.data reserve-request = text("orders/reserve/request/v1")
+.data reserve-reply = text("orders/reserve/reply/v1")
+.role role-buyer = text("buyer")
+.side-effect reserve = text("reserve"), reserve-request, reserve-reply, reserve-capability
 .requires reserve-capability
+
+.opcode start-order role-buyer
+    constant ref(reserve)
+    global-put text("grid.side-effect")
+.end
 
 .text
 
-.label text("start")
+.label text("start-order")
     start-order
 ```
 
@@ -77,15 +86,30 @@ once and in that order. `.import name = cid("...")` puts the readable name
 before the long CID. Each imported CID and local name is unique, and every
 import is used by an instruction or declaration.
 
-Zero or more `.role`, `.side-effect`, and `.requires` declarations follow the
-imports. They name imported role definitions, side-effect protocol objects,
-and capability-class blocks. `.text` starts a nonempty instruction list.
-Instructions name runnable opcode artifacts and use the same typed operands as
-v1. Opcode artifacts in one program have unique declared names.
+`.data name = text("...")` creates a raw CAS block. `.role name =
+text("...")` creates and includes a role definition. `.side-effect` creates
+and includes a side-effect protocol from three declared data blocks.
+`.requires` includes a declared capability block.
 
-Canonical v2 disassembly sorts import lines by local name, retains descriptor
-order for declarations, emits every label in instruction order, selects entry
-by ordinal, and ends with one newline. Given the same exact closure:
+`.opcode name role-name` begins an application opcode body and `.end` closes
+it. Body instructions target imported frozen-kernel modules and may use
+`ref(name)` where a CID-valued operand should reference declared data, a role,
+or a side-effect protocol. Labels are local to each opcode body. `.text` then
+starts the top-level, nonempty instruction timeline. Locally declared and
+imported opcode artifacts in one program have unique names.
+
+The older linked form remains accepted: `.role`, `.side-effect`, and
+`.requires` without `=` name imported objects, and `.text` may execute imported
+application opcodes. It requires those blocks to be present in the input
+store. Self-contained source requires only the selected standard ISA closure;
+assembly deterministically creates its application blocks and opcode
+executables.
+
+Current v2 disassembly emits a canonical linked form: it sorts import lines by
+local name, retains descriptor order for declarations, emits every label in
+instruction order, selects entry by ordinal, and ends with one newline. It
+reconstructs the executable image, but not the self-contained declaration
+presentation. Given the same exact closure:
 
 ```text
 AssembleISAText(DisassembleISAProgram(descriptor)).Descriptor == descriptor
@@ -94,20 +118,12 @@ AssembleISAText(DisassembleISAProgram(descriptor)).Descriptor == descriptor
 The checked-in
 [`order-fulfillment-v2.gridasm`](testdata/order-fulfillment-v2.gridasm) file is
 the maintained low-level source of the six-role reference program. Bootstrap
-first materializes its imported opcode, role, side-effect, and capability
-blocks, then assembles these exact checked-in bytes. Its ISA, program, head,
-entry, and control-table CIDs are pinned by tests.
-
-When an imported artifact intentionally changes, a test-only seed path can
-write a candidate canonical file to `/tmp/order-fulfillment-v2.gridasm`:
-
-```sh
-GRID_MACHINE_WRITE_ORDER_SOURCE=1 go test ./x/grid-machine-language \
-  -run '^TestOrderWorkflowSourceProposal$'
-```
-
-That output is a proposal for review. Normal bootstrap never uses the seed
-assembly path; it consumes the checked-in source.
+declares all 28 application opcode bodies, six roles, eleven side-effect
+protocols, their capability and message data, four terminal results, and the
+top-level timeline. Bootstrap contains no Go workflow builder or generated
+fallback. A clean-store test assembles these checked-in bytes using only the
+standard ISA bootstrap and pins the unchanged ISA, program, head, entry, and
+control-table CIDs.
 
 ## Version 0 Example
 

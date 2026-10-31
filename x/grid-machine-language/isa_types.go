@@ -71,6 +71,65 @@ type ISAInstruction struct {
 	Operands []Value
 }
 
+// ISASourceOperand is either a literal Grid value or a reference to a
+// source-declared data, role, or side-effect symbol. References are resolved
+// to CID values while the source is assembled.
+type ISASourceOperand struct {
+	Value     Value
+	Reference string
+}
+
+// ISASourceInstruction retains source names until locally declared opcodes and
+// values have been materialized.
+type ISASourceInstruction struct {
+	Opcode     cid.Cid
+	OpcodeName string
+	Operands   []ISASourceOperand
+}
+
+// ISADataDeclaration creates one raw CAS block from source text.
+type ISADataDeclaration struct {
+	Name string
+	Text string
+}
+
+// ISARoleDeclaration creates one role object and includes it in the program.
+type ISARoleDeclaration struct {
+	Symbol string
+	Name   string
+}
+
+// ISASideEffectDeclaration creates one side-effect protocol and includes it in
+// the program. Its three dependencies name source data declarations.
+type ISASideEffectDeclaration struct {
+	Symbol     string
+	Name       string
+	Request    string
+	Reply      string
+	Capability string
+}
+
+// ISAOpcodeDeclaration defines an application opcode executable in gridasm.
+// Its instructions target imported frozen-kernel modules.
+type ISAOpcodeDeclaration struct {
+	Name         string
+	Role         string
+	OperandTypes []string
+	Instructions []ISASourceInstruction
+	Labels       []Label
+}
+
+// ISASourceDeclarations are the definitions that make a v2 source file
+// independently assemblable from the standard ISA closure.
+type ISASourceDeclarations struct {
+	Data         []ISADataDeclaration
+	Roles        []ISARoleDeclaration
+	SideEffects  []ISASideEffectDeclaration
+	Capabilities []string
+	Opcodes      []ISAOpcodeDeclaration
+	Program      []ISASourceInstruction
+}
+
 // ISAAssembly is the low-level input to the v2 ISA assembler.
 type ISAAssembly struct {
 	ISA          cid.Cid
@@ -80,6 +139,7 @@ type ISAAssembly struct {
 	Roles        []cid.Cid
 	SideEffects  []cid.Cid
 	Capabilities []cid.Cid
+	Source       *ISASourceDeclarations
 }
 
 // ISAImage reports the identities produced by ISA assembly.

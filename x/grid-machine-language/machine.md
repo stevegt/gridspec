@@ -873,11 +873,16 @@ above without changing any v0 or v1 identity:
   another frozen-v1 program descriptor. The host switches only on the four
   standard actions returned by the ISA, never on opcode names or CIDs.
 - Roles, side-effect message protocols, and required capability classes are
-  explicit program imports. Application-specific request and reply meanings
-  remain outside the ISA.
+  explicit program declarations. Application-specific request and reply
+  meanings remain outside the ISA.
 - [`gridasm/v2`](gridasm.md#version-2) parses, assembles, disassembles, and
-  round-trips exact v2 program descriptors. The checked-in order assembly is
-  the program's maintained low-level source, not a generated description.
+  round-trips exact v2 program descriptors. Its self-contained form declares
+  application data and opcode bodies; its linked disassembly form imports
+  already materialized objects. The checked-in order assembly is the program's
+  maintained low-level source, not a generated description.
+- The order source declares all 28 opcode bodies. Bootstrap has no
+  application-specific Go builder or nil-source generation path, and clean
+  assembly preserves the pinned program and ISA CIDs.
 - One order-fulfillment descriptor contains the control logic for buyer,
   accounting, manufacturer, inspector, and two competing carriers. It is one
   long-running program, not a collection of separately compiled workflows.
@@ -902,11 +907,17 @@ above without changing any v0 or v1 identity:
   the ISA and order-program identities, the canonical source CID, a digest of
   the complete program closure, default limits, actions, statuses, and stable
   negative classifications.
-
-The current proof uses local files to deliver CARv2 containers between
-processes. Long-running network daemons, durable inboxes, retries, and socket
-transport are the next transport milestone; they must reuse these exact
-program and message objects unchanged.
+- One generic `grid-agent-daemon` now runs each role with a separate store,
+  signing key, durable inbox, and durable outbox. TCP deliveries carry verified
+  bundles of the same exact blocks; the transport envelope is not machine
+  semantics.
+- The six-role network scenario exercises concurrent and late duplicates,
+  acknowledgements, retry after temporary unavailability, every-role process
+  replacement, and recovery after a side-effect request is accepted but before
+  its acknowledgement is written.
+- The identical scenario also runs in six containers built from one generic
+  executable. Program, ISA, message, continuation, capability, signature, and
+  transition CIDs remain unchanged across process and container deployments.
 
 ### Unresolved Decisions
 

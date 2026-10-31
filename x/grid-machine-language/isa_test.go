@@ -1,6 +1,7 @@
 package gridmachine
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"os"
@@ -169,20 +170,39 @@ func TestExactISARequestHandoffAndResume(t *testing.T) {
 func TestOrderWorkflowAssemblyRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	store := cas.NewMemory()
-	workflow, err := BootstrapOrderWorkflow(ctx, store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	source, err := DisassembleISAProgram(ctx, store, workflow.Image.Descriptor)
-	if err != nil {
-		t.Fatal(err)
-	}
 	wantSource, err := os.ReadFile("testdata/order-fulfillment-v2.gridasm")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(source) != string(wantSource) {
-		t.Fatal("canonical order workflow source differs from the pinned v2 source")
+	parsed, err := ParseISAAssembly(wantSource)
+	if err != nil {
+		t.Fatalf("parse maintained source: %v", err)
+	}
+	if parsed.Source == nil || len(parsed.Source.Opcodes) != 28 || len(parsed.Source.Roles) != 6 || len(parsed.Source.SideEffects) != 11 {
+		t.Fatalf("maintained source is not self-contained: %#v", parsed.Source)
+	}
+	cleanImage, err := AssembleISAText(ctx, store, wantSource)
+	if err != nil {
+		t.Fatalf("assemble maintained source in empty store: %v", err)
+	}
+	workflow, err := BootstrapOrderWorkflow(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkedSource, err := DisassembleISAProgram(ctx, store, workflow.Image.Descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linked, err := ParseISAAssembly(linkedSource)
+	if err != nil {
+		t.Fatalf("parse linked disassembly: %v\n%s", err, linkedSource)
+	}
+	reassembled, err := AssembleISAProgram(ctx, store, linked)
+	if err != nil {
+		t.Fatalf("reassemble linked disassembly: %v\n%s", err, linkedSource)
+	}
+	if !reassembled.Descriptor.Equals(workflow.Image.Descriptor) {
+		t.Fatalf("linked round trip descriptor = %s, want %s", reassembled.Descriptor, workflow.Image.Descriptor)
 	}
 	pins := map[string]struct {
 		got  cid.Cid
@@ -194,43 +214,50 @@ func TestOrderWorkflowAssemblyRoundTrip(t *testing.T) {
 		"entry":   {workflow.Image.Entry, "bagtsaeradyy3jn2z7b2okmcuja6o52y5urepxz4ac4xjn3lmdcy3u5qkfptq"},
 		"control": {workflow.Image.Control, "bagtsaeraxv3wbfrcjlx5peu7jwim4l25qipginkxpf35al6462wi2hximyca"},
 	}
+	if !cleanImage.Descriptor.Equals(workflow.Image.Descriptor) {
+		t.Fatalf("clean source assembly = %s, bootstrap = %s", cleanImage.Descriptor, workflow.Image.Descriptor)
+	}
 	for name, pin := range pins {
 		if pin.got.String() != pin.want {
 			t.Fatalf("%s CID = %s, want %s", name, pin.got, pin.want)
 		}
-	}
-	parsed, err := ParseISAAssembly(source)
-	if err != nil {
-		t.Fatalf("parse canonical source: %v\n%s", err, source)
-	}
-	reassembled, err := AssembleISAProgram(ctx, store, parsed)
-	if err != nil {
-		t.Fatalf("reassemble canonical source: %v\n%s", err, source)
-	}
-	if !reassembled.Descriptor.Equals(workflow.Image.Descriptor) {
-		t.Fatalf("round trip descriptor = %s, want %s", reassembled.Descriptor, workflow.Image.Descriptor)
 	}
 	if len(workflow.Roles) != 6 || len(workflow.SideEffects) != 11 {
 		t.Fatalf("unexpected workflow boundaries: %d roles, %d side effects", len(workflow.Roles), len(workflow.SideEffects))
 	}
 }
 
-func TestOrderWorkflowSourceProposal(t *testing.T) {
-	if os.Getenv("GRID_MACHINE_WRITE_ORDER_SOURCE") == "" {
-		t.Skip("set GRID_MACHINE_WRITE_ORDER_SOURCE to write a seed proposal")
+func TestOrderWorkflowHasNoGeneratedFallback(t *testing.T) {
+	_, err := bootstrapOrderWorkflow(context.Background(), cas.NewMemory(), nil)
+	if err == nil {
+		t.Fatal("nil gridasm source unexpectedly generated an order workflow")
 	}
-	ctx := context.Background()
-	store := cas.NewMemory()
-	workflow, err := bootstrapOrderWorkflow(ctx, store, nil)
+}
+
+func TestOrderWorkflowOpcodeBodyControlsProgramIdentity(t *testing.T) {
+	source, err := os.ReadFile("testdata/order-fulfillment-v2.gridasm")
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := DisassembleISAProgram(ctx, store, workflow.Image.Descriptor)
+	changed := bytes.Replace(
+		source,
+		[]byte(`constant text("accounting-reserve-request")`),
+		[]byte(`constant text("accounting-reserve-request-changed")`),
+		1,
+	)
+	if bytes.Equal(source, changed) {
+		t.Fatal("test did not change an opcode body")
+	}
+	original, err := AssembleISAText(context.Background(), cas.NewMemory(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("/tmp/order-fulfillment-v2.gridasm", source, 0o600); err != nil {
+	modified, err := AssembleISAText(context.Background(), cas.NewMemory(), changed)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if modified.Descriptor.Equals(original.Descriptor) {
+		t.Fatal("changing gridasm opcode logic did not change the program CID")
 	}
 }
 

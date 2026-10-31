@@ -30,16 +30,21 @@ func ParseISAAssembly(source []byte) (ISAAssembly, error) {
 		return ISAAssembly{}, assemblyError("invalid-header", 1, 1, "first line must be %s", assemblyHeaderV2)
 	}
 	result := ISAAssembly{}
+	declarations := &ISASourceDeclarations{}
 	imports := make(map[string]assemblyImport)
 	importedCIDs := make(map[string]string)
 	importOrder := make([]string, 0)
 	used := make(map[string]bool)
+	symbols := make(map[string]string)
+	opcodes := make(map[string]bool)
 	labels := make(map[string]Label)
 	sets := map[string]map[string]bool{
 		".role": {}, ".side-effect": {}, ".requires": {},
 	}
 	var entry assemblyEntry
+	var currentOpcode *ISAOpcodeDeclaration
 	seenISA, seenEntry, inText := false, false, false
+	hasDeclarations := false
 	lastLine := 1
 	for lineIndex := 1; lineIndex < len(lines); lineIndex++ {
 		lineNumber := lineIndex + 1
@@ -47,6 +52,41 @@ func ParseISAAssembly(source []byte) (ISAAssembly, error) {
 		line := stripAssemblyComment(lines[lineIndex])
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
+			continue
+		}
+		if currentOpcode != nil {
+			if trimmed == ".end" {
+				if len(currentOpcode.Instructions) == 0 {
+					return ISAAssembly{}, assemblyError("missing-instruction", lineNumber, firstAssemblyColumn(line), "opcode %q has no instructions", currentOpcode.Name)
+				}
+				for _, label := range currentOpcode.Labels {
+					if label.Index >= len(currentOpcode.Instructions) {
+						return ISAAssembly{}, assemblyError("invalid-label", lineNumber, firstAssemblyColumn(line), "label %q does not precede an instruction", label.Name)
+					}
+				}
+				declarations.Opcodes = append(declarations.Opcodes, *currentOpcode)
+				currentOpcode = nil
+				continue
+			}
+			if body, column, matched := assemblyDirective(line, ".label"); matched {
+				label, err := parseAssemblyLabel(body, lineNumber, column)
+				if err != nil {
+					return ISAAssembly{}, err
+				}
+				for _, existing := range currentOpcode.Labels {
+					if existing.Name == label {
+						return ISAAssembly{}, assemblyError("duplicate-label", lineNumber, column, "label %q appears more than once in opcode %q", label, currentOpcode.Name)
+					}
+				}
+				currentOpcode.Labels = append(currentOpcode.Labels, Label{Name: label, Index: len(currentOpcode.Instructions)})
+				continue
+			}
+			instruction, alias, err := parseISASourceInstruction(line, lineNumber, imports, nil, symbols)
+			if err != nil {
+				return ISAAssembly{}, err
+			}
+			used[alias] = true
+			currentOpcode.Instructions = append(currentOpcode.Instructions, instruction)
 			continue
 		}
 		if !inText {
@@ -92,37 +132,123 @@ func ParseISAAssembly(source []byte) (ISAAssembly, error) {
 				imports[value.alias] = value
 				importedCIDs[value.module.KeyString()] = value.alias
 				importOrder = append(importOrder, value.alias)
+				if prior := symbols[value.alias]; prior != "" {
+					return ISAAssembly{}, assemblyError("duplicate-alias", lineNumber, column, "symbol %q is already declared as %s", value.alias, prior)
+				}
+				symbols[value.alias] = "import"
 				continue
 			}
-			matchedDeclaration := false
-			for _, directive := range []string{".role", ".side-effect", ".requires"} {
-				body, column, matched := assemblyDirective(line, directive)
-				if !matched {
+			if body, column, matched := assemblyDirective(line, ".data"); matched {
+				definition, err := parseISADataDeclaration(body, lineNumber, column)
+				if err != nil {
+					return ISAAssembly{}, err
+				}
+				if prior := symbols[definition.Name]; prior != "" {
+					return ISAAssembly{}, assemblyError("duplicate-alias", lineNumber, column, "symbol %q is already declared as %s", definition.Name, prior)
+				}
+				symbols[definition.Name] = "data"
+				declarations.Data = append(declarations.Data, definition)
+				hasDeclarations = true
+				continue
+			}
+			if body, column, matched := assemblyDirective(line, ".role"); matched {
+				alias, name, defined, err := parseISANamedDeclaration(body, lineNumber, column)
+				if err != nil {
+					return ISAAssembly{}, err
+				}
+				if defined {
+					if prior := symbols[alias]; prior != "" {
+						return ISAAssembly{}, assemblyError("duplicate-alias", lineNumber, column, "symbol %q is already declared as %s", alias, prior)
+					}
+					symbols[alias] = "role"
+					declarations.Roles = append(declarations.Roles, ISARoleDeclaration{Symbol: alias, Name: name})
+					hasDeclarations = true
 					continue
 				}
-				matchedDeclaration = true
-				alias := strings.TrimSpace(body)
 				imported, found := imports[alias]
-				if !found || !isAssemblyIdentifier(alias) {
-					return ISAAssembly{}, assemblyError("unknown-import", lineNumber, column, "%s requires an imported name", directive)
+				if !found {
+					return ISAAssembly{}, assemblyError("unknown-import", lineNumber, column, ".role requires an imported name or a source definition")
 				}
 				key := imported.module.KeyString()
-				if sets[directive][key] {
-					return ISAAssembly{}, assemblyError("duplicate-directive", lineNumber, column, "%s %q appears more than once", directive, alias)
+				if sets[".role"][key] {
+					return ISAAssembly{}, assemblyError("duplicate-directive", lineNumber, column, ".role %q appears more than once", alias)
 				}
-				sets[directive][key] = true
-				used[alias] = true
-				switch directive {
-				case ".role":
-					result.Roles = append(result.Roles, imported.module)
-				case ".side-effect":
-					result.SideEffects = append(result.SideEffects, imported.module)
-				case ".requires":
-					result.Capabilities = append(result.Capabilities, imported.module)
-				}
-				break
+				sets[".role"][key], used[alias] = true, true
+				result.Roles = append(result.Roles, imported.module)
+				continue
 			}
-			if matchedDeclaration {
+			if body, column, matched := assemblyDirective(line, ".side-effect"); matched {
+				definition, defined, err := parseISASideEffectDeclaration(body, lineNumber, column)
+				if err != nil {
+					return ISAAssembly{}, err
+				}
+				if defined {
+					if prior := symbols[definition.Symbol]; prior != "" {
+						return ISAAssembly{}, assemblyError("duplicate-alias", lineNumber, column, "symbol %q is already declared as %s", definition.Symbol, prior)
+					}
+					for _, dependency := range []string{definition.Request, definition.Reply, definition.Capability} {
+						if symbols[dependency] != "data" {
+							return ISAAssembly{}, assemblyError("unknown-alias", lineNumber, column, "side-effect dependency %q is not declared data", dependency)
+						}
+					}
+					symbols[definition.Symbol] = "side-effect"
+					declarations.SideEffects = append(declarations.SideEffects, definition)
+					hasDeclarations = true
+					continue
+				}
+				alias := definition.Symbol
+				imported, found := imports[alias]
+				if !found {
+					return ISAAssembly{}, assemblyError("unknown-import", lineNumber, column, ".side-effect requires an imported name or a source definition")
+				}
+				key := imported.module.KeyString()
+				if sets[".side-effect"][key] {
+					return ISAAssembly{}, assemblyError("duplicate-directive", lineNumber, column, ".side-effect %q appears more than once", alias)
+				}
+				sets[".side-effect"][key], used[alias] = true, true
+				result.SideEffects = append(result.SideEffects, imported.module)
+				continue
+			}
+			if body, column, matched := assemblyDirective(line, ".requires"); matched {
+				alias := strings.TrimSpace(body)
+				if !isAssemblyIdentifier(alias) {
+					return ISAAssembly{}, assemblyError("unexpected-token", lineNumber, column, ".requires expects one source name")
+				}
+				if imported, found := imports[alias]; found {
+					key := imported.module.KeyString()
+					if sets[".requires"][key] {
+						return ISAAssembly{}, assemblyError("duplicate-directive", lineNumber, column, ".requires %q appears more than once", alias)
+					}
+					sets[".requires"][key], used[alias] = true, true
+					result.Capabilities = append(result.Capabilities, imported.module)
+					continue
+				}
+				if symbols[alias] != "data" {
+					return ISAAssembly{}, assemblyError("unknown-alias", lineNumber, column, ".requires name %q is not declared data", alias)
+				}
+				for _, existing := range declarations.Capabilities {
+					if existing == alias {
+						return ISAAssembly{}, assemblyError("duplicate-directive", lineNumber, column, ".requires %q appears more than once", alias)
+					}
+				}
+				declarations.Capabilities = append(declarations.Capabilities, alias)
+				hasDeclarations = true
+				continue
+			}
+			if body, column, matched := assemblyDirective(line, ".opcode"); matched {
+				name, role, err := parseISAOpcodeDeclaration(body, lineNumber, column)
+				if err != nil {
+					return ISAAssembly{}, err
+				}
+				if prior := symbols[name]; prior != "" {
+					return ISAAssembly{}, assemblyError("duplicate-alias", lineNumber, column, "symbol %q is already declared as %s", name, prior)
+				}
+				if symbols[role] != "role" {
+					return ISAAssembly{}, assemblyError("unknown-alias", lineNumber, column, "opcode role %q is not declared", role)
+				}
+				symbols[name], opcodes[name] = "opcode", true
+				currentOpcode = &ISAOpcodeDeclaration{Name: name, Role: role}
+				hasDeclarations = true
 				continue
 			}
 			if trimmed == ".text" {
@@ -142,23 +268,53 @@ func ParseISAAssembly(source []byte) (ISAAssembly, error) {
 			if _, duplicate := labels[label]; duplicate {
 				return ISAAssembly{}, assemblyError("duplicate-label", lineNumber, column, "label %q appears more than once", label)
 			}
-			value := Label{Name: label, Index: len(result.Instructions)}
+			index := len(result.Instructions)
+			if hasDeclarations {
+				index = len(declarations.Program)
+			}
+			value := Label{Name: label, Index: index}
 			labels[label] = value
 			result.Labels = append(result.Labels, value)
 			continue
 		}
-		instruction, alias, err := parseAssemblyInstruction(line, lineNumber, imports, true)
+		instruction, alias, err := parseISASourceInstruction(line, lineNumber, imports, opcodes, symbols)
 		if err != nil {
 			return ISAAssembly{}, err
 		}
-		used[alias] = true
-		result.Instructions = append(result.Instructions, ISAInstruction{Opcode: instruction.Opcode, Operands: instruction.Operands})
+		if instruction.Opcode.Defined() {
+			used[alias] = true
+		}
+		if hasDeclarations {
+			declarations.Program = append(declarations.Program, instruction)
+		} else {
+			operands := make([]Value, len(instruction.Operands))
+			for index, operand := range instruction.Operands {
+				if operand.Reference != "" {
+					return ISAAssembly{}, assemblyError("unknown-alias", lineNumber, firstAssemblyColumn(line), "legacy instruction cannot reference local symbol %q", operand.Reference)
+				}
+				operands[index] = operand.Value
+			}
+			result.Instructions = append(result.Instructions, ISAInstruction{Opcode: instruction.Opcode, Operands: operands})
+		}
+	}
+	if currentOpcode != nil {
+		return ISAAssembly{}, assemblyError("missing-directive", lastLine, 1, "opcode %q is missing .end", currentOpcode.Name)
 	}
 	if !seenISA || !seenEntry || !inText {
 		return ISAAssembly{}, assemblyError("missing-directive", lastLine, 1, ".isa, .entry, and .text are required")
 	}
-	if len(result.Instructions) == 0 {
+	instructionCount := len(result.Instructions)
+	if hasDeclarations {
+		instructionCount = len(declarations.Program)
+		result.Source = declarations
+	}
+	if instructionCount == 0 {
 		return ISAAssembly{}, assemblyError("missing-instruction", lastLine, 1, "text section must contain at least one instruction")
+	}
+	for _, label := range result.Labels {
+		if label.Index >= instructionCount {
+			return ISAAssembly{}, assemblyError("invalid-label", lastLine, 1, "label %q does not precede an instruction", label.Name)
+		}
 	}
 	for _, alias := range importOrder {
 		if !used[alias] {
@@ -168,7 +324,7 @@ func ParseISAAssembly(source []byte) (ISAAssembly, error) {
 	}
 	if entry.ordinal != nil {
 		result.Entry = *entry.ordinal
-		if result.Entry < 0 || result.Entry >= len(result.Instructions) {
+		if result.Entry < 0 || result.Entry >= instructionCount {
 			return ISAAssembly{}, assemblyError("entry-out-of-range", entry.line, entry.column, "entry is outside the program")
 		}
 	} else {
@@ -181,6 +337,163 @@ func ParseISAAssembly(source []byte) (ISAAssembly, error) {
 	return result, nil
 }
 
+func parseISADataDeclaration(source string, line, column int) (ISADataDeclaration, error) {
+	alias, text, defined, err := parseISANamedDeclaration(source, line, column)
+	if err != nil {
+		return ISADataDeclaration{}, err
+	}
+	if !defined {
+		return ISADataDeclaration{}, assemblyError("unexpected-token", line, column, ".data requires name = text(\"...\")")
+	}
+	return ISADataDeclaration{Name: alias, Text: text}, nil
+}
+
+func parseISANamedDeclaration(source string, line, column int) (string, string, bool, error) {
+	cursor := newAssemblyCursor(source, line, column, true)
+	cursor.skipSpace()
+	alias, err := cursor.identifier()
+	if err != nil {
+		return "", "", false, err
+	}
+	cursor.skipSpace()
+	if cursor.done() {
+		return alias, "", false, nil
+	}
+	if !cursor.consume("=") {
+		return "", "", false, cursor.err("unexpected-token", "declaration name must be followed by =")
+	}
+	cursor.skipSpace()
+	value, err := cursor.value()
+	if err != nil {
+		return "", "", false, err
+	}
+	cursor.skipSpace()
+	if !cursor.done() || value.Kind != ValueText || !validText(value.Text) {
+		return "", "", false, cursor.err("invalid-value", "declaration requires one trimmed nonempty text value")
+	}
+	return alias, value.Text, true, nil
+}
+
+func parseISASideEffectDeclaration(source string, line, column int) (ISASideEffectDeclaration, bool, error) {
+	cursor := newAssemblyCursor(source, line, column, true)
+	cursor.skipSpace()
+	alias, err := cursor.identifier()
+	if err != nil {
+		return ISASideEffectDeclaration{}, false, err
+	}
+	cursor.skipSpace()
+	if cursor.done() {
+		return ISASideEffectDeclaration{Symbol: alias}, false, nil
+	}
+	if !cursor.consume("=") {
+		return ISASideEffectDeclaration{}, false, cursor.err("unexpected-token", "side-effect name must be followed by =")
+	}
+	cursor.skipSpace()
+	name, err := cursor.value()
+	if err != nil || name.Kind != ValueText || !validText(name.Text) {
+		return ISASideEffectDeclaration{}, false, cursor.err("invalid-value", "side-effect requires a trimmed text name")
+	}
+	values := make([]string, 0, 3)
+	for len(values) < 3 {
+		cursor.skipSpace()
+		if !cursor.consume(",") {
+			return ISASideEffectDeclaration{}, false, cursor.err("unexpected-token", "side-effect requires request, reply, and capability data names")
+		}
+		cursor.skipSpace()
+		value, err := cursor.identifier()
+		if err != nil {
+			return ISASideEffectDeclaration{}, false, err
+		}
+		values = append(values, value)
+	}
+	cursor.skipSpace()
+	if !cursor.done() {
+		return ISASideEffectDeclaration{}, false, cursor.err("unexpected-token", "unexpected text after side-effect declaration")
+	}
+	return ISASideEffectDeclaration{Symbol: alias, Name: name.Text, Request: values[0], Reply: values[1], Capability: values[2]}, true, nil
+}
+
+func parseISAOpcodeDeclaration(source string, line, column int) (string, string, error) {
+	cursor := newAssemblyCursor(source, line, column)
+	cursor.skipSpace()
+	name, err := cursor.identifier()
+	if err != nil {
+		return "", "", err
+	}
+	if cursor.done() || !isAssemblySpace(cursor.peek()) {
+		return "", "", cursor.err("unexpected-token", "opcode name must be followed by a role name")
+	}
+	cursor.skipSpace()
+	role, err := cursor.identifier()
+	if err != nil {
+		return "", "", err
+	}
+	cursor.skipSpace()
+	if !cursor.done() {
+		return "", "", cursor.err("unexpected-token", "unexpected text after opcode role")
+	}
+	return name, role, nil
+}
+
+func parseISASourceInstruction(line string, lineNumber int, imports map[string]assemblyImport, opcodes map[string]bool, symbols map[string]string) (ISASourceInstruction, string, error) {
+	column := firstAssemblyColumn(line)
+	cursor := newAssemblyCursor(strings.TrimLeft(line, " \t"), lineNumber, column, true)
+	alias, err := cursor.identifier()
+	if err != nil {
+		return ISASourceInstruction{}, "", err
+	}
+	result := ISASourceInstruction{}
+	if imported, found := imports[alias]; found {
+		result.Opcode = imported.module
+	} else if opcodes != nil && opcodes[alias] {
+		result.OpcodeName = alias
+	} else {
+		return ISASourceInstruction{}, "", assemblyError("unknown-alias", lineNumber, column, "opcode alias %q is not imported or locally defined", alias)
+	}
+	if !cursor.done() && !isAssemblySpace(cursor.peek()) {
+		return ISASourceInstruction{}, "", cursor.err("unexpected-token", "opcode alias must be followed by whitespace")
+	}
+	cursor.skipSpace()
+	for !cursor.done() {
+		operand := ISASourceOperand{}
+		if cursor.consume("ref(") {
+			cursor.skipSpace()
+			reference, err := cursor.identifier()
+			if err != nil {
+				return ISASourceInstruction{}, "", err
+			}
+			cursor.skipSpace()
+			if !cursor.consume(")") {
+				return ISASourceInstruction{}, "", cursor.err("invalid-value", "ref value is missing )")
+			}
+			if kind := symbols[reference]; kind == "data" || kind == "role" || kind == "side-effect" {
+				operand.Reference = reference
+			} else {
+				return ISASourceInstruction{}, "", cursor.err("unknown-alias", "reference %q is not declared data, role, or side-effect", reference)
+			}
+		} else {
+			value, err := cursor.value()
+			if err != nil {
+				return ISASourceInstruction{}, "", err
+			}
+			operand.Value = value
+		}
+		result.Operands = append(result.Operands, operand)
+		cursor.skipSpace()
+		if cursor.done() {
+			break
+		}
+		if !cursor.consume(",") {
+			return ISASourceInstruction{}, "", cursor.err("unexpected-token", "operands must be separated by commas")
+		}
+		cursor.skipSpace()
+		if cursor.done() {
+			return ISASourceInstruction{}, "", cursor.err("invalid-value", "trailing operand comma")
+		}
+	}
+	return result, alias, nil
+}
+
 // AssembleISAText parses and assembles gridasm/v2 source.
 func AssembleISAText(ctx context.Context, store Store, source []byte) (ISAImage, error) {
 	assembly, err := ParseISAAssembly(source)
@@ -190,7 +503,9 @@ func AssembleISAText(ctx context.Context, store Store, source []byte) (ISAImage,
 	return AssembleISAProgram(ctx, store, assembly)
 }
 
-// DisassembleISAProgram renders canonical gridasm/v2 source.
+// DisassembleISAProgram renders canonical linked gridasm/v2 source. The linked
+// form reproduces the executable descriptor when its imported closure exists;
+// it does not reconstruct self-contained source declarations.
 func DisassembleISAProgram(ctx context.Context, store Store, descriptorCID cid.Cid) ([]byte, error) {
 	machine, err := LoadISAProgram(ctx, store, descriptorCID)
 	if err != nil {

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+image=${GRID_AGENT_CONTAINER_IMAGE:-gridspec-grid-agent:test}
+docker build -f x/grid-machine-language/Dockerfile.agent -t "$image" .
+GRID_AGENT_CONTAINER_IMAGE="$image" go test ./x/grid-machine-language \
+    -run '^TestOrderWorkflowAcrossNetworkedAgentDaemons$' -count=1 -v

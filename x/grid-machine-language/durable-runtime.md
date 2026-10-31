@@ -576,12 +576,18 @@ coordinator's static-data root commits to the entire v2 protocol-document
 family. A program descriptor names that ISA CID directly; there is no target
 manifest or second machine-profile layer.
 
-`gridasm/v2` adds `.isa`, runnable opcode imports, role declarations,
-side-effect message-protocol declarations, and required capability-class
-declarations. Assembly and disassembly round-trip the exact descriptor CID.
-The checked-in order assembly is consumed during bootstrap and is the
-maintained low-level program source; it is not generated after the Go builder
-has independently chosen an instruction order.
+`gridasm/v2` adds `.isa`, data, role, side-effect message-protocol, required
+capability-class, and application-opcode declarations. Opcode bodies use
+standard frozen-kernel instructions; `ref(name)` resolves declared application
+objects to CID operands. Linked disassembly and reassembly round-trip the exact
+descriptor CID.
+
+The checked-in order assembly is consumed during bootstrap and is the complete
+maintained low-level program source. It declares all 28 application opcode
+bodies and the top-level workflow. There is no independent Go workflow builder
+or generated fallback. A clean-store test starts with no application blocks,
+assembles the source using the standard ISA bootstrap, and reproduces the
+unchanged pinned program CID.
 The executable closure includes the ISA coordinator, its frozen-v1 closure,
 every runnable opcode program, every instruction and control entry, every role
 and side-effect protocol object, every capability-class block, and every
@@ -644,7 +650,7 @@ status before deciding whether to settle. A later controller protocol still
 needs separate attempt and reconciliation records for crash windows around a
 physical side effect.
 
-### Disk, CARv2, And Processes
+### Disk, CARv2, Processes, And Sockets
 
 The local proof uses one immutable directory CAS and signing key per role.
 Every activation starts in a new OS process, loads only retained blocks and its
@@ -652,6 +658,33 @@ local accepted-head pointer, executes one bounded role region, atomically
 appends a signed transition, writes any outgoing message, and exits. The next
 participant receives an exact one-root CARv2 closure and imports it only after
 container and block verification.
+
+The network proof runs the same role runner behind one generic
+`grid-agent-daemon` executable. Each role gets a separate process or container,
+directory store, signing key, durable inbox, and durable outbox. A socket
+delivery contains routing metadata plus an exact bundle of the existing CAS
+blocks. The delivery envelope and its SHA-256 queue ID are transport data; they
+do not replace or alter the Grid program, run, message, continuation,
+signature, capability, or transition objects inside it.
+
+The durable delivery sequence is:
+
+~~~text
+sender writes pending outbox delivery
+    -> receiver persists inbox delivery
+    -> receiver verifies every block against its CID
+    -> receiver executes and atomically advances its signed local head
+    -> receiver persists the result closure and acknowledgement
+    -> sender persists the acknowledgement and moves pending to sent
+~~~
+
+If a daemon dies after advancing its local head but before persisting its
+acknowledgement, retrying the same delivery finds the already accepted input in
+the signed predecessor chain. The daemon deterministically reconstructs the
+result, including a post-acceptance handoff message when required, and returns
+it without appending another transition. A crash after the remote
+acknowledgement but before the sender records it similarly causes a harmless
+duplicate retry.
 
 The CAS is in the execution path, not an optional archive:
 
@@ -680,12 +713,22 @@ replayed incoming message, a stale local-head update, a mixed ISA, undeclared
 or duplicate application imports, resource exhaustion, and missing or extra
 CAR members.
 
-The proof does not yet include sockets, independent long-running daemons,
-durable network inboxes, acknowledgements, reordering, temporary network
-failure, or a second runtime implementation. Those are transport and
-qualification milestones. They must reuse the same ISA CID, program
-descriptor, continuations, messages, signatures, and capability objects
-without adding transport semantics to the machine.
+The proof now includes independent long-running daemons over TCP, durable
+inboxes and outboxes, acknowledgements, retries, concurrent duplicates, late
+reordered delivery, delayed delivery, temporary unavailability, and daemon
+replacement. The complete scenario runs both as ordinary OS processes and as
+six containers built from the same generic executable. It deliberately kills
+the manufacturer after accepting a side-effect request but before replying;
+the replacement reconstructs the accepted result and the outside action is
+performed only once.
+
+The proof does not yet include a production peer-discovery or encrypted
+transport, separate request/attempt/observation records around a physical
+side effect, cross-agent fork and join, or a second runtime implementation.
+Those remain transport, semantics, and qualification milestones. They must
+continue to reuse the same ISA CID, program descriptor, continuations,
+messages, signatures, and capability objects without adding transport
+semantics to the machine.
 
 ## Necessary Separations
 
@@ -2318,14 +2361,16 @@ successor, and duplicate input is rejected. The program exercises rework,
 compensation paths, competing carrier quotes, unknown-result reconciliation,
 and settlement.
 
-### 3. Next: Networked Agent Daemons
+### 3. Completed: Networked Agent Daemons
 
-Run the same checked-in program through independently restarted role daemons
-over sockets. Add durable inboxes, acknowledgements, retries, delayed and
-reordered delivery, duplicate suppression, and temporary unavailability
-without changing program or message CIDs.
+The same checked-in program runs through independently restarted role daemons
+over TCP sockets. Sender outboxes and receiver inboxes are durable;
+acknowledgements, retries, delayed and reordered delivery, concurrent duplicate
+suppression, temporary unavailability, and the post-accept/pre-ack crash window
+are exercised without changing program or message CIDs. The same test can run
+the six roles in containers with [`scripts/test-agent-containers`](../../scripts/test-agent-containers).
 
-### 4. Side-Effect Reconciliation
+### 4. Next: Side-Effect Reconciliation
 
 Record request, authorization, attempt, observation, uncertainty, and
 assessment separately. Test crashes before the attempt record, after the

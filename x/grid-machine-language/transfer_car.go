@@ -65,6 +65,24 @@ func validateTransferBundle(bundle TransferBundle) error {
 	return nil
 }
 
+// ImportTransferBundle verifies an in-memory transfer bundle before publishing
+// any of its blocks. Socket transports use this path; CARv2 import applies the
+// same validation after decoding the container.
+func ImportTransferBundle(ctx context.Context, bundle TransferBundle, destination Store) error {
+	if destination == nil {
+		return fmt.Errorf("destination store is required")
+	}
+	if err := validateTransferBundle(bundle); err != nil {
+		return err
+	}
+	for _, entry := range bundle.Blocks {
+		if err := destination.Put(ctx, entry.CID, entry.Data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // WriteTransferCARv2 writes one exact transfer bundle as CARv2.
 func WriteTransferCARv2(ctx context.Context, bundle TransferBundle, path string) error {
 	if path == "" {
@@ -137,10 +155,8 @@ func ImportTransferCARv2(ctx context.Context, path string, destination Store) (T
 	if err := validateTransferBundle(bundle); err != nil {
 		return TransferBundle{}, err
 	}
-	for _, entry := range entries {
-		if err := destination.Put(ctx, entry.CID, entry.Data); err != nil {
-			return TransferBundle{}, err
-		}
+	if err := ImportTransferBundle(ctx, bundle, destination); err != nil {
+		return TransferBundle{}, err
 	}
 	return bundle, nil
 }

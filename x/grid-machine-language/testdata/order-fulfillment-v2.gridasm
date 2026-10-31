@@ -2,90 +2,578 @@
 
 .isa cid("bagtsaeraszqxlvxdknhnfxx7imftslmuw7asbkcc3ypniufhcz6hbm3pibyq")
 .entry @0
-.import accounting-release-request = cid("bagtsaeraoe2enuzgzh2ip2aph3zzymbs5atfxvqt7lvb2jprzqrz42u5tx3q")
-.import accounting-release-result = cid("bagtsaeragmyss5j7li7zo4nz6hfcehkj3ndv7zxhavlpztvyb624iblsx3lq")
-.import accounting-reserve-request = cid("bagtsaera3uukqb2eps6ep2y4zrhuxr7rsendjinw337kxj7koa7rnqrijabq")
-.import accounting-reserve-result = cid("bagtsaeraaw3uh373cdxfk42migsmm3eauu6yvlsag7m4w2dqu24wyf3sscba")
-.import accounting-settle-request = cid("bagtsaera2mmbvqyiq62fbwu2peb44rx6lcsmdztba6bjvtjhkmuhli2q55ya")
-.import accounting-settle-result = cid("bagtsaera2xlrms6vfk5dtsbxl5jfenudtzn2odtq37r4iyau6t22fgf463ia")
-.import buyer-cancelled = cid("bagtsaerazw5srszednfddpciuhej2ysa2wa7gqun5eitj7bsiow7nqyvmrha")
-.import buyer-complete = cid("bagtsaeranzvkfkztk3nxto7asbqzplbpzst2ucieuaf5zxeaeqzqpylu6j5a")
-.import buyer-delivery-uncertain = cid("bagtsaerao7iltqlaunwyohmbjg52xeyy7okmz25cft7mz5gfiolakqawltya")
-.import buyer-select-carrier = cid("bagtsaeralemmklnmyljosr3vrn3l2uwlx5upksjnwo5otarfkqtdkpngty3a")
-.import buyer-settlement-pending = cid("bagtsaerafwnqxa5dxag76s7rodxyv4asrd7xomuv572kh356j5wrhjwt7fqa")
-.import buyer-start = cid("bagtsaerai662m3rt5mlqzp66jtwgku6ububwsmn3zcf6u6enr5rdlzxfx5ma")
-.import capability-1 = cid("bafkreiavf7rqe7wsqvlk33nmuhckyh3i4jnxoucybuq6jk5klrs2zjsfwy")
-.import capability-10 = cid("bafkreihnyx53pjyjg7gpqsy2jmagkuxye6nv3fxy5aykhlo6vnwyphfhbq")
-.import capability-11 = cid("bafkreih2jib4vs2tbdqqgpf57brldeq4kdhkyumrwaqq2fyg5jhqmfq5di")
-.import capability-2 = cid("bafkreibc2hhbv3q4khv7rm5oy5pwkbtjdgy6fth4jctip5t2dw77ohsp6m")
-.import capability-3 = cid("bafkreibgrpdztkxt7mg2jkhuxuruvfaj5gc5pgwhnwhiaq5dtewjfukk3a")
-.import capability-4 = cid("bafkreicyabvk7uhues5xzmrmddizlugtvkpedg3fsrtnwccjcj2hlxebla")
-.import capability-5 = cid("bafkreidklpjn7dcjpey6p3e6h2mpnf2dcijerfmmnl62vpsluwkxfoi7uy")
-.import capability-6 = cid("bafkreiebgzu6e55rkonv6qpgcqtipgfzthdsa2ejdoyoeb27pbrruznx5u")
-.import capability-7 = cid("bafkreifzduhs5wyrcxwlz5zwullrjlmydjcb5cjfgy2l3jcgmyf7tnkvmm")
-.import capability-8 = cid("bafkreif6dbhfpbedcf2ayeijhvvax67t4lvwvplfnskaidx2moos7uau74")
-.import capability-9 = cid("bafkreig5svrnk63afzm4476oapvlryrrxlifwvqbjh3iwkigw7j4cqzk7m")
-.import carrier-a-deliver-request = cid("bagtsaerapodnvdfav44uncjcyhbz3375tnglobyrcx4rvhb2wigwryp2qfha")
-.import carrier-a-deliver-result = cid("bagtsaeraklahq344lbzln4wpno2kcwh75qnmtgludogh5qs34bkfxxoyt3ha")
-.import carrier-a-quote-request = cid("bagtsaeralvlovpoak2ykvp7isvnkt5ijgdetg6hpcgsjzpmnogfvzqxg44zq")
-.import carrier-a-quote-result = cid("bagtsaeraxnlqldc7xccie6wxo7gncgkrxwd4nt2dhq6gaxyfhwkxzsqnqjoq")
-.import carrier-a-status-request = cid("bagtsaerahggrfveukjrj3g2qqcoobyhapgvcn225hra7pxu7tennt65bct2a")
-.import carrier-a-status-result = cid("bagtsaeraqkddc7c5cei2lardelqtcr2tymqsrfctdh5ujl6xyr3oro6vogsq")
-.import carrier-b-deliver-request = cid("bagtsaeraei45fhndukrldc6xpnrwihfack4fqcagsj3chgfar675pxpya3qq")
-.import carrier-b-deliver-result = cid("bagtsaeralaa25s4aqt4r3ioncx4verozughidrkkvfawigac5kgtyhsbq7ga")
-.import carrier-b-quote-request = cid("bagtsaeraqily3c3lo6ayadf6yjmtgspyzgarrtcqacanxtanwyiz3qcyu3mq")
-.import carrier-b-quote-result = cid("bagtsaera3cflvdthshxypu5afyb5txmnvogmf2vxtylmsqua4pl4bychadja")
-.import carrier-b-status-request = cid("bagtsaerayvmeah2xo72hhbdafzm7n35vt3qzx2dlajampm26xjzx4tvl4woq")
-.import carrier-b-status-result = cid("bagtsaerasooijmay4mbrh2elig5w22vek2v5zu6tpbnn6pgv7ohkvzxbotfq")
-.import inspector-request = cid("bagtsaera6d6dntzjvki6sgfiy5jnlcxi3mtlrk64ytwt6x73il3shzkj4rrq")
-.import inspector-result = cid("bagtsaerawz7wjhr2hv5cjw7nrjzd43fnhlx5mw2tlwli4nnbgwplh2327vma")
-.import manufacturer-request = cid("bagtsaeraixczip4ey2kaskyhbvu4azdepukjabbwe5rco7uinqjbluvfbwmq")
-.import manufacturer-result = cid("bagtsaeraacr337uwjs434qzijoqsnbqehlm6w7zl7nc6ihptdhvwbr5o65wq")
-.import role-accounting = cid("bagtsaerargmekzysgroaoorfx6mi5vczch4gnne22wmr5mpuztc4r44x4nqa")
-.import role-buyer = cid("bagtsaeraq7scq625rjuupn3tnejrg7ot5hgse72fxpbcu6frwxn5vosqzrha")
-.import role-carrier-a = cid("bagtsaerat3aqfi4ffr3jlk4ugqauvfthr45t3xbxuxzpvjh63xpzc73jsjga")
-.import role-carrier-b = cid("bagtsaeravbbjpzikt4rheobrl7ir7kjxid2zrs2g3yh2nubxkzhuexqdiwmq")
-.import role-inspector = cid("bagtsaera5sfqz7p3ypzz2eiufymevbmrdsa24pxv5xirgx3v57nw3ntyal2q")
-.import role-manufacturer = cid("bagtsaera5xv6tanys6hcubf34hi5dzahqdglqfqjxne3rbrdw45quhhhmxza")
-.import side-effect-carrier-a-deliver = cid("bagtsaeraas3sfux5e7eex3dtiowj5vtworhwzcknnfh3piws37d7xr5lr4bq")
-.import side-effect-carrier-a-quote = cid("bagtsaeracpplawbds2jkoordy25pafz3yio3antorkqeqpn4fxp7nj5dhc3q")
-.import side-effect-carrier-a-status = cid("bagtsaeraymloo3yeaiubjef2z55e3o4rwakegeahibnqjsc5hntq6fzitsha")
-.import side-effect-carrier-b-deliver = cid("bagtsaerakpcnlgktnhzohtksqoj7qp7yf4xhhsor6qic3afukmf7fsqjgclq")
-.import side-effect-carrier-b-quote = cid("bagtsaerauxd5tsxccr6itl47fvipvxyh4y4vppirgeksmfedv5527rvrnoja")
-.import side-effect-carrier-b-status = cid("bagtsaeranr425gkfuhg3zbkgmlq3lw2u2mlvbzqwk6uspzrj67l3rxomtvxq")
-.import side-effect-inspect = cid("bagtsaera2tujusp6ziozas642bfl5myhfdasromlkfsmp2bn3m7zubu4gzwa")
-.import side-effect-manufacture = cid("bagtsaeraknsodblxfzmztfsbqigd747y4iqhllpn363vialjhm7s35pfg6xq")
-.import side-effect-release-funds = cid("bagtsaeraxdppl5il7ceifzkc2miv6dvwcppxwadzmwct7jubegwi2f53dzma")
-.import side-effect-reserve-funds = cid("bagtsaeras7nvtxgdk4ese3ehn5n4v5gdxgc2vu23pr6frposcgupj7vewtea")
-.import side-effect-settle-payment = cid("bagtsaerax5zpna3vzwqayieq7yfjg5cus2dja6onzpwqfvi7ahni4ljkerca")
-.role role-buyer
-.role role-accounting
-.role role-carrier-a
-.role role-carrier-b
-.role role-inspector
-.role role-manufacturer
-.side-effect side-effect-carrier-a-deliver
-.side-effect side-effect-carrier-a-quote
-.side-effect side-effect-manufacture
-.side-effect side-effect-carrier-b-deliver
-.side-effect side-effect-carrier-b-status
-.side-effect side-effect-reserve-funds
-.side-effect side-effect-carrier-b-quote
-.side-effect side-effect-release-funds
-.side-effect side-effect-settle-payment
-.side-effect side-effect-carrier-a-status
-.side-effect side-effect-inspect
-.requires capability-1
-.requires capability-2
-.requires capability-3
-.requires capability-4
-.requires capability-5
-.requires capability-6
-.requires capability-7
-.requires capability-8
-.requires capability-9
-.requires capability-10
-.requires capability-11
+.import bool-and = cid("bagtsaera57gg7btnpqz63vsgget3q5yv5cugjdz7zk6rx63br42rjtbuzuia")
+.import branch-if = cid("bagtsaerama5to4iny7jordjwoqhou3qutdarggmbjgkg2e4cunigubmmfk4a")
+.import compare = cid("bagtsaerabmwqzjjquqouzh47gz45jizvlemfmz6wyxxra67tktbignair2lq")
+.import constant = cid("bagtsaeramaa45kj5hlt64esh6u2abzl5wxafecl22qjkd5xiri2lb7zbof6a")
+.import drop = cid("bagtsaeraemnznkfzc364h4buenqoz4lt6kbobpbpjlnbwddtatxju4nefjna")
+.import equal = cid("bagtsaerajaajxznbcnagjxa7q4rl5cyyjlwtv435khfexhk2fdfvt3ujlbha")
+.import global-get = cid("bagtsaeranbim3527b5cdpntne7penk6q67n35okvoykdqonbgqsnolbb4xrq")
+.import global-put = cid("bagtsaeraengnetnapvnlr2vhln7czge6g6dwgcrgy3zkp2g3avqgrijnsriq")
+.import jump = cid("bagtsaeranek6y3scmw22e3gh3qfqdqrksrlxleoe3sylzsoe77p5rvh4it7q")
+
+.data capability-reserve-funds = text("grid-order/reserve-funds/capability-class/v1")
+.data request-reserve-funds = text("grid-order/reserve-funds/request-message/v1")
+.data reply-reserve-funds = text("grid-order/reserve-funds/reply-message/v1")
+.data capability-release-funds = text("grid-order/release-funds/capability-class/v1")
+.data request-release-funds = text("grid-order/release-funds/request-message/v1")
+.data reply-release-funds = text("grid-order/release-funds/reply-message/v1")
+.data capability-manufacture = text("grid-order/manufacture/capability-class/v1")
+.data request-manufacture = text("grid-order/manufacture/request-message/v1")
+.data reply-manufacture = text("grid-order/manufacture/reply-message/v1")
+.data capability-inspect = text("grid-order/inspect/capability-class/v1")
+.data request-inspect = text("grid-order/inspect/request-message/v1")
+.data reply-inspect = text("grid-order/inspect/reply-message/v1")
+.data capability-carrier-a-quote = text("grid-order/carrier-a-quote/capability-class/v1")
+.data request-carrier-a-quote = text("grid-order/carrier-a-quote/request-message/v1")
+.data reply-carrier-a-quote = text("grid-order/carrier-a-quote/reply-message/v1")
+.data capability-carrier-b-quote = text("grid-order/carrier-b-quote/capability-class/v1")
+.data request-carrier-b-quote = text("grid-order/carrier-b-quote/request-message/v1")
+.data reply-carrier-b-quote = text("grid-order/carrier-b-quote/reply-message/v1")
+.data capability-carrier-a-deliver = text("grid-order/carrier-a-deliver/capability-class/v1")
+.data request-carrier-a-deliver = text("grid-order/carrier-a-deliver/request-message/v1")
+.data reply-carrier-a-deliver = text("grid-order/carrier-a-deliver/reply-message/v1")
+.data capability-carrier-b-deliver = text("grid-order/carrier-b-deliver/capability-class/v1")
+.data request-carrier-b-deliver = text("grid-order/carrier-b-deliver/request-message/v1")
+.data reply-carrier-b-deliver = text("grid-order/carrier-b-deliver/reply-message/v1")
+.data capability-carrier-a-status = text("grid-order/carrier-a-status/capability-class/v1")
+.data request-carrier-a-status = text("grid-order/carrier-a-status/request-message/v1")
+.data reply-carrier-a-status = text("grid-order/carrier-a-status/reply-message/v1")
+.data capability-carrier-b-status = text("grid-order/carrier-b-status/capability-class/v1")
+.data request-carrier-b-status = text("grid-order/carrier-b-status/request-message/v1")
+.data reply-carrier-b-status = text("grid-order/carrier-b-status/reply-message/v1")
+.data capability-settle-payment = text("grid-order/settle-payment/capability-class/v1")
+.data request-settle-payment = text("grid-order/settle-payment/request-message/v1")
+.data reply-settle-payment = text("grid-order/settle-payment/reply-message/v1")
+.data result-complete = text("grid-order/result/complete/v1")
+.data result-cancelled = text("grid-order/result/cancelled/v1")
+.data result-delivery-uncertain = text("grid-order/result/delivery-uncertain/v1")
+.data result-settlement-pending = text("grid-order/result/settlement-pending/v1")
+
+.role role-buyer = text("buyer")
+.role role-accounting = text("accounting")
+.role role-manufacturer = text("manufacturer")
+.role role-inspector = text("inspector")
+.role role-carrier-a = text("carrier-a")
+.role role-carrier-b = text("carrier-b")
+
+.side-effect effect-reserve-funds = text("reserve-funds"), request-reserve-funds, reply-reserve-funds, capability-reserve-funds
+.side-effect effect-release-funds = text("release-funds"), request-release-funds, reply-release-funds, capability-release-funds
+.side-effect effect-manufacture = text("manufacture"), request-manufacture, reply-manufacture, capability-manufacture
+.side-effect effect-inspect = text("inspect"), request-inspect, reply-inspect, capability-inspect
+.side-effect effect-carrier-a-quote = text("carrier-a-quote"), request-carrier-a-quote, reply-carrier-a-quote, capability-carrier-a-quote
+.side-effect effect-carrier-b-quote = text("carrier-b-quote"), request-carrier-b-quote, reply-carrier-b-quote, capability-carrier-b-quote
+.side-effect effect-carrier-a-deliver = text("carrier-a-deliver"), request-carrier-a-deliver, reply-carrier-a-deliver, capability-carrier-a-deliver
+.side-effect effect-carrier-b-deliver = text("carrier-b-deliver"), request-carrier-b-deliver, reply-carrier-b-deliver, capability-carrier-b-deliver
+.side-effect effect-carrier-a-status = text("carrier-a-status"), request-carrier-a-status, reply-carrier-a-status, capability-carrier-a-status
+.side-effect effect-carrier-b-status = text("carrier-b-status"), request-carrier-b-status, reply-carrier-b-status, capability-carrier-b-status
+.side-effect effect-settle-payment = text("settle-payment"), request-settle-payment, reply-settle-payment, capability-settle-payment
+
+.requires capability-reserve-funds
+.requires capability-release-funds
+.requires capability-manufacture
+.requires capability-inspect
+.requires capability-carrier-a-quote
+.requires capability-carrier-b-quote
+.requires capability-carrier-a-deliver
+.requires capability-carrier-b-deliver
+.requires capability-carrier-a-status
+.requires capability-carrier-b-status
+.requires capability-settle-payment
+
+.opcode buyer-start role-buyer
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-reserve-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.end
+
+.opcode accounting-reserve-request role-accounting
+    constant ref(effect-reserve-funds)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("accounting-reserve-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode accounting-reserve-result role-accounting
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("success")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-cancelled")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("success")
+    constant ref(role-manufacturer)
+    global-put text("grid.role")
+    constant text("manufacturer-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode manufacturer-request role-manufacturer
+    constant ref(effect-manufacture)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("manufacturer-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode manufacturer-result role-manufacturer
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("success")
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-release-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("success")
+    constant ref(role-inspector)
+    global-put text("grid.role")
+    constant text("inspector-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode inspector-request role-inspector
+    constant ref(effect-inspect)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("inspector-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode inspector-result role-inspector
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("accepted")
+    global-get text("rework-count")
+    constant i64(0)
+    equal
+    branch-if text("rework")
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-release-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("rework")
+    constant i64(1)
+    global-put text("rework-count")
+    constant ref(role-manufacturer)
+    global-put text("grid.role")
+    constant text("manufacturer-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("accepted")
+    constant ref(role-carrier-a)
+    global-put text("grid.role")
+    constant text("carrier-a-quote-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode carrier-a-quote-request role-carrier-a
+    constant ref(effect-carrier-a-quote)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("carrier-a-quote-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode carrier-a-quote-result role-carrier-a
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("quoted")
+    constant i64(9223372036854775807)
+    global-put text("quote-a")
+    jump text("handoff")
+.label text("quoted")
+    global-get text("grid.reply-value")
+    global-put text("quote-a")
+.label text("handoff")
+    constant ref(role-carrier-b)
+    global-put text("grid.role")
+    constant text("carrier-b-quote-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.end
+
+.opcode carrier-b-quote-request role-carrier-b
+    constant ref(effect-carrier-b-quote)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("carrier-b-quote-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode carrier-b-quote-result role-carrier-b
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("quoted")
+    constant i64(9223372036854775807)
+    global-put text("quote-b")
+    jump text("handoff")
+.label text("quoted")
+    global-get text("grid.reply-value")
+    global-put text("quote-b")
+.label text("handoff")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-select-carrier")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.end
+
+.opcode buyer-select-carrier role-buyer
+    global-get text("quote-a")
+    constant i64(9223372036854775807)
+    equal
+    global-get text("quote-b")
+    constant i64(9223372036854775807)
+    equal
+    bool-and
+    branch-if text("none")
+    global-get text("quote-a")
+    global-get text("quote-b")
+    compare
+    constant i64(1)
+    equal
+    branch-if text("carrier-b")
+    constant ref(role-carrier-a)
+    global-put text("selected-carrier")
+    constant ref(role-carrier-a)
+    global-put text("grid.role")
+    constant text("carrier-a-deliver-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("carrier-b")
+    constant ref(role-carrier-b)
+    global-put text("selected-carrier")
+    constant ref(role-carrier-b)
+    global-put text("grid.role")
+    constant text("carrier-b-deliver-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("none")
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-release-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode carrier-a-deliver-request role-carrier-a
+    constant ref(effect-carrier-a-deliver)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("carrier-a-deliver-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode carrier-a-deliver-result role-carrier-a
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("delivered")
+    global-get text("grid.reply-status")
+    constant text("unknown")
+    equal
+    branch-if text("unknown")
+    constant ref(role-carrier-b)
+    global-put text("grid.role")
+    constant text("carrier-b-deliver-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("unknown")
+    constant text("carrier-a-status-request")
+    global-put text("grid.next")
+    constant text("continue")
+    global-put text("grid.action")
+    jump text("done")
+.label text("delivered")
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-settle-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode carrier-a-status-request role-carrier-a
+    constant ref(effect-carrier-a-status)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("carrier-a-status-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode carrier-a-status-result role-carrier-a
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("delivered")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-delivery-uncertain")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("delivered")
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-settle-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode carrier-b-deliver-request role-carrier-b
+    constant ref(effect-carrier-b-deliver)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("carrier-b-deliver-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode carrier-b-deliver-result role-carrier-b
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("delivered")
+    global-get text("grid.reply-status")
+    constant text("unknown")
+    equal
+    branch-if text("unknown")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-delivery-uncertain")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("unknown")
+    constant text("carrier-b-status-request")
+    global-put text("grid.next")
+    constant text("continue")
+    global-put text("grid.action")
+    jump text("done")
+.label text("delivered")
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-settle-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode carrier-b-status-request role-carrier-b
+    constant ref(effect-carrier-b-status)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("carrier-b-status-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode carrier-b-status-result role-carrier-b
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("delivered")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-delivery-uncertain")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("delivered")
+    constant ref(role-accounting)
+    global-put text("grid.role")
+    constant text("accounting-settle-request")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode accounting-settle-request role-accounting
+    constant ref(effect-settle-payment)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("accounting-settle-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode accounting-settle-result role-accounting
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("success")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-settlement-pending")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("success")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-complete")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode accounting-release-request role-accounting
+    constant ref(effect-release-funds)
+    global-put text("grid.side-effect")
+    global-get text("order")
+    global-put text("grid.payload")
+    constant text("accounting-release-result")
+    global-put text("grid.next")
+    constant text("request")
+    global-put text("grid.action")
+.end
+
+.opcode accounting-release-result role-accounting
+    global-get text("grid.reply-status")
+    constant text("success")
+    equal
+    branch-if text("success")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-settlement-pending")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+    jump text("done")
+.label text("success")
+    constant ref(role-buyer)
+    global-put text("grid.role")
+    constant text("buyer-cancelled")
+    global-put text("grid.next")
+    constant text("handoff")
+    global-put text("grid.action")
+.label text("done")
+    constant null
+    drop
+.end
+
+.opcode buyer-complete role-buyer
+    constant ref(result-complete)
+    global-put text("grid.result")
+    constant text("halt")
+    global-put text("grid.action")
+.end
+
+.opcode buyer-cancelled role-buyer
+    constant ref(result-cancelled)
+    global-put text("grid.result")
+    constant text("halt")
+    global-put text("grid.action")
+.end
+
+.opcode buyer-delivery-uncertain role-buyer
+    constant ref(result-delivery-uncertain)
+    global-put text("grid.result")
+    constant text("halt")
+    global-put text("grid.action")
+.end
+
+.opcode buyer-settlement-pending role-buyer
+    constant ref(result-settlement-pending)
+    global-put text("grid.result")
+    constant text("halt")
+    global-put text("grid.action")
+.end
 
 .text
 

@@ -10,6 +10,7 @@ import (
 	"github.com/ipfs/go-cid"
 
 	"github.com/promisegrid/gridspec/cas"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 var expectedISAIdentity = sync.OnceValues(func() (cid.Cid, error) {
@@ -32,6 +33,10 @@ func AssembleISAProgram(ctx context.Context, store Store, assembly ISAAssembly) 
 	}
 	if !assembly.ISA.Equals(builtins.ISA) {
 		return ISAImage{}, machineError(ErrorUnsupportedProfile, assembly.ISA, "unsupported ISA")
+	}
+	assembly, err = materializeISASource(ctx, store, builtins, assembly)
+	if err != nil {
+		return ISAImage{}, err
 	}
 	if len(assembly.Instructions) == 0 || assembly.Entry < 0 || assembly.Entry >= len(assembly.Instructions) {
 		return ISAImage{}, machineError(ErrorInvalidProgram, cid.Undef, "nonempty instructions and valid entry are required")
@@ -153,6 +158,115 @@ func AssembleISAProgram(ctx context.Context, store Store, assembly ISAAssembly) 
 		Descriptor: descriptorCID, Head: descriptor.Head, Entry: descriptor.Entry,
 		Control: descriptor.Control, Instructions: append([]cid.Cid(nil), instructionCIDs...),
 	}, nil
+}
+
+func materializeISASource(ctx context.Context, store Store, builtins ISABuiltins, assembly ISAAssembly) (ISAAssembly, error) {
+	if assembly.Source == nil {
+		return assembly, nil
+	}
+	source := assembly.Source
+	resolved := assembly
+	resolved.Source = nil
+	symbols := make(map[string]cid.Cid)
+	for _, declaration := range source.Data {
+		data := []byte(declaration.Text)
+		blockCID, err := gridwire.RawCID(data)
+		if err != nil {
+			return ISAAssembly{}, fmt.Errorf("data %s: %w", declaration.Name, err)
+		}
+		if err := store.Put(ctx, blockCID, data); err != nil {
+			return ISAAssembly{}, fmt.Errorf("data %s: %w", declaration.Name, err)
+		}
+		symbols[declaration.Name] = blockCID
+	}
+	for _, declaration := range source.Roles {
+		role, err := PutRoleDefinition(ctx, store, declaration.Name)
+		if err != nil {
+			return ISAAssembly{}, fmt.Errorf("role %s: %w", declaration.Symbol, err)
+		}
+		symbols[declaration.Symbol] = role.CID
+		resolved.Roles = append(resolved.Roles, role.CID)
+	}
+	for _, declaration := range source.SideEffects {
+		request, requestOK := symbols[declaration.Request]
+		reply, replyOK := symbols[declaration.Reply]
+		capability, capabilityOK := symbols[declaration.Capability]
+		if !requestOK || !replyOK || !capabilityOK {
+			return ISAAssembly{}, fmt.Errorf("side-effect %s has unresolved data dependencies", declaration.Symbol)
+		}
+		effect, err := PutSideEffectProtocol(ctx, store, SideEffectProtocol{
+			Name: declaration.Name, RequestProtocol: request, ReplyProtocol: reply, CapabilityClass: capability,
+		})
+		if err != nil {
+			return ISAAssembly{}, fmt.Errorf("side-effect %s: %w", declaration.Symbol, err)
+		}
+		symbols[declaration.Symbol] = effect.CID
+		resolved.SideEffects = append(resolved.SideEffects, effect.CID)
+	}
+	for _, name := range source.Capabilities {
+		value, found := symbols[name]
+		if !found {
+			return ISAAssembly{}, fmt.Errorf("required capability %s is unresolved", name)
+		}
+		resolved.Capabilities = append(resolved.Capabilities, value)
+	}
+	opcodes := make(map[string]cid.Cid, len(source.Opcodes))
+	for _, declaration := range source.Opcodes {
+		role, found := symbols[declaration.Role]
+		if !found {
+			return ISAAssembly{}, fmt.Errorf("opcode %s role %s is unresolved", declaration.Name, declaration.Role)
+		}
+		resolvedInstructions, err := resolveISASourceInstructions(declaration.Instructions, symbols, nil)
+		if err != nil {
+			return ISAAssembly{}, fmt.Errorf("opcode %s: %w", declaration.Name, err)
+		}
+		instructions := make([]Instruction, len(resolvedInstructions))
+		for index, instruction := range resolvedInstructions {
+			instructions[index] = Instruction{Opcode: instruction.Opcode, Operands: instruction.Operands}
+		}
+		opcode, err := BuildISAOpcode(
+			ctx, store, builtins.ISA, declaration.Name, role, declaration.OperandTypes,
+			instructions, declaration.Labels,
+		)
+		if err != nil {
+			return ISAAssembly{}, fmt.Errorf("opcode %s: %w", declaration.Name, err)
+		}
+		opcodes[declaration.Name] = opcode.CID
+	}
+	program, err := resolveISASourceInstructions(source.Program, symbols, opcodes)
+	if err != nil {
+		return ISAAssembly{}, fmt.Errorf("program: %w", err)
+	}
+	resolved.Instructions = append(resolved.Instructions, program...)
+	return resolved, nil
+}
+
+func resolveISASourceInstructions(source []ISASourceInstruction, symbols, opcodes map[string]cid.Cid) ([]ISAInstruction, error) {
+	result := make([]ISAInstruction, len(source))
+	for index, instruction := range source {
+		opcode := instruction.Opcode
+		if !opcode.Defined() {
+			var found bool
+			opcode, found = opcodes[instruction.OpcodeName]
+			if !found {
+				return nil, fmt.Errorf("instruction %d opcode %s is unresolved", index, instruction.OpcodeName)
+			}
+		}
+		operands := make([]Value, len(instruction.Operands))
+		for operandIndex, operand := range instruction.Operands {
+			if operand.Reference == "" {
+				operands[operandIndex] = operand.Value
+				continue
+			}
+			value, found := symbols[operand.Reference]
+			if !found {
+				return nil, fmt.Errorf("instruction %d operand %d reference %s is unresolved", index, operandIndex, operand.Reference)
+			}
+			operands[operandIndex] = Link(value)
+		}
+		result[index] = ISAInstruction{Opcode: opcode, Operands: operands}
+	}
+	return result, nil
 }
 
 func validateISAOperands(opcode ISAOpcode, operands []Value) error {

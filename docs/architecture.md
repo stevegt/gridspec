@@ -65,14 +65,19 @@ instructions, runnable opcode programs, state, continuations, side-effect
 request and reply messages, capability promises, execution limits, and signed
 agent-local transitions are all immutable CAS objects.
 
-The experiment compiles one six-role order workflow into one portable program
-and runs bounded role regions in independently restarted processes with
-separate stores and keys. Exact CARv2 files move verified closures between
-those stores. CARv2 is a transport projection; the descriptor and block CIDs
-remain the executable identities. The next milestone replaces local file
-delivery with networked agent daemons without changing the ISA, program, or
-message bytes. This experiment does not change the finite authoritative
-GridSpec transaction language described above.
+The experiment compiles one self-contained `gridasm/v2` six-role order
+workflow into one portable program and runs bounded role regions in
+independently restarted processes or containers with separate stores and keys.
+The source declares its application data, roles, side-effect protocols, and all
+28 opcode bodies; Go supplies the generic assembler and runtime, not the order
+logic. Exact CARv2 files can move verified closures; networked daemons instead
+send the same blocks through durable socket inboxes and outboxes. CARv2 and the
+socket envelope are transport projections; the descriptor and block CIDs
+remain the executable identities. Retries, duplicates, reordering, temporary
+unavailability, and a crash after local acceptance are handled without
+changing the ISA, program, or message bytes.
+This experiment does not change the finite authoritative GridSpec transaction
+language described above.
 
 ## Compiler and disassembler
 

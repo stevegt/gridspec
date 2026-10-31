@@ -1,0 +1,11 @@
+FROM golang:1.25.7-bookworm@sha256:564e366a28ad1d70f460a2b97d1d299a562f08707eb0ecb24b659e5bd6c108e1 AS build
+
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -o /grid-agent-daemon ./x/grid-machine-language/cmd/grid-agent-daemon
+
+FROM scratch
+COPY --from=build /grid-agent-daemon /grid-agent-daemon
+ENTRYPOINT ["/grid-agent-daemon"]
