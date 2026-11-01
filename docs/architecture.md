@@ -68,14 +68,21 @@ agent-local transitions are all immutable CAS objects.
 The experiment compiles one self-contained `gridasm/v2` six-role order
 workflow into one portable program and runs bounded role regions in
 independently restarted processes or containers with separate stores and keys.
+The Grid virtual machine is the whole decentralized computer, not a required
+daemon: local ISA executors may interpret the program or use deterministic
+role projections generated as browser JavaScript, freestanding native C,
+no-WASI WebAssembly, or embedded firmware. Every projection retains the exact
+complete-program and ISA CIDs and leaves CAS, signing, transport, atomic local
+heads, and outside actions to an explicit host adapter.
+
 The source declares its application data, roles, side-effect protocols, and all
-28 opcode bodies; Go supplies the generic assembler and runtime, not the order
-logic. Exact CARv2 files can move verified closures; networked daemons instead
-send the same blocks through durable socket inboxes and outboxes. CARv2 and the
-socket envelope are transport projections; the descriptor and block CIDs
-remain the executable identities. Retries, duplicates, reordering, temporary
-unavailability, and a crash after local acceptance are handled without
-changing the ISA, program, or message bytes.
+28 opcode bodies; Go supplies the bootstrap assembler, reference executor, and
+test host adapters, not the order logic. Exact CARv2 files can move verified
+closures; networked daemons instead send the same blocks through durable socket
+inboxes and outboxes. CARv2 and the socket envelope are transport projections;
+the descriptor and block CIDs remain the executable identities. Retries,
+duplicates, reordering, temporary unavailability, and a crash after local
+acceptance are handled without changing the ISA, program, or message bytes.
 This experiment does not change the finite authoritative GridSpec transaction
 language described above.
 

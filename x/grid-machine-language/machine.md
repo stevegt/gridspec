@@ -9,7 +9,12 @@ Examples use illustrative shapes unless they explicitly refer to the
 experimental v0 profile under this directory.
 
 This document concentrates on source environments, portable program images,
-and the deterministic machine transition boundary. The companion
+and the deterministic machine transition boundary. In this document, the
+**Grid virtual machine** is the entire decentralized computer: a changing
+collection of CPUs, storage devices, networks, and side-effect controllers
+owned by different people and organizations. A local interpreter, generated
+binary, browser module, or firmware image is an **ISA executor**, not a Grid
+virtual machine by itself. The companion
 [`durable-runtime.md`](durable-runtime.md) extends that substrate into durable
 programs that wait for human-scale events and cooperate across autonomous
 people, organizations, and machines.
@@ -26,7 +31,8 @@ The intended development flow is:
 1. Define or import a language environment for an application domain.
 2. Write the application in that domain's language.
 3. Compile the source deterministically into portable Grid machine code.
-4. Execute that code on any eligible node through a Grid virtual machine.
+4. Execute portions of that code on eligible parts of the Grid virtual
+   machine, using an interpreter or target-specific generated artifact.
 5. Record state transitions and external-effect evidence in immutable,
    predecessor-linked messages.
 6. Optionally compile portable machine code into Go, Rust, or native code as a
@@ -93,8 +99,10 @@ opcode-module CID
     -> operand types, required role, code, and conformance vectors
 
 Grid virtual machine
-    -> deterministic reduction
-    -> capability-mediated external-effect handling
+    -> the complete decentralized computer
+    -> non-uniform CPU, storage, latency, ownership, and trust
+    -> deterministic reduction distributed among eligible ISA executors
+    -> capability-mediated external-effect handling by autonomous controllers
 
 mobile execution
     -> continuation closure offered to an eligible node
@@ -111,9 +119,19 @@ workflow view
     -> derived from the one program plus several agent-local histories
     -> no universally accepted mutable run head
 
-Go, Rust, native, or JIT artifacts
-    -> disposable derived caches of exact portable machine code
+JavaScript, WebAssembly, Go, Rust, native, firmware, or JIT artifacts
+    -> disposable derived implementations of exact portable machine code
+    -> no mandatory common daemon or local runtime object model
 ```
+
+Coherence does not mean cache-coherent shared memory or a universally mutable
+run head. It comes from exact content identities, canonical messages, explicit
+program and ISA CIDs, predecessor-linked histories, and local rules for
+accepting transitions. This extends the infrastructure view described in
+Steve Traugott's 1998 *Bootstrapping an Infrastructure* and the deterministic
+ordering argument in the 2002 *Why Order Matters*: the infrastructure is one
+evolving virtual machine, but its changes and observations must retain their
+causal order.
 
 ## Language Environments
 
@@ -197,8 +215,12 @@ This is the semantic-kernel, plural-compilers model:
 
 ```text
 domain DSL A -> typed IR A --\
-domain DSL B -> typed IR B ----> Grid machine code -> conforming Grid VM
-Grid source  -> typed Grid IR --/
+domain DSL B -> typed IR B ----> Grid machine code for the decentralized Grid VM
+Grid source  -> typed Grid IR --/              |
+                                                +-> interpreter
+                                                +-> browser JavaScript
+                                                +-> WebAssembly
+                                                +-> native or MCU artifact
 ```
 
 The semantic kernel is the specified value model, instruction framing,
@@ -325,21 +347,50 @@ portable form is authoritative. An unrestricted host ABI would reintroduce
 ambient filesystem, network, clock, randomness, and process authority and is
 therefore outside this model.
 
-### Derived Native Implementations
+### Heterogeneous Target Implementations
 
-A node may interpret portable code, compile it ahead of time, or JIT it. A
-derived artifact is keyed by at least:
+An agent may interpret portable code, compile it ahead of time, JIT it, or use
+a role-specialized artifact produced elsewhere. No universal Grid daemon is a
+precondition for participation. A browser can use JavaScript or WebAssembly,
+an embedded controller can use statically linked firmware, and a server can
+use native code or the reference interpreter.
+
+A derived artifact is keyed by at least:
 
 ```text
-portable opcode-module CID
-Grid machine-profile CID
+complete program CID
+exact Grid ISA CID
+role CID
 compiler or JIT CID
-target architecture and operating profile
+target CID
 ```
 
-Go, Rust, and native artifacts are caches, not opcode identity. Deleting them
-does not delete the program, and rebuilding them must preserve the portable
-module's observable machine semantics.
+The complete workflow remains one program even when each participant receives
+a different projection. A role artifact may omit unrelated instructions,
+dependencies, credentials, and confidential material, but it retains the
+complete program and ISA CIDs, dispatches by the original instruction CIDs,
+and rejects instructions belonging to other roles.
+
+JavaScript, WebAssembly, Go, Rust, native, and firmware artifacts are derived
+implementations, not program identity. Deleting them does not delete the
+program. Rebuilding or replacing them must preserve observable ISA semantics
+and the accepted local history. A content-addressed build receipt records the
+program, ISA, role, compiler, target, source map, conformance vectors, and
+artifact root. The receipt records provenance; conformance testing supplies
+the evidence that two implementations agree.
+
+The local boundary is deliberately small. Deterministic target code consumes
+one decoded step input and produces a pure state/control result. A host adapter
+performs canonical encoding and CID calculation and supplies CAS access,
+message and continuation construction, signature operations, atomic local-head
+updates, transport, and explicitly authorized side-effect controllers. Those
+services may be linked into a binary, supplied by browser APIs, exposed as
+restricted WebAssembly imports, implemented in firmware, or delegated to a
+nearby controller. They need not share a process or object model.
+
+Restricted WebAssembly can therefore appear at two different layers: as the
+portable body of an individual opcode, or as the final target artifact for a
+role projection. Those uses are independent and must retain separate CIDs.
 
 ## Run And Machine State
 
@@ -918,6 +969,22 @@ above without changing any v0 or v1 identity:
 - The identical scenario also runs in six containers built from one generic
   executable. Program, ISA, message, continuation, capability, signature, and
   transition CIDs remain unchanged across process and container deployments.
+- A deterministic role compiler now emits exact source maps, JavaScript, and
+  freestanding C from the same accepted program. The C source builds as a
+  native executable, a linked no-WASI WebAssembly module, and linked
+  ATmega328P firmware. Browser JavaScript and native C execute representative
+  reductions and reject another role's program counter.
+- Target artifacts and their build receipts record the complete program, ISA,
+  role, compiler, backend, target, source map, conformance-vector,
+  generated-source, and artifact CIDs. Loading an artifact regenerates and
+  verifies its exact compiler output.
+- The restarted six-role workflow uses these verified lowered role projections
+  for opcode reduction. A separate-store comparison proves that substituting
+  the reference executor produces the same state, continuation, transition,
+  signature, outgoing message, and accepted local-head CID.
+- Target reducers have no filesystem, network, clock, randomness, signing, or
+  outside-action interface. Their host adapter retains those responsibilities
+  and records each activation's local limits; fuel is not a shared price.
 
 ### Unresolved Decisions
 
@@ -959,20 +1026,22 @@ slice:
 4. Independent OS processes resume from isolated disk stores and verified
    CARv2 closures. Each accepted activation produces a signed local transition
    with explicit limits.
-5. Tests pin canonical assembly, exact identities, failure classifications,
+5. Deterministic target compilation derives role-restricted JavaScript and
+   freestanding C while retaining the same complete-program and ISA identities.
+   Native, no-WASI WebAssembly, AVR firmware, and browser checks compare role
+   dispatch and representative reductions with the reference executor.
+6. Tests pin canonical assembly, exact identities, failure classifications,
    capability scope, duplicate suppression, and exact closure behavior.
 
 The remaining qualification path is:
 
-1. Run the same checked-in program through independently restarted agent
-   daemons over a real socket transport, with durable inboxes and
-   acknowledgements.
-2. Record side-effect attempts separately from requests and replies, including
+1. Record side-effect attempts separately from requests and replies, including
    crash windows and reconciliation of unknown results.
-3. Execute the same vectors in an independently implemented runtime.
-4. Add bearer-promise redemption, attenuation, revocation, retention, privacy,
+2. Execute every vector in independently implemented target runtimes rather
+   than only representative role reductions.
+3. Add bearer-promise redemption, attenuation, revocation, retention, privacy,
    and succession protocols without changing the ISA boundary.
-5. Compare typed AST, compact bytecode, and restricted WebAssembly only after
+4. Compare typed AST, compact bytecode, and restricted WebAssembly only after
    they can satisfy the same exact vectors.
 
 This experiment does not select a production application language, scheduler,

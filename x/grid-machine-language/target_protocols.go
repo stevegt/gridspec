@@ -1,0 +1,107 @@
+package gridmachine
+
+import (
+	"context"
+	_ "embed"
+	"fmt"
+
+	"github.com/ipfs/go-cid"
+
+	"github.com/promisegrid/gridspec/gridwire"
+)
+
+var targetProtocolPaths = []string{
+	"protocols/target-artifact-v0.md",
+	"protocols/target-source-map-v0.md",
+	"protocols/target-build-receipt-v0.md",
+}
+
+const (
+	targetCompilerPath = "protocols/role-aot-compiler-v0.md"
+	browserBackendPath = "protocols/backend-browser-js-v0.md"
+	cBackendPath       = "protocols/backend-freestanding-c-v0.md"
+	browserTargetPath  = "protocols/target-browser-es2022-v0.md"
+	nativeTargetPath   = "protocols/target-native-c11-v0.md"
+	wasmTargetPath     = "protocols/target-wasm32-v0.md"
+	avrTargetPath      = "protocols/target-avr-atmega328p-v0.md"
+)
+
+//go:embed testdata/conformance-v2.json
+var targetConformanceBytes []byte
+
+func targetDocumentCID(path string) (cid.Cid, []byte, error) {
+	data, err := protocolFS.ReadFile(path)
+	if err != nil {
+		return cid.Undef, nil, err
+	}
+	value, err := gridwire.RawCID(data)
+	return value, data, err
+}
+
+// TargetCIDs derives the exact target-compiler identities without writing to
+// a store.
+func TargetCIDs() (TargetBuiltins, error) {
+	protocolValues := make([]cid.Cid, len(targetProtocolPaths))
+	for index, path := range targetProtocolPaths {
+		value, _, err := targetDocumentCID(path)
+		if err != nil {
+			return TargetBuiltins{}, err
+		}
+		protocolValues[index] = value
+	}
+	paths := []string{
+		targetCompilerPath, browserBackendPath, cBackendPath, browserTargetPath,
+		nativeTargetPath, wasmTargetPath, avrTargetPath,
+	}
+	values := make([]cid.Cid, len(paths))
+	for index, path := range paths {
+		value, _, err := targetDocumentCID(path)
+		if err != nil {
+			return TargetBuiltins{}, err
+		}
+		values[index] = value
+	}
+	conformance, err := gridwire.RawCID(targetConformanceBytes)
+	if err != nil {
+		return TargetBuiltins{}, err
+	}
+	return TargetBuiltins{
+		Protocols: TargetProtocols{Artifact: protocolValues[0], SourceMap: protocolValues[1], Receipt: protocolValues[2]},
+		Compiler:  values[0], BrowserJS: values[1], FreestandingC: values[2],
+		BrowserES2022: values[3], NativeC11: values[4], WASM32: values[5], AVR: values[6],
+		Conformance: conformance,
+	}, nil
+}
+
+// BootstrapTargets materializes the exact compiler, target, protocol, and
+// conformance documents used by target builds.
+func BootstrapTargets(ctx context.Context, store Store) (TargetBuiltins, error) {
+	if store == nil {
+		return TargetBuiltins{}, fmt.Errorf("store is required")
+	}
+	builtins, err := TargetCIDs()
+	if err != nil {
+		return TargetBuiltins{}, err
+	}
+	paths := append(append([]string{}, targetProtocolPaths...),
+		targetCompilerPath, browserBackendPath, cBackendPath, browserTargetPath,
+		nativeTargetPath, wasmTargetPath, avrTargetPath,
+	)
+	for _, path := range paths {
+		value, data, err := targetDocumentCID(path)
+		if err != nil {
+			return TargetBuiltins{}, err
+		}
+		if err := store.Put(ctx, value, data); err != nil {
+			return TargetBuiltins{}, fmt.Errorf("store %s: %w", path, err)
+		}
+	}
+	if err := store.Put(ctx, builtins.Conformance, targetConformanceBytes); err != nil {
+		return TargetBuiltins{}, fmt.Errorf("store conformance vectors: %w", err)
+	}
+	return builtins, nil
+}
+
+func targetProtocolCIDs(values TargetProtocols) []cid.Cid {
+	return []cid.Cid{values.Artifact, values.SourceMap, values.Receipt}
+}

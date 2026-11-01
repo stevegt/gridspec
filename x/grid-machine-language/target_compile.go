@@ -1,0 +1,479 @@
+package gridmachine
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/ipfs/go-cid"
+
+	"github.com/promisegrid/gridspec/cas"
+	"github.com/promisegrid/gridspec/gridwire"
+)
+
+type targetValue struct {
+	Kind  string        `json:"kind"`
+	Bool  bool          `json:"bool"`
+	Int   string        `json:"int"`
+	Text  string        `json:"text"`
+	Bytes string        `json:"bytes"`
+	CID   string        `json:"cid"`
+	List  []targetValue `json:"list"`
+}
+
+type targetMicroInstruction struct {
+	Operation string        `json:"operation"`
+	Operands  []targetValue `json:"operands"`
+	Target    int           `json:"target"`
+	Fuel      uint64        `json:"fuel"`
+}
+
+type targetRoleInstruction struct {
+	PC         string                   `json:"pc"`
+	Opcode     string                   `json:"opcode"`
+	Name       string                   `json:"name"`
+	Executable string                   `json:"executable"`
+	Operands   []targetValue            `json:"operands"`
+	Microcode  []targetMicroInstruction `json:"microcode"`
+}
+
+type targetRoleProgram struct {
+	Version      string                  `json:"version"`
+	Program      string                  `json:"program"`
+	ISA          string                  `json:"isa"`
+	Role         string                  `json:"role"`
+	Backend      string                  `json:"backend"`
+	Target       string                  `json:"target"`
+	Instructions []targetRoleInstruction `json:"instructions"`
+}
+
+var targetSupportedOperations = map[string]struct{}{
+	"push-operand": {}, "stack-drop": {}, "state-get": {}, "state-put": {},
+	"value-equal": {}, "value-compare": {}, "bool-and": {},
+	"branch-if-label": {}, "jump-label": {},
+}
+
+// CompileRoleArtifact deterministically derives one role-restricted target
+// implementation. Generated blocks remain detached until Materialize is
+// called; exact compiler and target documents are materialized in base as
+// dependencies.
+func CompileRoleArtifact(ctx context.Context, base Store, request TargetBuildRequest) (TargetBuildResult, error) {
+	if base == nil || !request.Program.Defined() || !request.Role.Defined() || !request.Backend.Defined() || !request.Target.Defined() {
+		return TargetBuildResult{}, fmt.Errorf("complete target build request is required")
+	}
+	builtins, err := BootstrapTargets(ctx, base)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	if err := validateTargetSelection(builtins, request.Backend, request.Target); err != nil {
+		return TargetBuildResult{}, err
+	}
+	machine, err := LoadISAProgram(ctx, base, request.Program)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	if !containsCID(machine.descriptor.Roles, request.Role) {
+		return TargetBuildResult{}, machineError(ErrorInvalidProgram, request.Role, "target role is not declared by program")
+	}
+	plan, sourceMap, err := buildTargetRoleProgram(ctx, base, machine, request)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	source, err := renderTargetSource(plan, builtins, request.Backend)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	overlay := cas.NewOverlay(base)
+	sourceCID, err := gridwire.RawCID(source)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	if err := overlay.Put(ctx, sourceCID, source); err != nil {
+		return TargetBuildResult{}, err
+	}
+	sourceMapCID, err := putTargetSourceMap(ctx, overlay, builtins.Protocols, request.Program, request.Role, sourceMap)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	accepted := make([]cid.Cid, len(sourceMap))
+	for index, entry := range sourceMap {
+		accepted[index] = entry.PC
+	}
+	accepted, err = canonicalCIDs(accepted)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	artifact, err := putTargetArtifact(ctx, overlay, builtins.Protocols, TargetArtifact{
+		Program: request.Program, ISA: machine.descriptor.ISA, Role: request.Role,
+		Backend: request.Backend, Target: request.Target, Source: sourceCID,
+		SourceMap: sourceMapCID, AcceptedPCs: accepted,
+	})
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	receipt, err := putTargetBuildReceipt(ctx, overlay, builtins.Protocols, TargetBuildReceipt{
+		Program: request.Program, ISA: machine.descriptor.ISA, Role: request.Role,
+		Compiler: builtins.Compiler, Backend: request.Backend, Target: request.Target,
+		Artifact: artifact.CID, Source: sourceCID, SourceMap: sourceMapCID,
+		Conformance: builtins.Conformance,
+	})
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	blocks, err := targetBlocks(ctx, overlay, sourceCID, sourceMapCID, artifact.CID, receipt.CID)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	required, err := targetBuildRequiredCIDs(ctx, base, request.Program, request.Backend, request.Target)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	result := TargetBuildResult{
+		Artifact: artifact.CID, Receipt: receipt.CID, SourceMap: sourceMapCID,
+		Source: sourceCID, Blocks: blocks, Required: required,
+	}
+	if err := validateTargetBuildResult(result); err != nil {
+		return TargetBuildResult{}, err
+	}
+	return result, nil
+}
+
+func buildTargetRoleProgram(ctx context.Context, store Store, machine *ISAMachine, request TargetBuildRequest) (targetRoleProgram, []TargetSourceMapEntry, error) {
+	ordered := orderedISAInstructions(machine)
+	plan := targetRoleProgram{
+		Version: "grid-target-role/v0", Program: request.Program.String(),
+		ISA: machine.descriptor.ISA.String(), Role: request.Role.String(),
+		Backend: request.Backend.String(), Target: request.Target.String(),
+	}
+	entries := make([]TargetSourceMapEntry, 0)
+	for _, pc := range ordered {
+		instruction := machine.instructions[pc.KeyString()]
+		opcode := machine.opcodes[instruction.Opcode.KeyString()]
+		if !opcode.Role.Equals(request.Role) {
+			continue
+		}
+		executable, err := Load(ctx, store, opcode.Executable)
+		if err != nil {
+			return targetRoleProgram{}, nil, err
+		}
+		microcode, err := compileTargetMicrocode(executable)
+		if err != nil {
+			return targetRoleProgram{}, nil, machineError(ErrorUnsupportedOpcode, opcode.CID, "target opcode %q: %v", opcode.Name, err)
+		}
+		plan.Instructions = append(plan.Instructions, targetRoleInstruction{
+			PC: pc.String(), Opcode: opcode.CID.String(), Name: opcode.Name,
+			Executable: opcode.Executable.String(), Operands: targetValues(instruction.Operands),
+			Microcode: microcode,
+		})
+		entries = append(entries, TargetSourceMapEntry{PC: pc, Opcode: opcode.CID, Executable: opcode.Executable})
+	}
+	if len(plan.Instructions) == 0 {
+		return targetRoleProgram{}, nil, machineError(ErrorInvalidProgram, request.Role, "role has no program instructions")
+	}
+	return plan, entries, nil
+}
+
+func orderedISAInstructions(machine *ISAMachine) []cid.Cid {
+	backward := make([]cid.Cid, 0, len(machine.instructions))
+	for current := machine.descriptor.Head; current.Defined(); current = machine.instructions[current.KeyString()].Previous {
+		backward = append(backward, current)
+	}
+	for left, right := 0, len(backward)-1; left < right; left, right = left+1, right-1 {
+		backward[left], backward[right] = backward[right], backward[left]
+	}
+	return backward
+}
+
+func compileTargetMicrocode(machine *Machine) ([]targetMicroInstruction, error) {
+	ordered := orderedMachineEvents(machine)
+	indexByCID := make(map[string]int, len(ordered))
+	for index, eventCID := range ordered {
+		indexByCID[eventCID.KeyString()] = index
+	}
+	result := make([]targetMicroInstruction, len(ordered))
+	for index, eventCID := range ordered {
+		event := machine.events[eventCID.String()]
+		module := machine.modules[event.Opcode.String()]
+		if _, supported := targetSupportedOperations[module.Body.Operation]; !supported {
+			return nil, fmt.Errorf("operation %q is not supported", module.Body.Operation)
+		}
+		item := targetMicroInstruction{
+			Operation: module.Body.Operation, Operands: targetValues(event.Operands),
+			Target: -1, Fuel: module.Fuel,
+		}
+		if module.Body.Operation == "branch-if-label" || module.Body.Operation == "jump-label" {
+			if len(event.Operands) != 1 || event.Operands[0].Kind != ValueText {
+				return nil, fmt.Errorf("control operation has invalid label")
+			}
+			targetCID := machine.control[event.Operands[0].Text]
+			target, found := indexByCID[targetCID.KeyString()]
+			if !found {
+				return nil, fmt.Errorf("control target is outside opcode")
+			}
+			item.Target = target
+		}
+		result[index] = item
+	}
+	return result, nil
+}
+
+func renderTargetSource(plan targetRoleProgram, builtins TargetBuiltins, backend cid.Cid) ([]byte, error) {
+	if backend.Equals(builtins.BrowserJS) {
+		return renderJavaScriptTarget(plan)
+	}
+	if backend.Equals(builtins.FreestandingC) {
+		return renderCTarget(plan)
+	}
+	return nil, fmt.Errorf("unsupported target backend")
+}
+
+func targetValues(values []Value) []targetValue {
+	result := make([]targetValue, len(values))
+	for index, value := range values {
+		result[index] = makeTargetValue(value)
+	}
+	return result
+}
+
+func makeTargetValue(value Value) targetValue {
+	result := targetValue{Kind: string(value.Kind), Bool: value.Bool, Int: strconv.FormatInt(value.Int, 10), Text: value.Text}
+	if len(value.Bytes) > 0 {
+		result.Bytes = base64.RawStdEncoding.EncodeToString(value.Bytes)
+	}
+	if value.CID.Defined() {
+		result.CID = value.CID.String()
+	}
+	result.List = targetValues(value.List)
+	return result
+}
+
+func renderJavaScriptTarget(plan targetRoleProgram) ([]byte, error) {
+	encoded, err := json.Marshal(plan)
+	if err != nil {
+		return nil, err
+	}
+	var source strings.Builder
+	source.WriteString("// Code generated by the content-addressed Grid role compiler; DO NOT EDIT.\n")
+	source.WriteString("const gridPlan = ")
+	source.Write(encoded)
+	source.WriteString(";\n")
+	source.WriteString(`
+export const gridProgramCID = gridPlan.program;
+export const gridISACID = gridPlan.isa;
+export const gridRoleCID = gridPlan.role;
+export const gridTargetCID = gridPlan.target;
+export const gridInstructionCIDs = Object.freeze(gridPlan.instructions.map((item) => item.pc));
+
+const reservedOutput = ["grid.action", "grid.next", "grid.role", "grid.side-effect", "grid.payload", "grid.result", "grid.operands"];
+const reservedAll = [...reservedOutput, "grid.reply-status", "grid.reply-payload", "grid.reply-value"];
+
+function cloneValue(value) {
+  if (value === undefined) return undefined;
+  return {kind: value.kind, bool: !!value.bool, int: String(value.int ?? "0"), text: value.text ?? "", bytes: value.bytes ?? "", cid: value.cid ?? "", list: (value.list ?? []).map(cloneValue)};
+}
+function cloneState(state) {
+  const data = {};
+  for (const [key, value] of Object.entries(state.data ?? {})) data[key] = cloneValue(value);
+  return {data, stack: (state.stack ?? []).map(cloneValue)};
+}
+function compareValues(left, right) {
+  if (left.kind !== right.kind) return left.kind < right.kind ? -1 : 1;
+  if (left.kind === "null") return 0;
+  if (left.kind === "bool") return left.bool === right.bool ? 0 : (left.bool ? 1 : -1);
+  if (left.kind === "int64") { const a = BigInt(left.int), b = BigInt(right.int); return a === b ? 0 : (a < b ? -1 : 1); }
+  const a = left.kind === "cid" ? left.cid : left.text;
+  const b = right.kind === "cid" ? right.cid : right.text;
+  return a === b ? 0 : (a < b ? -1 : 1);
+}
+function pop(stack) { if (stack.length === 0) throw new Error("stack-underflow"); return stack.pop(); }
+function validAction(value) { return value && value.kind === "text" && ["continue", "request", "handoff", "halt"].includes(value.text); }
+
+export function gridAcceptsPC(pc) { return gridPlan.instructions.some((item) => item.pc === pc); }
+
+export function gridReduce(pc, inputState) {
+  const instruction = gridPlan.instructions.find((item) => item.pc === pc);
+  if (!instruction) return {status: "wrong-role"};
+  const state = cloneState(inputState);
+  for (const key of reservedOutput) delete state.data[key];
+  state.data["grid.operands"] = {kind: "list", bool: false, int: "0", text: "", bytes: "", cid: "", list: instruction.operands.map(cloneValue)};
+  let cursor = 0;
+  try {
+    while (cursor < instruction.microcode.length) {
+      const item = instruction.microcode[cursor];
+      switch (item.operation) {
+        case "push-operand": state.stack.push(cloneValue(item.operands[0])); cursor++; break;
+        case "stack-drop": pop(state.stack); cursor++; break;
+        case "state-get": {
+          const value = state.data[item.operands[0].text];
+          if (value === undefined) throw new Error("missing-binding");
+          state.stack.push(cloneValue(value)); cursor++; break;
+        }
+        case "state-put": state.data[item.operands[0].text] = cloneValue(pop(state.stack)); cursor++; break;
+        case "value-equal": {
+          const right = pop(state.stack), left = pop(state.stack);
+          state.stack.push({kind: "bool", bool: compareValues(left, right) === 0, int: "0", text: "", bytes: "", cid: "", list: []}); cursor++; break;
+        }
+        case "value-compare": {
+          const right = pop(state.stack), left = pop(state.stack);
+          state.stack.push({kind: "int64", bool: false, int: String(compareValues(left, right)), text: "", bytes: "", cid: "", list: []}); cursor++; break;
+        }
+        case "bool-and": {
+          const right = pop(state.stack), left = pop(state.stack);
+          if (left.kind !== "bool" || right.kind !== "bool") throw new Error("type-error");
+          state.stack.push({kind: "bool", bool: left.bool && right.bool, int: "0", text: "", bytes: "", cid: "", list: []}); cursor++; break;
+        }
+        case "branch-if-label": {
+          const condition = pop(state.stack);
+          if (condition.kind !== "bool") throw new Error("type-error");
+          cursor = condition.bool ? item.target : cursor + 1; break;
+        }
+        case "jump-label": cursor = item.target; break;
+        default: throw new Error("unsupported-operation");
+      }
+    }
+    const action = state.data["grid.action"];
+    if (!validAction(action)) throw new Error("invalid-action");
+    const result = {
+      status: "ok", state, action: cloneValue(action), next: cloneValue(state.data["grid.next"]),
+      role: cloneValue(state.data["grid.role"]), sideEffect: cloneValue(state.data["grid.side-effect"]),
+      payload: cloneValue(state.data["grid.payload"]), result: cloneValue(state.data["grid.result"]),
+    };
+    for (const key of reservedAll) delete state.data[key];
+    return result;
+  } catch (error) {
+    return {status: "trap", code: String(error.message || error)};
+  }
+}
+`)
+	return []byte(source.String()), nil
+}
+
+func renderCTarget(plan targetRoleProgram) ([]byte, error) {
+	var source strings.Builder
+	write := func(format string, values ...any) { _, _ = fmt.Fprintf(&source, format, values...) }
+	source.WriteString("/* Code generated by the content-addressed Grid role compiler; DO NOT EDIT. */\n")
+	source.WriteString("#include <stdint.h>\n#include <stddef.h>\n\n")
+	source.WriteString(`#define GRID_STATE_CAPACITY 64
+#define GRID_STACK_CAPACITY 64
+enum { GRID_OK = 0, GRID_WRONG_ROLE = 1, GRID_TRAP = 2, GRID_LIMIT = 3 };
+typedef enum { GRID_NULL, GRID_BOOL, GRID_INT64, GRID_TEXT, GRID_CID } grid_kind;
+typedef struct { grid_kind kind; int boolean; int64_t integer; const char *text; } grid_value;
+typedef struct { const char *key; grid_value value; } grid_binding;
+typedef struct { grid_binding data[GRID_STATE_CAPACITY]; size_t data_len; grid_value stack[GRID_STACK_CAPACITY]; size_t stack_len; } grid_state;
+typedef struct { grid_value action, next, role, side_effect, payload, result; } grid_result;
+
+static int grid_streq(const char *a, const char *b) { if (!a || !b) return a == b; while (*a && *a == *b) { a++; b++; } return *a == *b; }
+static int grid_strcmp(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return (unsigned char)*a < (unsigned char)*b ? -1 : ((unsigned char)*a > (unsigned char)*b ? 1 : 0); }
+static grid_value grid_null(void) { grid_value v = {GRID_NULL, 0, 0, 0}; return v; }
+static grid_value grid_bool(int x) { grid_value v = {GRID_BOOL, !!x, 0, 0}; return v; }
+static grid_value grid_int(int64_t x) { grid_value v = {GRID_INT64, 0, x, 0}; return v; }
+static grid_value grid_text(const char *x) { grid_value v = {GRID_TEXT, 0, 0, x}; return v; }
+static grid_value grid_cid(const char *x) { grid_value v = {GRID_CID, 0, 0, x}; return v; }
+static grid_value *grid_get(grid_state *state, const char *key) { size_t i; for (i = 0; i < state->data_len; i++) if (grid_streq(state->data[i].key, key)) return &state->data[i].value; return 0; }
+static int grid_put(grid_state *state, const char *key, grid_value value) { grid_value *old = grid_get(state, key); if (old) { *old = value; return 1; } if (state->data_len >= GRID_STATE_CAPACITY) return 0; state->data[state->data_len].key = key; state->data[state->data_len].value = value; state->data_len++; return 1; }
+static void grid_remove(grid_state *state, const char *key) { size_t i; for (i = 0; i < state->data_len; i++) if (grid_streq(state->data[i].key, key)) { state->data[i] = state->data[state->data_len - 1]; state->data_len--; return; } }
+static int grid_push(grid_state *state, grid_value value) { if (state->stack_len >= GRID_STACK_CAPACITY) return 0; state->stack[state->stack_len++] = value; return 1; }
+static int grid_pop(grid_state *state, grid_value *value) { if (!state->stack_len) return 0; *value = state->stack[--state->stack_len]; return 1; }
+static int grid_compare(grid_value a, grid_value b, int *out) { if (a.kind != b.kind) { *out = a.kind < b.kind ? -1 : 1; return 1; } switch (a.kind) { case GRID_NULL: *out = 0; return 1; case GRID_BOOL: *out = a.boolean == b.boolean ? 0 : (a.boolean ? 1 : -1); return 1; case GRID_INT64: *out = a.integer == b.integer ? 0 : (a.integer < b.integer ? -1 : 1); return 1; case GRID_TEXT: case GRID_CID: *out = grid_strcmp(a.text, b.text); return 1; default: return 0; } }
+static void grid_clear_output(grid_state *state) { grid_remove(state, "grid.action"); grid_remove(state, "grid.next"); grid_remove(state, "grid.role"); grid_remove(state, "grid.side-effect"); grid_remove(state, "grid.payload"); grid_remove(state, "grid.result"); grid_remove(state, "grid.operands"); }
+static int grid_finish(grid_state *state, grid_result *out) { grid_value *v; out->action = grid_null(); out->next = grid_null(); out->role = grid_null(); out->side_effect = grid_null(); out->payload = grid_null(); out->result = grid_null(); v = grid_get(state, "grid.action"); if (!v || v->kind != GRID_TEXT || !(grid_streq(v->text, "continue") || grid_streq(v->text, "request") || grid_streq(v->text, "handoff") || grid_streq(v->text, "halt"))) return GRID_TRAP; out->action = *v; if ((v = grid_get(state, "grid.next"))) out->next = *v; if ((v = grid_get(state, "grid.role"))) out->role = *v; if ((v = grid_get(state, "grid.side-effect"))) out->side_effect = *v; if ((v = grid_get(state, "grid.payload"))) out->payload = *v; if ((v = grid_get(state, "grid.result"))) out->result = *v; grid_clear_output(state); grid_remove(state, "grid.reply-status"); grid_remove(state, "grid.reply-payload"); grid_remove(state, "grid.reply-value"); return GRID_OK; }
+
+`)
+	write("const char *grid_program_cid(void) { return %s; }\n", cString(plan.Program))
+	write("const char *grid_isa_cid(void) { return %s; }\n", cString(plan.ISA))
+	write("const char *grid_role_cid(void) { return %s; }\n", cString(plan.Role))
+	write("const char *grid_target_cid(void) { return %s; }\n", cString(plan.Target))
+	write("int32_t grid_accepts_index(int32_t index) { return index >= 0 && index < %d; }\n", len(plan.Instructions))
+	source.WriteString("int grid_accepts_pc(const char *pc) {\n")
+	for _, instruction := range plan.Instructions {
+		write("  if (grid_streq(pc, %s)) return 1;\n", cString(instruction.PC))
+	}
+	source.WriteString("  return 0;\n}\n\n")
+	source.WriteString("int grid_reduce(const char *pc, grid_state *state, grid_result *out) {\n  grid_value left, right, value; int comparison;\n  grid_clear_output(state);\n")
+	for instructionIndex, instruction := range plan.Instructions {
+		write("  if (grid_streq(pc, %s)) goto grid_i%d_o0;\n", cString(instruction.PC), instructionIndex)
+	}
+	source.WriteString("  return GRID_WRONG_ROLE;\n")
+	for instructionIndex, instruction := range plan.Instructions {
+		for operationIndex, operation := range instruction.Microcode {
+			write("grid_i%d_o%d:\n", instructionIndex, operationIndex)
+			next := fmt.Sprintf("grid_i%d_o%d", instructionIndex, operationIndex+1)
+			if operationIndex+1 == len(instruction.Microcode) {
+				next = fmt.Sprintf("grid_i%d_finish", instructionIndex)
+			}
+			switch operation.Operation {
+			case "push-operand":
+				literal, err := cValue(operation.Operands[0])
+				if err != nil {
+					return nil, err
+				}
+				write("  if (!grid_push(state, %s)) { return GRID_LIMIT; }\n  goto %s;\n", literal, next)
+			case "stack-drop":
+				write("  if (!grid_pop(state, &value)) { return GRID_TRAP; }\n  goto %s;\n", next)
+			case "state-get":
+				write("  { grid_value *found = grid_get(state, %s); if (!found || !grid_push(state, *found)) return GRID_TRAP; } goto %s;\n", cString(operation.Operands[0].Text), next)
+			case "state-put":
+				write("  if (!grid_pop(state, &value) || !grid_put(state, %s, value)) { return GRID_TRAP; }\n  goto %s;\n", cString(operation.Operands[0].Text), next)
+			case "value-equal":
+				write("  if (!grid_pop(state, &right) || !grid_pop(state, &left) || !grid_compare(left, right, &comparison) || !grid_push(state, grid_bool(comparison == 0))) { return GRID_TRAP; }\n  goto %s;\n", next)
+			case "value-compare":
+				write("  if (!grid_pop(state, &right) || !grid_pop(state, &left) || !grid_compare(left, right, &comparison) || !grid_push(state, grid_int(comparison))) { return GRID_TRAP; }\n  goto %s;\n", next)
+			case "bool-and":
+				write("  if (!grid_pop(state, &right) || !grid_pop(state, &left) || left.kind != GRID_BOOL || right.kind != GRID_BOOL || !grid_push(state, grid_bool(left.boolean && right.boolean))) { return GRID_TRAP; }\n  goto %s;\n", next)
+			case "branch-if-label":
+				write("  if (!grid_pop(state, &value) || value.kind != GRID_BOOL) { return GRID_TRAP; }\n  if (value.boolean) { goto grid_i%d_o%d; }\n  goto %s;\n", instructionIndex, operation.Target, next)
+			case "jump-label":
+				write("  goto grid_i%d_o%d;\n", instructionIndex, operation.Target)
+			default:
+				return nil, fmt.Errorf("unsupported C target operation %q", operation.Operation)
+			}
+		}
+		write("grid_i%d_finish:\n  return grid_finish(state, out);\n", instructionIndex)
+	}
+	source.WriteString("}\n")
+	return []byte(source.String()), nil
+}
+
+func cString(value string) string { return strconv.Quote(value) }
+
+func cValue(value targetValue) (string, error) {
+	switch ValueKind(value.Kind) {
+	case ValueNull:
+		return "grid_null()", nil
+	case ValueBool:
+		if value.Bool {
+			return "grid_bool(1)", nil
+		}
+		return "grid_bool(0)", nil
+	case ValueInt:
+		parsed, err := strconv.ParseInt(value.Int, 10, 64)
+		if err != nil {
+			return "", err
+		}
+		if parsed == math.MinInt64 {
+			return "grid_int((-INT64_C(9223372036854775807) - 1))", nil
+		}
+		return fmt.Sprintf("grid_int(INT64_C(%d))", parsed), nil
+	case ValueText:
+		return "grid_text(" + cString(value.Text) + ")", nil
+	case ValueCID:
+		return "grid_cid(" + cString(value.CID) + ")", nil
+	default:
+		return "", fmt.Errorf("C target does not support literal kind %q", value.Kind)
+	}
+}
+
+// TargetArtifactAcceptsPC reports whether a derived artifact contains the
+// named original program counter.
+func TargetArtifactAcceptsPC(artifact TargetArtifact, pc cid.Cid) bool {
+	index := sort.Search(len(artifact.AcceptedPCs), func(index int) bool {
+		return bytes.Compare(artifact.AcceptedPCs[index].Bytes(), pc.Bytes()) >= 0
+	})
+	return index < len(artifact.AcceptedPCs) && artifact.AcceptedPCs[index].Equals(pc)
+}

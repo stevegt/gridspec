@@ -19,6 +19,13 @@ or production machine representation is selected here. The document states a
 working synthesis strongly enough to guide experiments while marking the
 remaining protocol choices explicitly.
 
+Here, the **Grid virtual machine** means the whole decentralized computer, not
+a daemon installed on every participating host. Its CPU, storage, network,
+side-effect controllers, owners, and trust relationships are non-uniform. A
+particular host may run a reference ISA interpreter, generated JavaScript,
+WebAssembly, native code, firmware, or a narrow adapter for services supplied
+elsewhere. These are replaceable implementations of parts of the Grid ISA.
+
 ## Foundational Statement
 
 > A Grid run is a durable, migratable cooperative process composed of
@@ -86,6 +93,7 @@ cross-agent cooperation
 
 execution
         -> role-bound agent or its chosen delegated executor
+        -> caller-selected provider promise and role binding
         -> bounded deterministic reduction
         -> capability-mediated effect handling
         -> signed transition naming the applied limits
@@ -101,6 +109,13 @@ durability
 This is closer to a durable, content-addressed, extensible processor for
 cooperative processes than to a conventional compiler targeting one operating
 system process.
+
+The model follows the infrastructure-as-one-virtual-machine mindset of
+*Bootstrapping an Infrastructure* (1998) and the ordered, repeatable change
+model of *Why Order Matters* (2002), extended to autonomous owners that do not
+share an administrator or a universal state head. Program builds, local
+transitions, deployment changes, and amendments retain explicit causal links;
+replacing an implementation never rewrites accepted history.
 
 ## October 25, 2026 Design Record
 
@@ -2079,6 +2094,21 @@ identity. A node may decline an unsupported profile or module. It must not
 guess, substitute a similarly named local function, or silently widen host
 access.
 
+An eligible node does not necessarily have a preinstalled Grid runtime. It
+may fetch a generated artifact, compile an allowed role projection, invoke a
+browser or WebAssembly engine already present on the host, use linked firmware,
+or select the reference interpreter. The minimum interoperability boundary is
+canonical Grid data and protocol behavior, not a common in-memory object model.
+
+Executor selection remains voluntary and explicit. Providers can make
+competing promises covering supported program and ISA CIDs, roles, local
+step/data/storage limits, price, confidentiality, and service terms. The
+caller chooses one and records the selected agent in the run's role binding;
+the system does not silently dispatch to a random provider or the lowest
+bidder. Capability tokens authorize the chosen service. Interpreter fuel is a
+local safety guard, not a universal unit of economic value; portable limits
+are the concrete ceilings promised and recorded for a bounded activation.
+
 ## Security And Confidentiality
 
 Mobile code and content addressing do not remove security boundaries:
@@ -2370,14 +2400,31 @@ suppression, temporary unavailability, and the post-accept/pre-ack crash window
 are exercised without changing program or message CIDs. The same test can run
 the six roles in containers with [`scripts/test-agent-containers`](../../scripts/test-agent-containers).
 
-### 4. Next: Side-Effect Reconciliation
+### 4. Completed: Heterogeneous Target Implementations
+
+One deterministic compiler projects each role of the same order-fulfillment
+program into browser JavaScript or freestanding C while retaining the exact
+complete-program and ISA identities. Content-addressed source maps, target
+artifacts, and build receipts record the role, compiler, backend, target,
+conformance vectors, generated source, and original program counters.
+
+The C output builds and executes natively, links as no-WASI WebAssembly, and
+links as ATmega328P firmware. The JavaScript executes in a headless browser.
+Representative reductions, explicit carrier selection, and wrong-role
+dispatch are compared with the reference executor. The restarted six-role
+workflow executes through verified lowered role projections, while an exact
+separate-store test proves that replacing a projection with the reference
+executor leaves the signed accepted history unchanged. CAS, signatures,
+transport, atomic local heads, and outside actions remain host-adapter duties.
+
+### 5. Side-Effect Reconciliation
 
 Record request, authorization, attempt, observation, uncertainty, and
 assessment separately. Test crashes before the attempt record, after the
 attempt but before an observation, and after the observation but before local
 acceptance. Verification replay must perform no outside action.
 
-### 5. Bearer Redemption
+### 6. Bearer Redemption
 
 Issue a transferable bearer promise, redeem it under one controller's policy,
 and mint a subject-bound capability for one transition. Test wrong issuer,
@@ -2387,21 +2434,21 @@ Then deliberately redeem the same bearer in two independent branches and
 retain both results as visible conflict evidence under an explicitly selected
 token protocol.
 
-### 6. Retention, Privacy, And Succession
+### 7. Retention, Privacy, And Succession
 
 Express a paid retention promise for an active run closure. Demonstrate that an
 authorized successor machine can resume after all original machines disappear,
 while an unauthorized executor cannot retrieve private blocks or advance the
 local timeline.
 
-### 7. Explicit Program Amendment
+### 8. Explicit Program Amendment
 
 Start a run under one descriptor and promise bundle. Propose a new descriptor,
 collect the required local acceptances, transform state, and preserve evidence
 linking the old and new meanings. Also demonstrate rejection by one affected
 agent without rewriting that agent's history.
 
-### 8. Independent Conformance
+### 9. Independent Conformance
 
 Run exact program, state, effect, continuation, budget, redemption, and
 transition vectors through a second implementation. Agreement should be on

@@ -190,3 +190,42 @@ Replace the controlled CARv2 file-delivery harness with independently restarted 
 
 ## Details
 The transport may use loopback during automated tests, but it must cross real process and socket boundaries. It must not replace the canonical program or messages with transport-specific equivalents.
+
+# 1793470831524524872 — Compile one Grid program for heterogeneous agents
+
+## Actor
+specdot
+
+## Purpose
+Exercise the Grid ISA as machine code for the whole decentralized Grid virtual machine without requiring one universal runtime on every participating host.
+
+## Requested result
+Deterministically derive role-restricted JavaScript, freestanding C, WebAssembly, and embedded artifacts from the single accepted order-fulfillment program while retaining its exact program and ISA identities and comparing every implementation with the Go reference executor.
+
+## Acceptance
+- Documentation defines the Grid virtual machine as the whole decentralized computer and calls local implementations ISA executors, target artifacts, or host adapters.
+- The existing v2 ISA CID and order-workflow program CID remain unchanged.
+- A deterministic compiler projects each workflow role, rejects other roles, and records the program, ISA, role, compiler, target, source map, conformance vectors, and artifact root by exact CID.
+- Browser JavaScript and freestanding C artifacts are generated; the C artifact builds natively, as WebAssembly without WASI, and for AVR/ATmega328P.
+- Target checks compare role dispatch and deterministic reduction with the Go reference executor, including wrong-role and unsupported-operation failures.
+- One workflow uses derived artifacts for all six roles, survives restart after every suspension or handoff, and can replace a derived artifact with the reference executor without changing accepted history.
+- Generated code has no ambient filesystem, network, clock, randomness, or side-effect authority; host adapters retain CAS, signing, transport, atomic-head, and outside-action responsibilities.
+- Local step and data ceilings remain provider promises and recorded activation limits; interpreter fuel is not treated as a universal price or currency.
+- Normal repository tests, target-toolchain checks, `go vet ./...`, and todo-stack validation pass.
+
+## Graph
+- Name: compile_heterogeneous_grid_agents
+- Kind: task
+- URL: ../x/grid-machine-language/machine.md#heterogeneous-target-implementations
+
+## Prerequisites
+- default/1793113049775302040 | desired | durable multi-agent baseline | ../x/grid-machine-language/durable-runtime.md#cross-process-migration
+
+## Source evidence
+- Repository owner's approved 2026-10-31 Revised Plan v2
+- `x/grid-machine-language/machine.md` whole-Grid VM and heterogeneous-target model
+- Existing exact ISA, order workflow, network daemon, restart, and conformance tests
+- Supersedes `default/1793403543047852537`
+
+## Details
+Keep one authoritative workflow program. Role- and target-specific products are replaceable derived implementations, not separate sources of meaning. The Go executor remains the comparison oracle and optional fallback rather than a mandatory deployed daemon.

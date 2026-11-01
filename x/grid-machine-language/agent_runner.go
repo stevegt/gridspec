@@ -16,6 +16,9 @@ type AgentRunner struct {
 	Store      *DirectoryStore
 	PrivateKey ed25519.PrivateKey
 	Limits     ISALimits
+	// Artifact optionally selects a reviewed role- and target-specific derived
+	// implementation. An undefined artifact selects the reference executor.
+	Artifact cid.Cid
 }
 
 // AgentRunRequest supplies immutable run inputs. IncomingSignature and
@@ -62,6 +65,17 @@ func RunAgentOnce(ctx context.Context, runner AgentRunner, request AgentRunReque
 	if err != nil {
 		return AgentRunResult{}, err
 	}
+	var target *targetExecutor
+	if runner.Artifact.Defined() {
+		target, err = loadTargetExecutor(ctx, runner.Store, machine, runner.Artifact)
+		if err != nil {
+			return AgentRunResult{}, err
+		}
+		artifact := target.artifact
+		if !artifact.Program.Equals(request.Program) || !artifact.ISA.Equals(machine.descriptor.ISA) || !artifact.Role.Equals(request.Role) {
+			return AgentRunResult{}, machineError(ErrorInvalidProgram, runner.Artifact, "target artifact belongs to another program, ISA, or role")
+		}
+	}
 	limits := normalizeISALimits(runner.Limits)
 	limitObject, err := PutExecutionLimits(ctx, runner.Store, limits)
 	if err != nil {
@@ -84,10 +98,15 @@ func RunAgentOnce(ctx context.Context, runner AgentRunner, request AgentRunReque
 			return AgentRunResult{}, machineError(ErrorInvalidObservation, previous, "an existing local history requires an incoming handoff")
 		}
 		stateBefore = runContext.InitialState
-		outcome, err = machine.RunISASegment(ctx, ISAStepRequest{
+		step := ISAStepRequest{
 			Run: request.Run, Transition: request.Run, PC: machine.descriptor.Entry,
 			State: stateBefore, Role: request.Role, Limits: limits,
-		})
+		}
+		if target != nil {
+			outcome, err = target.runSegment(ctx, machine, step)
+		} else {
+			outcome, err = machine.RunISASegment(ctx, step)
+		}
 	} else {
 		data, readErr := readExact(ctx, runner.Store, request.Incoming)
 		if readErr != nil {
@@ -170,10 +189,15 @@ func RunAgentOnce(ctx context.Context, runner AgentRunner, request AgentRunReque
 			stateBefore = continuation.State
 			_ = reply
 		}
-		outcome, err = machine.ResumeISAProgram(ctx, ISAResumeRequest{
+		resume := ISAResumeRequest{
 			Run: request.Run, Continuation: continuationForIncoming(ctx, runner.Store, machine, request.Incoming),
 			Message: request.Incoming, Role: request.Role, Limits: limits,
-		})
+		}
+		if target != nil {
+			outcome, err = target.resume(ctx, machine, resume)
+		} else {
+			outcome, err = machine.ResumeISAProgram(ctx, resume)
+		}
 	}
 	if err != nil {
 		return AgentRunResult{}, err

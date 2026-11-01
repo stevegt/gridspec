@@ -59,7 +59,7 @@ func TestAgentRunnerProcessHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := RunAgentOnce(context.Background(), AgentRunner{
-		Store: store, PrivateKey: ed25519.PrivateKey(private),
+		Store: store, PrivateKey: ed25519.PrivateKey(private), Artifact: parse("GRID_AGENT_ARTIFACT"),
 	}, AgentRunRequest{
 		Program: parse("GRID_AGENT_PROGRAM"), Run: parse("GRID_AGENT_RUN"),
 		Role: parse("GRID_AGENT_ROLE"), Incoming: parse("GRID_AGENT_INCOMING"),
@@ -122,6 +122,37 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetByRole := map[string]struct{ backend, target cid.Cid }{
+		"buyer":        {targets.BrowserJS, targets.BrowserES2022},
+		"accounting":   {targets.FreestandingC, targets.NativeC11},
+		"manufacturer": {targets.FreestandingC, targets.WASM32},
+		"inspector":    {targets.FreestandingC, targets.AVR},
+		"carrier-a":    {targets.BrowserJS, targets.BrowserES2022},
+		"carrier-b":    {targets.FreestandingC, targets.NativeC11},
+	}
+	artifacts := make(map[string]cid.Cid, len(targetByRole))
+	targetClosure := make([]cid.Cid, 0)
+	for name, selection := range targetByRole {
+		build, err := CompileRoleArtifact(ctx, source, TargetBuildRequest{
+			Program: workflow.Image.Descriptor, Role: workflow.Roles[name].CID,
+			Backend: selection.backend, Target: selection.target,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := build.Materialize(ctx, source); err != nil {
+			t.Fatal(err)
+		}
+		artifacts[name] = build.Artifact
+		targetClosure = append(targetClosure, build.Required...)
+		for _, block := range build.Blocks {
+			targetClosure = append(targetClosure, block.CID)
+		}
+	}
 
 	testRoot := t.TempDir()
 	stores := make(map[string]*DirectoryStore)
@@ -130,6 +161,7 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	initialClosure = uniqueSortedCIDs(append(initialClosure, targetClosure...))
 	t.Logf("initial workflow closure: %d blocks", len(initialClosure))
 	initialBundle, err := BuildTransferBundle(ctx, source, run.CID, initialClosure)
 	if err != nil {
@@ -177,13 +209,19 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 	wrongHandoffChecked := false
 	wrongRequestAcceptanceChecked := false
 	runAgentProcessExpectFailure(
-		t, stores["buyer"], keyPaths["buyer"], workflow, run.CID, "accounting",
+		t, stores["buyer"], keyPaths["buyer"], workflow, run.CID, "accounting", artifacts["accounting"],
 		cid.Undef, cid.Undef, cid.Undef, clock, testRoot, "not bound",
 	)
+	genericFallbackChecked := false
 	for activation := 0; activation < 80; activation++ {
-		result := runAgentProcess(t, stores[currentRole], keyPaths[currentRole], workflow, run.CID, currentRole, incoming, incomingSignature, capability, clock, testRoot)
+		artifact := artifacts[currentRole]
+		if !genericFallbackChecked && incoming.Defined() {
+			artifact = cid.Undef
+			genericFallbackChecked = true
+		}
+		result := runAgentProcess(t, stores[currentRole], keyPaths[currentRole], workflow, run.CID, currentRole, artifact, incoming, incomingSignature, capability, clock, testRoot)
 		if incoming.Defined() && !replayChecked {
-			runAgentProcessExpectFailure(t, stores[currentRole], keyPaths[currentRole], workflow, run.CID, currentRole, incoming, incomingSignature, capability, clock, testRoot, "already accepted")
+			runAgentProcessExpectFailure(t, stores[currentRole], keyPaths[currentRole], workflow, run.CID, currentRole, artifacts[currentRole], incoming, incomingSignature, capability, clock, testRoot, "already accepted")
 			replayChecked = true
 		}
 		visited[currentRole]++
@@ -233,7 +271,7 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 				}
 				deliverWorkflowCAR(t, ctx, stores[currentRole], stores[nextRole], maliciousHandoff, cid.Undef, testRoot, activation+300)
 				runAgentProcessExpectFailure(
-					t, stores[nextRole], keyPaths[nextRole], workflow, run.CID, nextRole,
+					t, stores[nextRole], keyPaths[nextRole], workflow, run.CID, nextRole, artifacts[nextRole],
 					maliciousHandoff, cid.Undef, cid.Undef, clock, testRoot, "handoff acceptance is invalid",
 				)
 				wrongHandoffChecked = true
@@ -327,7 +365,7 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 				}
 				deliverWorkflowCAR(t, ctx, controllerStore, stores[currentRole], wrongGrant.Signature, cid.Undef, testRoot, activation+200)
 				runAgentProcessExpectFailure(
-					t, stores[currentRole], keyPaths[currentRole], workflow, run.CID, currentRole,
+					t, stores[currentRole], keyPaths[currentRole], workflow, run.CID, currentRole, artifacts[currentRole],
 					reply, signature, wrongGrant.Signature, clock, testRoot, "capability token scope mismatch",
 				)
 				wrongCapabilityChecked = true
@@ -340,10 +378,10 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 	if final.Kind != ISAActionHalt {
 		t.Fatal("workflow did not halt")
 	}
-	if !replayChecked || !wrongCapabilityChecked || !wrongHandoffChecked || !wrongRequestAcceptanceChecked {
+	if !replayChecked || !wrongCapabilityChecked || !wrongHandoffChecked || !wrongRequestAcceptanceChecked || !genericFallbackChecked {
 		t.Fatalf(
-			"negative checks incomplete: replay=%t capability=%t handoff=%t request=%t",
-			replayChecked, wrongCapabilityChecked, wrongHandoffChecked, wrongRequestAcceptanceChecked,
+			"checks incomplete: replay=%t capability=%t handoff=%t request=%t generic-fallback=%t",
+			replayChecked, wrongCapabilityChecked, wrongHandoffChecked, wrongRequestAcceptanceChecked, genericFallbackChecked,
 		)
 	}
 	if !mustCIDText(t, final.Result).Equals(workflow.Results["complete"]) {
@@ -394,10 +432,10 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 	}
 }
 
-func runAgentProcess(t *testing.T, store *DirectoryStore, keyPath string, workflow OrderWorkflow, run cid.Cid, role string, incoming, incomingSignature, capability cid.Cid, clock int64, root string) processAgentResult {
+func runAgentProcess(t *testing.T, store *DirectoryStore, keyPath string, workflow OrderWorkflow, run cid.Cid, role string, artifact, incoming, incomingSignature, capability cid.Cid, clock int64, root string) processAgentResult {
 	t.Helper()
 	resultPath := filepath.Join(root, fmt.Sprintf("result-%03d-%s.json", clock, role))
-	command := agentProcessCommand(store, keyPath, workflow, run, role, incoming, incomingSignature, capability, clock, resultPath)
+	command := agentProcessCommand(store, keyPath, workflow, run, role, artifact, incoming, incomingSignature, capability, clock, resultPath)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("agent process %s: %v\n%s", role, err, output)
 	}
@@ -412,17 +450,17 @@ func runAgentProcess(t *testing.T, store *DirectoryStore, keyPath string, workfl
 	return result
 }
 
-func runAgentProcessExpectFailure(t *testing.T, store *DirectoryStore, keyPath string, workflow OrderWorkflow, run cid.Cid, role string, incoming, incomingSignature, capability cid.Cid, clock int64, root, want string) {
+func runAgentProcessExpectFailure(t *testing.T, store *DirectoryStore, keyPath string, workflow OrderWorkflow, run cid.Cid, role string, artifact, incoming, incomingSignature, capability cid.Cid, clock int64, root, want string) {
 	t.Helper()
 	resultPath := filepath.Join(root, fmt.Sprintf("replay-%03d-%s.json", clock, role))
-	command := agentProcessCommand(store, keyPath, workflow, run, role, incoming, incomingSignature, capability, clock, resultPath)
+	command := agentProcessCommand(store, keyPath, workflow, run, role, artifact, incoming, incomingSignature, capability, clock, resultPath)
 	output, err := command.CombinedOutput()
 	if err == nil || !strings.Contains(string(output), want) {
 		t.Fatalf("replayed agent process error = %v\n%s\nwant text %q", err, output, want)
 	}
 }
 
-func agentProcessCommand(store *DirectoryStore, keyPath string, workflow OrderWorkflow, run cid.Cid, role string, incoming, incomingSignature, capability cid.Cid, clock int64, resultPath string) *exec.Cmd {
+func agentProcessCommand(store *DirectoryStore, keyPath string, workflow OrderWorkflow, run cid.Cid, role string, artifact, incoming, incomingSignature, capability cid.Cid, clock int64, resultPath string) *exec.Cmd {
 	command := exec.Command(os.Args[0], "-test.run=^TestAgentRunnerProcessHelper$")
 	command.Env = append(os.Environ(),
 		"GRID_AGENT_HELPER=1",
@@ -431,6 +469,7 @@ func agentProcessCommand(store *DirectoryStore, keyPath string, workflow OrderWo
 		"GRID_AGENT_PROGRAM="+workflow.Image.Descriptor.String(),
 		"GRID_AGENT_RUN="+run.String(),
 		"GRID_AGENT_ROLE="+workflow.Roles[role].CID.String(),
+		"GRID_AGENT_ARTIFACT="+optionalCIDText(artifact),
 		"GRID_AGENT_INCOMING="+optionalCIDText(incoming),
 		"GRID_AGENT_INCOMING_SIGNATURE="+optionalCIDText(incomingSignature),
 		"GRID_AGENT_CAPABILITY="+optionalCIDText(capability),
