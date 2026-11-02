@@ -355,7 +355,7 @@ func targetBuildRequiredCIDs(ctx context.Context, store Store, program, backend,
 	}
 	values := append([]cid.Cid{}, programClosure...)
 	values = append(values, targetProtocolCIDs(builtins.Protocols)...)
-	values = append(values, builtins.Compiler, backend, target, builtins.Conformance)
+	values = append(values, builtins.Compiler, backend, target, builtins.Step, builtins.Conformance)
 	return uniqueSortedCIDs(values), nil
 }
 

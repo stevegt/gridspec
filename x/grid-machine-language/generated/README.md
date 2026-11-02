@@ -13,3 +13,18 @@ Generate the current order-fulfillment target set with:
 go run ./x/grid-machine-language/cmd/grid-target \
   -out x/grid-machine-language/generated/order-fulfillment
 ```
+
+Exercise the generated implementations with:
+
+```sh
+GRID_TARGET_BROWSER_TEST=1 go test ./x/grid-machine-language \
+  -run TestGeneratedBrowserTargetLauncher
+GRID_TARGET_EXTERNAL_TEST=1 go test ./x/grid-machine-language \
+  -run 'TestGenerated(WASM|AVR)TargetLauncher'
+GRID_TARGET_WORKFLOW_TEST=1 go test ./x/grid-machine-language \
+  -run TestOrderWorkflowThroughGeneratedTargets
+```
+
+The complete workflow test runs a separate reference history and requires
+every generated activation to use its assigned launcher. It compares the two
+ordered histories exactly, not only their final business result.

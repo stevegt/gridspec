@@ -985,8 +985,14 @@ above without changing any v0 or v1 identity:
 - A deterministic role compiler now emits exact source maps, JavaScript,
   portable Go, and freestanding C from the same accepted program. The C source
   builds as a native executable, a linked no-WASI WebAssembly module, and
-  linked ATmega328P firmware. Browser JavaScript, generated Go, and native C
-  execute representative reductions and reject another role's program counter.
+  linked ATmega328P firmware.
+- A deterministic target-step message carries the exact program, ISA, role,
+  target, and program-counter identities, decoded state, and local execution
+  limits. Generated Go and native C run as separately built processes,
+  JavaScript runs in a browser, no-WASI WebAssembly runs as a linked module,
+  and ATmega328P machine code runs under an AVR emulator. Malformed messages,
+  wrong-role counters, reducer traps, local limits, and missing launcher tools
+  fail explicitly.
 - Target artifacts and their build receipts record the complete program, ISA,
   role, compiler, backend, target, source map, conformance-vector,
   generated-source, and artifact CIDs. Loading an artifact regenerates and
@@ -994,10 +1000,13 @@ above without changing any v0 or v1 identity:
 - The append-only exporter retains those generated sources under their build
   receipt CIDs. Repeat runs verify existing files and stop on any difference;
   they neither overwrite nor remove published generated code.
-- The restarted six-role workflow uses these verified lowered role projections
-  for opcode reduction. A separate-store comparison proves that substituting
-  the reference executor produces the same state, continuation, transition,
-  signature, outgoing message, and accepted local-head CID.
+- Every activation of the restarted six-role workflow invokes its assigned
+  generated implementation: browser JavaScript for buyer and carrier A,
+  generated Go for accounting, no-WASI WebAssembly for manufacturing,
+  ATmega328P firmware for inspection, and native C for carrier B. The test has
+  no reference or in-process target fallback. A separate-store reference run
+  produces the same ordered states, continuations, transitions, signatures,
+  outgoing messages, accepted local heads, and final state.
 - Target reducers have no filesystem, network, clock, randomness, signing, or
   outside-action interface. Their host adapter retains those responsibilities
   and records each activation's local limits; fuel is not a shared price.
@@ -1044,18 +1053,21 @@ slice:
    with explicit limits.
 5. Deterministic target compilation derives role-restricted JavaScript,
    portable Go, and freestanding C while retaining the same complete-program
-   and ISA identities. Native, no-WASI WebAssembly, AVR firmware, browser, and
-   generated-Go checks compare role dispatch and representative reductions
-   with the reference executor.
-6. Tests pin canonical assembly, exact identities, failure classifications,
-   capability scope, duplicate suppression, and exact closure behavior.
+   and ISA identities. Native C and generated Go run as child processes,
+   JavaScript runs in a browser, no-WASI WebAssembly runs as a linked module,
+   and ATmega328P firmware runs under an emulator. The complete heterogeneous
+   workflow has the exact accepted history of the reference executor.
+6. Tests pin the target-step wire format, canonical assembly, exact identities,
+   failure classifications, capability scope, duplicate suppression, and exact
+   closure behavior.
 
 The remaining qualification path is:
 
 1. Record side-effect attempts separately from requests and replies, including
    crash windows and reconciliation of unknown results.
-2. Execute every vector in independently implemented target runtimes rather
-   than only representative role reductions.
+2. Execute every conformance vector in every applicable independently
+   implemented target runtime; the complete application workflow now runs in
+   all assigned targets, but the full vector-by-target matrix remains open.
 3. Add bearer-promise redemption, attenuation, revocation, retention, privacy,
    and succession protocols without changing the ISA boundary.
 4. Compare typed AST, compact bytecode, and restricted WebAssembly only after

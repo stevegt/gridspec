@@ -26,6 +26,7 @@ const (
 	wasmTargetPath     = "protocols/target-wasm32-v0.md"
 	avrTargetPath      = "protocols/target-avr-atmega328p-v0.md"
 	goTargetPath       = "protocols/target-go-source-v0.md"
+	targetStepPath     = "protocols/target-step-v0.md"
 )
 
 //go:embed testdata/conformance-v2.json
@@ -53,7 +54,7 @@ func TargetCIDs() (TargetBuiltins, error) {
 	}
 	paths := []string{
 		targetCompilerPath, browserBackendPath, cBackendPath, goBackendPath,
-		browserTargetPath, nativeTargetPath, wasmTargetPath, avrTargetPath, goTargetPath,
+		browserTargetPath, nativeTargetPath, wasmTargetPath, avrTargetPath, goTargetPath, targetStepPath,
 	}
 	values := make([]cid.Cid, len(paths))
 	for index, path := range paths {
@@ -71,7 +72,7 @@ func TargetCIDs() (TargetBuiltins, error) {
 		Protocols: TargetProtocols{Artifact: protocolValues[0], SourceMap: protocolValues[1], Receipt: protocolValues[2]},
 		Compiler:  values[0], BrowserJS: values[1], FreestandingC: values[2], GoSource: values[3],
 		BrowserES2022: values[4], NativeC11: values[5], WASM32: values[6], AVR: values[7], GoPortable: values[8],
-		Conformance: conformance,
+		Step: values[9], Conformance: conformance,
 	}, nil
 }
 
@@ -87,7 +88,7 @@ func BootstrapTargets(ctx context.Context, store Store) (TargetBuiltins, error) 
 	}
 	paths := append(append([]string{}, targetProtocolPaths...),
 		targetCompilerPath, browserBackendPath, cBackendPath, goBackendPath,
-		browserTargetPath, nativeTargetPath, wasmTargetPath, avrTargetPath, goTargetPath,
+		browserTargetPath, nativeTargetPath, wasmTargetPath, avrTargetPath, goTargetPath, targetStepPath,
 	)
 	for _, path := range paths {
 		value, data, err := targetDocumentCID(path)

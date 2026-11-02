@@ -1,0 +1,186 @@
+package main
+
+import (
+	"encoding/base64"
+	"fmt"
+	"io"
+	"os"
+	"strconv"
+
+	gridrole "gridtarget.local/gridrole"
+	"github.com/promisegrid/gridspec/x/grid-machine-language/targetwire"
+)
+
+func main() {
+	input, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		fail("read-request", err)
+	}
+	request, err := targetwire.UnmarshalRequest(input)
+	if err != nil {
+		fail("malformed-request", err)
+	}
+	if request.Protocol != gridrole.GridStepProtocolCID || request.Program != gridrole.GridProgramCID ||
+		request.ISA != gridrole.GridISACID || request.Role != gridrole.GridRoleCID || request.Target != gridrole.GridTargetCID {
+		fail("identity-mismatch", fmt.Errorf("request identities do not match generated role"))
+	}
+	if uint64(len(input)) > request.Limits.MaxInputBytes {
+		writeResult(targetwire.Result{
+			Protocol: gridrole.GridStepProtocolCID, Program: gridrole.GridProgramCID, ISA: gridrole.GridISACID,
+			Role: gridrole.GridRoleCID, Target: gridrole.GridTargetCID,
+			Status: targetwire.StatusLimit, Code: "input-bytes",
+		}, request.Limits.MaxOutputBytes)
+	}
+	state, err := roleState(request.State)
+	if err != nil {
+		fail("invalid-state", err)
+	}
+	reduced := gridrole.ReduceWithLimits(request.PC, state, gridrole.Limits{
+		MaxOpcodeFuel: request.Limits.MaxOpcodeFuel, MaxOpcodeSteps: request.Limits.MaxOpcodeSteps,
+	})
+	result := targetwire.Result{
+		Protocol: gridrole.GridStepProtocolCID, Program: gridrole.GridProgramCID, ISA: gridrole.GridISACID,
+		Role: gridrole.GridRoleCID, Target: gridrole.GridTargetCID,
+		Status: targetwire.Status(reduced.Status), Code: reduced.Code,
+	}
+	if reduced.Status == string(targetwire.StatusOK) {
+		result.State, err = wireState(reduced.State)
+		if err == nil {
+			result.Action, err = wireValue(reduced.Action)
+		}
+		if err == nil {
+			result.Next, err = wireValue(reduced.Next)
+		}
+		if err == nil {
+			result.RoleValue, err = wireValue(reduced.Role)
+		}
+		if err == nil {
+			result.SideEffect, err = wireValue(reduced.SideEffect)
+		}
+		if err == nil {
+			result.Payload, err = wireValue(reduced.Payload)
+		}
+		if err == nil {
+			result.Result, err = wireValue(reduced.Result)
+		}
+		if err != nil {
+			fail("invalid-result", err)
+		}
+	}
+	writeResult(result, request.Limits.MaxOutputBytes)
+}
+
+func fail(code string, err error) {
+	writeResult(targetwire.Result{
+		Protocol: gridrole.GridStepProtocolCID, Program: gridrole.GridProgramCID, ISA: gridrole.GridISACID,
+		Role: gridrole.GridRoleCID, Target: gridrole.GridTargetCID,
+		Status: targetwire.StatusLauncherError, Code: code + ": " + err.Error(),
+	}, ^uint64(0))
+}
+
+func writeResult(result targetwire.Result, limit uint64) {
+	encoded, err := targetwire.MarshalResult(result)
+	if err != nil {
+		panic(err)
+	}
+	if uint64(len(encoded)) > limit && result.Status != targetwire.StatusLimit {
+		result.Status, result.Code = targetwire.StatusLimit, "output-bytes"
+		result.State = targetwire.State{}
+		result.Action, result.Next, result.RoleValue = targetwire.Value{}, targetwire.Value{}, targetwire.Value{}
+		result.SideEffect, result.Payload, result.Result = targetwire.Value{}, targetwire.Value{}, targetwire.Value{}
+		encoded, err = targetwire.MarshalResult(result)
+		if err != nil {
+			panic(err)
+		}
+	}
+	if _, err := os.Stdout.Write(encoded); err != nil {
+		panic(err)
+	}
+	os.Exit(0)
+}
+
+func roleState(state targetwire.State) (gridrole.State, error) {
+	data := make(map[string]gridrole.Value, len(state.Data))
+	for key, value := range state.Data {
+		converted, err := roleValue(value)
+		if err != nil {
+			return gridrole.State{}, err
+		}
+		data[key] = converted
+	}
+	stack := make([]gridrole.Value, len(state.Stack))
+	for index, value := range state.Stack {
+		converted, err := roleValue(value)
+		if err != nil {
+			return gridrole.State{}, err
+		}
+		stack[index] = converted
+	}
+	return gridrole.State{Data: data, Stack: stack}, nil
+}
+
+func wireState(state gridrole.State) (targetwire.State, error) {
+	data := make(map[string]targetwire.Value, len(state.Data))
+	for key, value := range state.Data {
+		converted, err := wireValue(value)
+		if err != nil {
+			return targetwire.State{}, err
+		}
+		data[key] = converted
+	}
+	stack := make([]targetwire.Value, len(state.Stack))
+	for index, value := range state.Stack {
+		converted, err := wireValue(value)
+		if err != nil {
+			return targetwire.State{}, err
+		}
+		stack[index] = converted
+	}
+	return targetwire.State{Data: data, Stack: stack}, nil
+}
+
+func roleValue(value targetwire.Value) (gridrole.Value, error) {
+	result := gridrole.Value{Kind: value.Kind, Bool: value.Bool, Int: strconv.FormatInt(value.Int, 10), Text: value.Text, CID: value.CID}
+	if value.Kind == "bytes" {
+		result.Bytes = base64.RawStdEncoding.EncodeToString(value.Bytes)
+	}
+	result.List = make([]gridrole.Value, len(value.List))
+	for index, item := range value.List {
+		converted, err := roleValue(item)
+		if err != nil {
+			return gridrole.Value{}, err
+		}
+		result.List[index] = converted
+	}
+	return result, nil
+}
+
+func wireValue(value gridrole.Value) (targetwire.Value, error) {
+	result := targetwire.Value{Kind: value.Kind, Bool: value.Bool, Text: value.Text, CID: value.CID}
+	if value.Kind == "" {
+		result.Kind = "null"
+	}
+	if result.Kind == "int64" {
+		parsed, err := strconv.ParseInt(value.Int, 10, 64)
+		if err != nil {
+			return targetwire.Value{}, err
+		}
+		result.Int = parsed
+	}
+	if result.Kind == "bytes" {
+		decoded, err := base64.RawStdEncoding.DecodeString(value.Bytes)
+		if err != nil {
+			return targetwire.Value{}, err
+		}
+		result.Bytes = decoded
+	}
+	result.List = make([]targetwire.Value, len(value.List))
+	for index, item := range value.List {
+		converted, err := wireValue(item)
+		if err != nil {
+			return targetwire.Value{}, err
+		}
+		result.List[index] = converted
+	}
+	return result, nil
+}

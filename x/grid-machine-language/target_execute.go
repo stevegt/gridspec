@@ -9,6 +9,12 @@ import (
 	"github.com/ipfs/go-cid"
 )
 
+type targetSegmentExecutor interface {
+	targetArtifact() TargetArtifact
+	runSegment(context.Context, *ISAMachine, ISAStepRequest) (ISAOutcome, error)
+	resume(context.Context, *ISAMachine, ISAResumeRequest) (ISAOutcome, error)
+}
+
 // targetExecutor is the in-process host adapter used by the durability tests.
 // It executes the same deterministic lowered role plan that is rendered as
 // JavaScript or C; deployed targets execute the generated source instead.
@@ -16,6 +22,8 @@ type targetExecutor struct {
 	artifact     TargetArtifact
 	instructions map[string]targetRoleInstruction
 }
+
+func (executor *targetExecutor) targetArtifact() TargetArtifact { return executor.artifact }
 
 func loadTargetExecutor(ctx context.Context, store Store, machine *ISAMachine, artifactCID cid.Cid) (*targetExecutor, error) {
 	artifact, err := LoadTargetArtifact(ctx, store, artifactCID)

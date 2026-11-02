@@ -2410,14 +2410,16 @@ target, conformance vectors, generated source, and original program counters.
 
 The C output builds and executes natively, links as no-WASI WebAssembly, and
 links as ATmega328P firmware. The JavaScript executes in a headless browser,
-and the generated Go package builds and executes independently. Representative
-reductions, explicit carrier selection, and wrong-role dispatch are compared
-with the reference executor. The restarted six-role workflow assigns its
-accounting role to Go and executes all roles through verified lowered role
-projections, while an exact separate-store test proves that replacing a
-projection with the reference executor leaves the signed accepted history
-unchanged. CAS, signatures, transport, atomic local heads, and outside actions
-remain host-adapter duties.
+and the generated Go package builds and executes independently. A deterministic
+target-step message carries exact identities, decoded state, and local limits
+without granting reducers ambient authority. The restarted six-role workflow
+executes buyer and carrier A in browser JavaScript, accounting in generated Go,
+manufacturing in no-WASI WebAssembly, inspection as emulated ATmega328P
+firmware, and carrier B in native C. Every generated activation is required;
+there is no in-process fallback. Its ordered states, messages, transition
+signatures, accepted heads, and final state exactly match a reference run. CAS,
+signatures, transport, atomic local heads, and outside actions remain
+host-adapter duties.
 
 The checked-in exporter publishes each generated role source and its exact
 metadata under the build receipt CID. Existing exports are verified rather

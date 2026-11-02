@@ -28,6 +28,7 @@ type TargetBuiltins struct {
 	WASM32        cid.Cid
 	AVR           cid.Cid
 	GoPortable    cid.Cid
+	Step          cid.Cid
 	Conformance   cid.Cid
 }
 

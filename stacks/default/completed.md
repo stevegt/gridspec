@@ -229,3 +229,41 @@ Deterministically derive role-restricted JavaScript, freestanding C, WebAssembly
 
 ## Details
 Keep one authoritative workflow program. Role- and target-specific products are replaceable derived implementations, not separate sources of meaning. The Go executor remains the comparison oracle and optional fallback rather than a mandatory deployed daemon.
+
+# 1793579042004157540 — Execute workflow through generated targets
+
+## Actor
+specdot
+
+## Purpose
+Prove that generated target code is executable program output rather than illustrative source that only resembles the in-process reference implementation.
+
+## Requested result
+Run the complete restarted six-role order workflow through the actual generated Go, browser JavaScript, native C, no-WASI WebAssembly, and AVR firmware implementations while retaining the same program, ISA, state, message, and accepted-history identities.
+
+## Acceptance
+- One documented deterministic step request/result format carries a program counter, decoded state, local limits, and either a reducer result or an explicit failure.
+- Thin target launchers adapt that format to generated Go, browser JavaScript, native C, no-WASI WebAssembly, and AVR firmware without giving reducers ambient filesystem, network, clock, randomness, signing, transport, or outside-action access.
+- The order workflow executes every role activation through its assigned generated implementation; the test fails if it falls back to `targetExecutor` or the reference interpreter.
+- Go and C execute as independently built processes, JavaScript executes in a browser, WebAssembly executes as a linked module, and AVR machine code executes under an emulator.
+- Restart after every accepted activation preserves the same state and does not repeat accepted outside actions.
+- A reference run and generated-target run produce the same outcomes, messages, transition signatures, accepted local heads, final state, and complete ordered history.
+- Wrong-role program counters, malformed requests, reducer traps, local step limits, and unavailable target launchers fail explicitly.
+- Generated source and previously retained receipt-CID directories are never removed or replaced; any new generated version is retained alongside them.
+- The normal repository validation suite and focused target-launcher, restart, browser, WebAssembly, AVR, and reference-equivalence tests pass.
+
+## Graph
+- Name: execute_workflow_through_generated_targets
+- Kind: task
+- URL: ../x/grid-machine-language/machine.md#heterogeneous-target-implementations
+
+## Prerequisites
+- default/1793070676095011425 | desired | exact target ISA | ../x/grid-machine-language/machine.md#complete-synthesis
+
+## Source evidence
+- Repository owner's 2026-11-01 direction to execute the proposed next step
+- Commit b3180557f5763b98a680d51bb674e3ec4882cf42 retains six generated role targets
+- `x/grid-machine-language/target_execute.go` explicitly identifies itself as an in-process durability-test substitute
+
+## Details
+Complete this before returning to the modular order-fulfillment DSL task. Keep language-specific launch mechanics outside the pure reducers and compare exact accepted history rather than only final business values.

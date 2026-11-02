@@ -75,6 +75,16 @@ native C, no-WASI WebAssembly, or embedded firmware. Every projection retains
 the exact complete-program and ISA CIDs and leaves CAS, signing, transport,
 atomic local heads, and outside actions to an explicit host adapter.
 
+Generated reducers and host adapters exchange one deterministic
+[`target-step-v0`](../x/grid-machine-language/protocols/target-step-v0.md)
+message containing the exact program, ISA, role, target, and program-counter
+identities, decoded state, and local limits. Generated Go and native C execute
+as separately built processes, JavaScript executes in a browser, no-WASI
+WebAssembly executes as a linked module, and ATmega328P firmware executes in an
+AVR emulator. The complete workflow test rejects any activation that fails to
+invoke its assigned generated reducer and compares every state, message,
+transition signature, accepted head, and final result with a reference run.
+
 The source declares its application data, roles, side-effect protocols, and all
 28 opcode bodies; Go supplies the bootstrap assembler, reference executor, and
 test host adapters, not the order logic. Exact CARv2 files can move verified

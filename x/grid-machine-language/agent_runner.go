@@ -19,6 +19,9 @@ type AgentRunner struct {
 	// Artifact optionally selects a reviewed role- and target-specific derived
 	// implementation. An undefined artifact selects the reference executor.
 	Artifact cid.Cid
+	// Reducer executes the generated artifact itself. When nil, Artifact uses
+	// the in-process lowered-plan executor retained for focused unit tests.
+	Reducer TargetReducer
 }
 
 // AgentRunRequest supplies immutable run inputs. IncomingSignature and
@@ -65,13 +68,17 @@ func RunAgentOnce(ctx context.Context, runner AgentRunner, request AgentRunReque
 	if err != nil {
 		return AgentRunResult{}, err
 	}
-	var target *targetExecutor
+	var target targetSegmentExecutor
 	if runner.Artifact.Defined() {
-		target, err = loadTargetExecutor(ctx, runner.Store, machine, runner.Artifact)
+		if runner.Reducer != nil {
+			target, err = loadLaunchedTargetExecutor(ctx, runner.Store, machine, runner.Artifact, runner.Reducer)
+		} else {
+			target, err = loadTargetExecutor(ctx, runner.Store, machine, runner.Artifact)
+		}
 		if err != nil {
 			return AgentRunResult{}, err
 		}
-		artifact := target.artifact
+		artifact := target.targetArtifact()
 		if !artifact.Program.Equals(request.Program) || !artifact.ISA.Equals(machine.descriptor.ISA) || !artifact.Role.Equals(request.Role) {
 			return AgentRunResult{}, machineError(ErrorInvalidProgram, runner.Artifact, "target artifact belongs to another program, ISA, or role")
 		}
