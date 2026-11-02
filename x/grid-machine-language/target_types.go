@@ -22,10 +22,12 @@ type TargetBuiltins struct {
 	Compiler      cid.Cid
 	BrowserJS     cid.Cid
 	FreestandingC cid.Cid
+	GoSource      cid.Cid
 	BrowserES2022 cid.Cid
 	NativeC11     cid.Cid
 	WASM32        cid.Cid
 	AVR           cid.Cid
+	GoPortable    cid.Cid
 	Conformance   cid.Cid
 }
 

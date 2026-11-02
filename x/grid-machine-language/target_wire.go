@@ -252,6 +252,10 @@ func validateTargetSelection(builtins TargetBuiltins, backend, target cid.Cid) e
 		if !target.Equals(builtins.NativeC11) && !target.Equals(builtins.WASM32) && !target.Equals(builtins.AVR) {
 			return fmt.Errorf("freestanding C backend requires a C, WASM32, or AVR target")
 		}
+	case backend.Equals(builtins.GoSource):
+		if !target.Equals(builtins.GoPortable) {
+			return fmt.Errorf("Go source backend requires the portable Go target")
+		}
 	default:
 		return fmt.Errorf("unsupported target backend")
 	}

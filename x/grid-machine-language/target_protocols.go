@@ -20,10 +20,12 @@ const (
 	targetCompilerPath = "protocols/role-aot-compiler-v0.md"
 	browserBackendPath = "protocols/backend-browser-js-v0.md"
 	cBackendPath       = "protocols/backend-freestanding-c-v0.md"
+	goBackendPath      = "protocols/backend-go-v0.md"
 	browserTargetPath  = "protocols/target-browser-es2022-v0.md"
 	nativeTargetPath   = "protocols/target-native-c11-v0.md"
 	wasmTargetPath     = "protocols/target-wasm32-v0.md"
 	avrTargetPath      = "protocols/target-avr-atmega328p-v0.md"
+	goTargetPath       = "protocols/target-go-source-v0.md"
 )
 
 //go:embed testdata/conformance-v2.json
@@ -50,8 +52,8 @@ func TargetCIDs() (TargetBuiltins, error) {
 		protocolValues[index] = value
 	}
 	paths := []string{
-		targetCompilerPath, browserBackendPath, cBackendPath, browserTargetPath,
-		nativeTargetPath, wasmTargetPath, avrTargetPath,
+		targetCompilerPath, browserBackendPath, cBackendPath, goBackendPath,
+		browserTargetPath, nativeTargetPath, wasmTargetPath, avrTargetPath, goTargetPath,
 	}
 	values := make([]cid.Cid, len(paths))
 	for index, path := range paths {
@@ -67,8 +69,8 @@ func TargetCIDs() (TargetBuiltins, error) {
 	}
 	return TargetBuiltins{
 		Protocols: TargetProtocols{Artifact: protocolValues[0], SourceMap: protocolValues[1], Receipt: protocolValues[2]},
-		Compiler:  values[0], BrowserJS: values[1], FreestandingC: values[2],
-		BrowserES2022: values[3], NativeC11: values[4], WASM32: values[5], AVR: values[6],
+		Compiler:  values[0], BrowserJS: values[1], FreestandingC: values[2], GoSource: values[3],
+		BrowserES2022: values[4], NativeC11: values[5], WASM32: values[6], AVR: values[7], GoPortable: values[8],
 		Conformance: conformance,
 	}, nil
 }
@@ -84,8 +86,8 @@ func BootstrapTargets(ctx context.Context, store Store) (TargetBuiltins, error) 
 		return TargetBuiltins{}, err
 	}
 	paths := append(append([]string{}, targetProtocolPaths...),
-		targetCompilerPath, browserBackendPath, cBackendPath, browserTargetPath,
-		nativeTargetPath, wasmTargetPath, avrTargetPath,
+		targetCompilerPath, browserBackendPath, cBackendPath, goBackendPath,
+		browserTargetPath, nativeTargetPath, wasmTargetPath, avrTargetPath, goTargetPath,
 	)
 	for _, path := range paths {
 		value, data, err := targetDocumentCID(path)

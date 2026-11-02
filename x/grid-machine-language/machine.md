@@ -372,12 +372,25 @@ complete program and ISA CIDs, dispatches by the original instruction CIDs,
 and rejects instructions belonging to other roles.
 
 JavaScript, WebAssembly, Go, Rust, native, and firmware artifacts are derived
-implementations, not program identity. Deleting them does not delete the
-program. Rebuilding or replacing them must preserve observable ISA semantics
-and the accepted local history. A content-addressed build receipt records the
-program, ISA, role, compiler, target, source map, conformance vectors, and
-artifact root. The receipt records provenance; conformance testing supplies
-the evidence that two implementations agree.
+implementations, not program identity. Rebuilding them must preserve
+observable ISA semantics and the accepted local history. Generated artifacts
+are retained as build evidence and are not removed or replaced without owner
+approval. A content-addressed build receipt records the program, ISA, role,
+compiler, target, source map, conformance vectors, and artifact root. The
+receipt records provenance; conformance testing supplies the evidence that two
+implementations agree.
+
+The prototype exporter makes that retention rule mechanical:
+
+```sh
+go run ./x/grid-machine-language/cmd/grid-target \
+  -out x/grid-machine-language/generated/order-fulfillment
+```
+
+Each source and its metadata are written below
+`ROLE/TARGET/BUILD-RECEIPT-CID/`. Repeating an export verifies the files
+byte-for-byte. It preserves additional files and refuses to overwrite a
+missing or changed generated file. It never removes a published export.
 
 The local boundary is deliberately small. Deterministic target code consumes
 one decoded step input and produces a pure state/control result. A host adapter
@@ -969,15 +982,18 @@ above without changing any v0 or v1 identity:
 - The identical scenario also runs in six containers built from one generic
   executable. Program, ISA, message, continuation, capability, signature, and
   transition CIDs remain unchanged across process and container deployments.
-- A deterministic role compiler now emits exact source maps, JavaScript, and
-  freestanding C from the same accepted program. The C source builds as a
-  native executable, a linked no-WASI WebAssembly module, and linked
-  ATmega328P firmware. Browser JavaScript and native C execute representative
-  reductions and reject another role's program counter.
+- A deterministic role compiler now emits exact source maps, JavaScript,
+  portable Go, and freestanding C from the same accepted program. The C source
+  builds as a native executable, a linked no-WASI WebAssembly module, and
+  linked ATmega328P firmware. Browser JavaScript, generated Go, and native C
+  execute representative reductions and reject another role's program counter.
 - Target artifacts and their build receipts record the complete program, ISA,
   role, compiler, backend, target, source map, conformance-vector,
   generated-source, and artifact CIDs. Loading an artifact regenerates and
   verifies its exact compiler output.
+- The append-only exporter retains those generated sources under their build
+  receipt CIDs. Repeat runs verify existing files and stop on any difference;
+  they neither overwrite nor remove published generated code.
 - The restarted six-role workflow uses these verified lowered role projections
   for opcode reduction. A separate-store comparison proves that substituting
   the reference executor produces the same state, continuation, transition,
@@ -1026,10 +1042,11 @@ slice:
 4. Independent OS processes resume from isolated disk stores and verified
    CARv2 closures. Each accepted activation produces a signed local transition
    with explicit limits.
-5. Deterministic target compilation derives role-restricted JavaScript and
-   freestanding C while retaining the same complete-program and ISA identities.
-   Native, no-WASI WebAssembly, AVR firmware, and browser checks compare role
-   dispatch and representative reductions with the reference executor.
+5. Deterministic target compilation derives role-restricted JavaScript,
+   portable Go, and freestanding C while retaining the same complete-program
+   and ISA identities. Native, no-WASI WebAssembly, AVR firmware, browser, and
+   generated-Go checks compare role dispatch and representative reductions
+   with the reference executor.
 6. Tests pin canonical assembly, exact identities, failure classifications,
    capability scope, duplicate suppression, and exact closure behavior.
 

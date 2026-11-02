@@ -2403,19 +2403,27 @@ the six roles in containers with [`scripts/test-agent-containers`](../../scripts
 ### 4. Completed: Heterogeneous Target Implementations
 
 One deterministic compiler projects each role of the same order-fulfillment
-program into browser JavaScript or freestanding C while retaining the exact
-complete-program and ISA identities. Content-addressed source maps, target
-artifacts, and build receipts record the role, compiler, backend, target,
-conformance vectors, generated source, and original program counters.
+program into browser JavaScript, portable Go, or freestanding C while retaining
+the exact complete-program and ISA identities. Content-addressed source maps,
+target artifacts, and build receipts record the role, compiler, backend,
+target, conformance vectors, generated source, and original program counters.
 
 The C output builds and executes natively, links as no-WASI WebAssembly, and
-links as ATmega328P firmware. The JavaScript executes in a headless browser.
-Representative reductions, explicit carrier selection, and wrong-role
-dispatch are compared with the reference executor. The restarted six-role
-workflow executes through verified lowered role projections, while an exact
-separate-store test proves that replacing a projection with the reference
-executor leaves the signed accepted history unchanged. CAS, signatures,
-transport, atomic local heads, and outside actions remain host-adapter duties.
+links as ATmega328P firmware. The JavaScript executes in a headless browser,
+and the generated Go package builds and executes independently. Representative
+reductions, explicit carrier selection, and wrong-role dispatch are compared
+with the reference executor. The restarted six-role workflow assigns its
+accounting role to Go and executes all roles through verified lowered role
+projections, while an exact separate-store test proves that replacing a
+projection with the reference executor leaves the signed accepted history
+unchanged. CAS, signatures, transport, atomic local heads, and outside actions
+remain host-adapter duties.
+
+The checked-in exporter publishes each generated role source and its exact
+metadata under the build receipt CID. Existing exports are verified rather
+than overwritten; changed, missing, and conflicting files cause failure.
+Published generated code is retained until the repository owner approves its
+removal.
 
 ### 5. Side-Effect Reconciliation
 

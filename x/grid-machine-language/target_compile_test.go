@@ -484,6 +484,107 @@ document.body.textContent = [value.status, value.action?.text, value.next?.text,
 	}
 }
 
+func TestGoTargetBuildsAndReduces(t *testing.T) {
+	ctx := context.Background()
+	store := cas.NewMemory()
+	workflow, err := BootstrapOrderWorkflow(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	machine, err := LoadISAProgram(ctx, store, workflow.Image.Descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buyerStart := ""
+	buyerSelect := ""
+	wrongRolePC := ""
+	for _, pc := range orderedISAInstructions(machine) {
+		opcode := machine.opcodes[machine.instructions[pc.KeyString()].Opcode.KeyString()]
+		switch opcode.Name {
+		case "buyer-start":
+			buyerStart = pc.String()
+		case "buyer-select-carrier":
+			buyerSelect = pc.String()
+		}
+		if !opcode.Role.Equals(workflow.Roles["buyer"].CID) && wrongRolePC == "" {
+			wrongRolePC = pc.String()
+		}
+	}
+	if buyerStart == "" || buyerSelect == "" || wrongRolePC == "" {
+		t.Fatal("Go target PCs are absent")
+	}
+	result, err := CompileRoleArtifact(ctx, store, TargetBuildRequest{
+		Program: workflow.Image.Descriptor, Role: workflow.Roles["buyer"].CID,
+		Backend: targets.GoSource, Target: targets.GoPortable,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := targetResultBlock(t, result, result.Source)
+	for _, expected := range []string{
+		"package gridrole", "func Reduce", workflow.Image.Descriptor.String(),
+		workflow.Builtins.ISA.String(), workflow.Roles["buyer"].CID.String(),
+	} {
+		if !bytes.Contains(source, []byte(expected)) {
+			t.Fatalf("generated Go target lacks %q", expected)
+		}
+	}
+	for _, forbidden := range []string{"\"os\"", "\"net", "\"time\"", "math/rand", "os/exec", "unsafe"} {
+		if bytes.Contains(source, []byte(forbidden)) {
+			t.Fatalf("generated Go reducer contains ambient API %q", forbidden)
+		}
+	}
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module generated.test\n\ngo 1.23\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "buyer.go"), source, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	testSource := []byte(`package gridrole
+
+import "testing"
+
+func TestGeneratedBuyerReducer(t *testing.T) {
+	start := Reduce("` + buyerStart + `", State{})
+	if start.Status != "ok" || start.Action.Kind != "text" || start.Action.Text != "handoff" ||
+		start.Next.Kind != "text" || start.Next.Text != "accounting-reserve-request" ||
+		start.Role.Kind != "cid" || start.Role.CID != "` + workflow.Roles["accounting"].CID.String() + `" {
+		t.Fatalf("buyer start = %#v", start)
+	}
+	selected := Reduce("` + buyerSelect + `", State{Data: map[string]Value{
+		"quote-a": {Kind: "int64", Int: "20"},
+		"quote-b": {Kind: "int64", Int: "15"},
+	}})
+	if selected.Status != "ok" || selected.Action.Text != "handoff" ||
+		selected.Role.Kind != "cid" || selected.Role.CID != "` + workflow.Roles["carrier-b"].CID.String() + `" {
+		t.Fatalf("carrier selection = %#v", selected)
+	}
+	carrier := selected.State.Data["selected-carrier"]
+	if carrier.Kind != "cid" || carrier.CID != "` + workflow.Roles["carrier-b"].CID.String() + `" {
+		t.Fatalf("selected carrier = %#v", carrier)
+	}
+	if wrong := Reduce("` + wrongRolePC + `", State{}); wrong.Status != "wrong-role" {
+		t.Fatalf("wrong-role result = %#v", wrong)
+	}
+}
+`)
+	if err := os.WriteFile(filepath.Join(root, "buyer_test.go"), testSource, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command(requireCommand(t, "go"), "test", "./...")
+	command.Dir = root
+	command.Env = append(os.Environ(), "GOWORK=off", "GOCACHE="+filepath.Join(root, ".gocache"))
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("generated Go target: %v\n%s", err, output)
+	}
+}
+
 func TestTargetCompilerRejectsUnsupportedOpcodeOperation(t *testing.T) {
 	ctx := context.Background()
 	store := cas.NewMemory()
