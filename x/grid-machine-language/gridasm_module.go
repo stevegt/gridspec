@@ -223,9 +223,17 @@ func parseGridModuleImport(source string, line, column int) (GridModuleImport, e
 		return GridModuleImport{}, cursor.err("invalid-import-kind", "import kind must be module or primitive")
 	}
 	cursor.skipSpace()
-	value.Target, err = cursor.cidValue()
-	if err != nil {
-		return GridModuleImport{}, err
+	if value.Kind == GridModuleImportPrimitive && cursor.done() {
+		protocols, protocolErr := NodeProtocolCIDs()
+		if protocolErr != nil {
+			return GridModuleImport{}, protocolErr
+		}
+		value.Target = protocols.Primitive
+	} else {
+		value.Target, err = cursor.cidValue()
+		if err != nil {
+			return GridModuleImport{}, err
+		}
 	}
 	cursor.skipSpace()
 	if !cursor.done() {

@@ -1,0 +1,80 @@
+#!gridasm/module-v1
+.module libgrid.node
+.import config-read = primitive
+.import block-get = primitive
+.import block-put = primitive
+.import head-cas = primitive
+.import stream-listen = primitive
+.import stream-connect = primitive
+.import stream-read = primitive
+.import stream-write = primitive
+.import stream-close = primitive
+.import retry-wait = primitive
+.import sha256 = primitive
+.import ed25519-sign = primitive
+.import ed25519-verify = primitive
+.export run
+.export recover
+.export receive
+.export dispatch
+.export send
+.func run
+    call ref(recover)
+    call ref(receive)
+    call ref(dispatch)
+    call ref(send)
+    return
+.end
+.func recover
+    config-read
+    block-get
+    block-put
+    head-cas
+    return
+.end
+.func receive
+    stream-listen
+    stream-read
+    call ref(verify-frame)
+    call ref(persist-incoming)
+    call ref(acknowledge)
+    stream-close
+    return
+.end
+.func verify-frame
+    sha256
+    ed25519-verify
+    return
+.end
+.func persist-incoming
+    block-put
+    head-cas
+    return
+.end
+.func acknowledge
+    ed25519-sign
+    stream-write
+    return
+.end
+.func dispatch
+    linked-program-step
+    call ref(queue-outgoing)
+    return
+.end
+.func queue-outgoing
+    block-put
+    ed25519-sign
+    return
+.end
+.func send
+    stream-connect
+    stream-write
+    stream-read
+    stream-close
+    return
+.end
+.func retry
+    retry-wait
+    call ref(send)
+    return
+.end

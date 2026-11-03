@@ -16,5 +16,10 @@ names a declared function. Every import is used. Function instructions use
 typed gridasm values or `ref(name)` operands. Labels and calls are resolved by
 the deterministic linker; unresolved or multiply defined symbols are errors.
 
+`.import name = primitive` deterministically selects the grid-primitive-v1 ABI
+CID. `.import name = module cid("...")` selects an exact module descriptor.
+The explicit `.import name = primitive cid("...")` spelling is also accepted
+and must name that same ABI CID when the closure is linked.
+
 The descriptor commits to the exact source bytes. Loading it requires parsing
 the source again and reproducing the descriptor metadata exactly.

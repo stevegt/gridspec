@@ -104,6 +104,11 @@ func loadISARunContext(ctx context.Context, store Store, blockCID cid.Cid) (ISAR
 	return value, nil
 }
 
+// LoadISARunContext verifies and decodes one durable run descriptor.
+func LoadISARunContext(ctx context.Context, store Store, blockCID cid.Cid) (ISARunContext, error) {
+	return loadISARunContext(ctx, store, blockCID)
+}
+
 func validateISARunDependencies(ctx context.Context, store Store, value ISARunContext) error {
 	if _, err := readExact(ctx, store, value.Nonce); err != nil {
 		return err

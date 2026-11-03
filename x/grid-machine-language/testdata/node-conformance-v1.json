@@ -1,0 +1,12 @@
+{
+  "version": "grid-node-conformance/v1",
+  "requirements": [
+    "source-map-covers-every-generated-function",
+    "gridasm-module-closure-verifies",
+    "generated-source-builds-with-pinned-backend",
+    "node-artifact-and-receipt-round-trip",
+    "signed-peer-frame-persists-before-ack",
+    "durable-inbox-and-outbox-recover-after-restart",
+    "service-ledger-prevents-repeated-outside-action"
+  ]
+}

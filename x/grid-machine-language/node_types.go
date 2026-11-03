@@ -67,34 +67,52 @@ type NodeSourceMapEntry struct {
 // NodeArtifact is a complete autonomous executable derived from a role or
 // service program plus linked gridasm libgrid modules.
 type NodeArtifact struct {
-	CID          cid.Cid
-	Program      cid.Cid
-	ISA          cid.Cid
-	Subject      cid.Cid
-	Libgrid      cid.Cid
-	Compiler     cid.Cid
-	Backend      cid.Cid
-	Target       cid.Cid
-	PrimitiveABI cid.Cid
-	Source       cid.Cid
-	SourceMap    cid.Cid
-	Executable   cid.Cid
-	Conformance  cid.Cid
+	CID            cid.Cid
+	Program        cid.Cid
+	ISA            cid.Cid
+	Subject        cid.Cid
+	Implementation cid.Cid
+	Libgrid        cid.Cid
+	Compiler       cid.Cid
+	Backend        cid.Cid
+	Target         cid.Cid
+	PrimitiveABI   cid.Cid
+	Source         cid.Cid
+	SourceMap      cid.Cid
+	Executable     cid.Cid
+	Conformance    cid.Cid
 }
 
 type NodeBuildReceipt struct {
-	CID          cid.Cid
-	Artifact     cid.Cid
-	Program      cid.Cid
-	ISA          cid.Cid
-	Subject      cid.Cid
-	Libgrid      cid.Cid
-	Compiler     cid.Cid
-	Backend      cid.Cid
-	Target       cid.Cid
-	PrimitiveABI cid.Cid
-	Source       cid.Cid
-	SourceMap    cid.Cid
-	Executable   cid.Cid
-	Conformance  cid.Cid
+	CID            cid.Cid
+	Artifact       cid.Cid
+	Program        cid.Cid
+	ISA            cid.Cid
+	Subject        cid.Cid
+	Implementation cid.Cid
+	Libgrid        cid.Cid
+	Compiler       cid.Cid
+	Backend        cid.Cid
+	Target         cid.Cid
+	PrimitiveABI   cid.Cid
+	Source         cid.Cid
+	SourceMap      cid.Cid
+	Executable     cid.Cid
+	Conformance    cid.Cid
+}
+
+// NodeMessage is the signed semantic root carried by one peer frame.
+type NodeMessage struct {
+	CID              cid.Cid
+	Kind             PeerMessageKind
+	Program          cid.Cid
+	Run              cid.Cid
+	Role             cid.Cid
+	Protocol         cid.Cid
+	Request          cid.Cid
+	Message          cid.Cid
+	Acceptance       cid.Cid
+	Capability       cid.Cid
+	MessageSignature cid.Cid
+	Clock            int64
 }

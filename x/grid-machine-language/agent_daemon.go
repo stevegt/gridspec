@@ -247,6 +247,19 @@ func recoverAcceptedAgentRun(ctx context.Context, runner AgentRunner, request Ag
 	return AgentRunResult{}, false, nil
 }
 
+// RunOrRecoverAgentOnce returns an already accepted deterministic activation
+// after a restart, or executes it once when no matching local transition
+// exists. Autonomous generated nodes use this execution boundary without the
+// host-driven AgentDaemon transport.
+func RunOrRecoverAgentOnce(ctx context.Context, runner AgentRunner, request AgentRunRequest) (AgentRunResult, bool, error) {
+	result, recovered, err := recoverAcceptedAgentRun(ctx, runner, request)
+	if err != nil || recovered {
+		return result, recovered, err
+	}
+	result, err = RunAgentOnce(ctx, runner, request)
+	return result, false, err
+}
+
 func validateRecoveredAgentInput(ctx context.Context, store Store, request AgentRunRequest, transition AgentTransition, agent cid.Cid) error {
 	if transition.Clock != request.Clock {
 		return fmt.Errorf("retry clock does not match accepted transition")

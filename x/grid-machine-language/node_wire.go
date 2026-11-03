@@ -159,13 +159,13 @@ func LoadNodeArtifact(ctx context.Context, store Store, blockCID cid.Cid) (NodeA
 	if err != nil {
 		return NodeArtifact{}, err
 	}
-	envelope, err := expectEnvelope(data, protocols.Artifact, 12)
+	envelope, err := expectEnvelope(data, protocols.Artifact, 13)
 	if err != nil {
 		return NodeArtifact{}, machineError(ErrorUnsupportedObject, blockCID, "%v", err)
 	}
 	value := NodeArtifact{CID: blockCID}
 	fields := []*cid.Cid{
-		&value.Program, &value.ISA, &value.Subject, &value.Libgrid, &value.Compiler, &value.Backend,
+		&value.Program, &value.ISA, &value.Subject, &value.Implementation, &value.Libgrid, &value.Compiler, &value.Backend,
 		&value.Target, &value.PrimitiveABI, &value.Source, &value.SourceMap, &value.Executable, &value.Conformance,
 	}
 	for index, field := range fields {
@@ -205,7 +205,7 @@ func PutNodeBuildReceipt(ctx context.Context, store Store, value NodeBuildReceip
 	}
 	value = receiptFromNodeArtifact(artifact)
 	slots := encodeDefinedCIDSlots([]cid.Cid{
-		value.Artifact, value.Program, value.ISA, value.Subject, value.Libgrid, value.Compiler,
+		value.Artifact, value.Program, value.ISA, value.Subject, value.Implementation, value.Libgrid, value.Compiler,
 		value.Backend, value.Target, value.PrimitiveABI, value.Source, value.SourceMap,
 		value.Executable, value.Conformance,
 	})
@@ -222,13 +222,13 @@ func LoadNodeBuildReceipt(ctx context.Context, store Store, blockCID cid.Cid) (N
 	if err != nil {
 		return NodeBuildReceipt{}, err
 	}
-	envelope, err := expectEnvelope(data, protocols.Receipt, 13)
+	envelope, err := expectEnvelope(data, protocols.Receipt, 14)
 	if err != nil {
 		return NodeBuildReceipt{}, machineError(ErrorUnsupportedObject, blockCID, "%v", err)
 	}
 	value := NodeBuildReceipt{CID: blockCID}
 	fields := []*cid.Cid{
-		&value.Artifact, &value.Program, &value.ISA, &value.Subject, &value.Libgrid, &value.Compiler,
+		&value.Artifact, &value.Program, &value.ISA, &value.Subject, &value.Implementation, &value.Libgrid, &value.Compiler,
 		&value.Backend, &value.Target, &value.PrimitiveABI, &value.Source, &value.SourceMap,
 		&value.Executable, &value.Conformance,
 	}
@@ -260,14 +260,14 @@ func nodeArtifactComplete(value NodeArtifact) bool {
 
 func nodeArtifactFields(value NodeArtifact) []cid.Cid {
 	return []cid.Cid{
-		value.Program, value.ISA, value.Subject, value.Libgrid, value.Compiler, value.Backend,
+		value.Program, value.ISA, value.Subject, value.Implementation, value.Libgrid, value.Compiler, value.Backend,
 		value.Target, value.PrimitiveABI, value.Source, value.SourceMap, value.Executable, value.Conformance,
 	}
 }
 
 func nodeArtifactDependencies(value NodeArtifact) []cid.Cid {
 	return []cid.Cid{
-		value.Program, value.ISA, value.Subject, value.Libgrid, value.Compiler, value.Backend,
+		value.Program, value.ISA, value.Subject, value.Implementation, value.Libgrid, value.Compiler, value.Backend,
 		value.Target, value.PrimitiveABI, value.Source, value.SourceMap, value.Executable, value.Conformance,
 	}
 }
@@ -282,7 +282,7 @@ func encodeDefinedCIDSlots(values []cid.Cid) [][]byte {
 
 func receiptFromNodeArtifact(value NodeArtifact) NodeBuildReceipt {
 	return NodeBuildReceipt{
-		Artifact: value.CID, Program: value.Program, ISA: value.ISA, Subject: value.Subject,
+		Artifact: value.CID, Program: value.Program, ISA: value.ISA, Subject: value.Subject, Implementation: value.Implementation,
 		Libgrid: value.Libgrid, Compiler: value.Compiler, Backend: value.Backend, Target: value.Target,
 		PrimitiveABI: value.PrimitiveABI, Source: value.Source, SourceMap: value.SourceMap,
 		Executable: value.Executable, Conformance: value.Conformance,
@@ -292,7 +292,7 @@ func receiptFromNodeArtifact(value NodeArtifact) NodeBuildReceipt {
 func sameNodeReceipt(left, right NodeBuildReceipt) bool {
 	left.CID, right.CID = cid.Undef, cid.Undef
 	return left.Artifact.Equals(right.Artifact) && left.Program.Equals(right.Program) && left.ISA.Equals(right.ISA) &&
-		left.Subject.Equals(right.Subject) && left.Libgrid.Equals(right.Libgrid) && left.Compiler.Equals(right.Compiler) &&
+		left.Subject.Equals(right.Subject) && left.Implementation.Equals(right.Implementation) && left.Libgrid.Equals(right.Libgrid) && left.Compiler.Equals(right.Compiler) &&
 		left.Backend.Equals(right.Backend) && left.Target.Equals(right.Target) && left.PrimitiveABI.Equals(right.PrimitiveABI) &&
 		left.Source.Equals(right.Source) && left.SourceMap.Equals(right.SourceMap) && left.Executable.Equals(right.Executable) &&
 		left.Conformance.Equals(right.Conformance)

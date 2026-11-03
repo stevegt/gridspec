@@ -1,0 +1,9 @@
+#!gridasm/module-v1
+.module service.carrier-b
+.export handle
+.func handle
+    service-accept text("carrier-b-quote"), text("success"), i64(15)
+    service-accept text("carrier-b-deliver"), text("unknown"), null
+    service-accept text("carrier-b-status"), text("success"), null
+    return
+.end

@@ -1,0 +1,7 @@
+#!gridasm/module-v1
+.module service.factory
+.export handle
+.func handle
+    service-accept text("manufacture"), text("success"), null
+    return
+.end

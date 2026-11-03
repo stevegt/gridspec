@@ -51,7 +51,8 @@ func TestNodeArtifactAndReceiptRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	artifact, err := PutNodeArtifact(ctx, store, NodeArtifact{
-		Program: putRaw("program"), ISA: putRaw("isa"), Subject: putRaw("subject"), Libgrid: module.CID,
+		Program: putRaw("program"), ISA: putRaw("isa"), Subject: putRaw("subject"),
+		Implementation: putRaw("implementation"), Libgrid: module.CID,
 		Compiler: protocols.Compiler, Backend: putRaw("backend"), Target: putRaw("target"),
 		PrimitiveABI: protocols.Primitive, Source: putRaw("generated source"), SourceMap: sourceMap,
 		Executable: putRaw("executable"), Conformance: putRaw("conformance"),
