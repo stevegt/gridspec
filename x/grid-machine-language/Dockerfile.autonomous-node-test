@@ -1,0 +1,31 @@
+FROM golang:1.25.7-bookworm@sha256:564e366a28ad1d70f460a2b97d1d299a562f08707eb0ecb24b659e5bd6c108e1 AS build
+
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go test -c -trimpath -o /autonomous-node-test ./x/grid-machine-language
+
+FROM rust:1.91.1-bookworm@sha256:c1e5f19e773b7878c3f7a805dd00a495e747acbdc76fb2337a4ebf0418896b33
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        avr-libc \
+        build-essential \
+        ca-certificates \
+        chromium \
+        clang \
+        gcc-avr \
+        lld \
+        simavr \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /usr/local/go /usr/local/go
+COPY --from=build /go/pkg/mod /go/pkg/mod
+COPY --from=build /src /src
+COPY --from=build /autonomous-node-test /autonomous-node-test
+
+ENV PATH="/usr/local/go/bin:/usr/local/cargo/bin:${PATH}"
+ENV GOTOOLCHAIN=local
+
+ENTRYPOINT ["/autonomous-node-test"]

@@ -1,0 +1,20 @@
+{
+  "format": "grid-autonomous-source-export/v1",
+  "program": "bagtsaerafzulza3dk6cx2fbno6kifhqdxingohzws4sp5h5sgy6g2xmnmn6q",
+  "isa": "bagtsaeraszqxlvxdknhnfxx7imftslmuw7asbkcc3ypniufhcz6hbm3pibyq",
+  "node": {
+    "name": "service-factory",
+    "kind": "service",
+    "subject": "bafkreibr6wzmt2fyy7cgiazhfa3c2rc4mjc5iwmh7rq3mticnuegddwpnu",
+    "implementation": "bagtsaerabglelmpmvbmlt457hsnez4qtgcgetgr6sx5rwxtuaehi2z76sgca",
+    "implementation_receipt": "bagtsaerajo2wfrzdk2s3ozqi3jr3hdmmlafa47jz56p32hp64ayfo4gqfqhq",
+    "implementation_backend": "bafkreiekhfpk4lfacb2tdizwsxf3tg5ofnfjh3gfmf2xuw7r6n2xzpoikq",
+    "implementation_target": "bafkreienrqy6xf6hfviyvizruiya7gfm3ackvdszbplwu2uavd7ltmsgqi",
+    "artifact": "bagtsaeramj67gvxmnzifiw34njx7p7zwx3sgnrett7lj2wi7uy36xj7ebija",
+    "receipt": "bagtsaeraam5wtdidtl2auglukd3eihj42i477bk7uft7wshvms5hrg422jaq",
+    "source": "bafkreibryjpixdxi23lfuyxxhiznee2e7zu7l2rkxktn6o7nkmpcoqkcme",
+    "source_map": "bagtsaeratf7q4kh72asdcgoce4s32eybnh4lwvopumwh4r7tx7cmnif7uj5a",
+    "executable": "bafkreiayaodm6vyodpbbv4sd2jb5674re2a3w4evzes273pln5wmt6by6u",
+    "fault": "after-service-commit"
+  }
+}

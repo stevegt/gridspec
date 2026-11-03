@@ -1033,6 +1033,37 @@ The repeatable command, complete conformance checklist, and boundaries between
 this test and other tests are in
 [`generated-target-container-test.md`](generated-target-container-test.md).
 
+- A second pinned container test is autonomous-node acceptance rather than
+  reducer conformance. It starts six role nodes and five service nodes, each
+  with a private store, Ed25519 key, checked configuration, and generated
+  executable.
+- The current complete-node emitter generates Go from the maintained libgrid
+  Gridasm module. Six role targets are compiled separately from the application
+  Gridasm, and five service targets are compiled separately from service
+  Gridasm. The heterogeneous assignment executes JavaScript, Go, native C,
+  no-WASI WebAssembly, AVR firmware, and native Rust without treating any of
+  those generated files as an independent source of semantics.
+- Once the buyer sends the initial peer frame, the host does not route
+  workflow messages, issue capabilities, fabricate service replies, copy
+  state, or choose transitions. Nodes exchange signed frames directly, persist
+  inboxes and outboxes, grant and redeem capability promises, invoke services,
+  and retry delivery.
+- Every role is killed after durably queuing an outgoing message. Every service
+  is killed after durably recording an outside-action result but before
+  replying. The same executables restart against the same private stores and
+  finish without repeating an outside action.
+- After completion and durable queue quiescence, a separate verifier container
+  reads the fixture through a read-only mount. It verifies artifact, receipt,
+  executable, implementation, and source-map CIDs; target assignments; all
+  eleven restart markers; all six accepted heads; empty queues; final state;
+  and exact service-ledger counts.
+
+The repeatable commands and complete boundary statement are in
+[`autonomous-container-test.md`](autonomous-container-test.md). This test does
+not claim complete non-Go libgrid emitters: heterogeneity currently applies to
+the role and service implementation targets, while the complete node control
+plane is generated Go.
+
 ### Unresolved Decisions
 
 - Production typed CBOR AST, custom bytecode, restricted WebAssembly, or
@@ -1083,11 +1114,15 @@ slice:
 6. Tests pin the target-step wire format, canonical assembly, exact identities,
    failure classifications, capability scope, duplicate suppression, and exact
    closure behavior.
+7. The eleven-node acceptance test runs the same shared workflow using only
+   direct node-to-node messages after launch. Forced crashes prove durable role
+   queues and idempotent service ledgers; read-only verification proves the
+   checked artifacts, restarts, final state, and absence of pending delivery.
 
 The remaining qualification path is:
 
-1. Record side-effect attempts separately from requests and replies, including
-   crash windows and reconciliation of unknown results.
+1. Generalize the experimental service ledger into a protocol for side-effect
+   attempts, committed results, replies, and reconciliation of unknown results.
 2. Execute every conformance vector in every applicable independently
    implemented target runtime; the complete application workflow now runs in
    all assigned targets, but the full vector-by-target matrix remains open.

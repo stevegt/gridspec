@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+GRID_AUTONOMOUS_MODE=heterogeneous exec "$script_dir/test-autonomous-node-containers"

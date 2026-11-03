@@ -1,0 +1,874 @@
+package gridmachine
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/ipfs/go-cid"
+
+	"github.com/promisegrid/gridspec/gridwire"
+)
+
+var autonomousSerial atomic.Uint64
+
+type autonomousRoute struct {
+	Selector    string `json:"selector"`
+	Destination string `json:"destination"`
+	Address     string `json:"address"`
+	Key         string `json:"key"`
+}
+
+type autonomousConfig struct {
+	Store          string            `json:"store"`
+	Listen         string            `json:"listen"`
+	Run            string            `json:"run"`
+	Key            string            `json:"key"`
+	BootstrapCAR   string            `json:"bootstrap_car"`
+	LauncherDir    string            `json:"launcher_dir"`
+	RepositoryRoot string            `json:"repository_root"`
+	Ready          string            `json:"ready"`
+	Completion     string            `json:"completion"`
+	Fault          string            `json:"fault"`
+	RetryMillis    int               `json:"retry_millis"`
+	Start          bool              `json:"start"`
+	Routes         []autonomousRoute `json:"routes"`
+}
+
+type autonomousNodeRecord struct {
+	Name                  string `json:"name"`
+	Kind                  string `json:"kind"`
+	Subject               string `json:"subject"`
+	Implementation        string `json:"implementation"`
+	ImplementationReceipt string `json:"implementation_receipt"`
+	ImplementationBackend string `json:"implementation_backend"`
+	ImplementationTarget  string `json:"implementation_target"`
+	Artifact              string `json:"artifact"`
+	Receipt               string `json:"receipt"`
+	Source                string `json:"source"`
+	SourceMap             string `json:"source_map"`
+	Executable            string `json:"executable"`
+	Fault                 string `json:"fault"`
+}
+
+type autonomousManifest struct {
+	Format         string                 `json:"format"`
+	Mode           string                 `json:"mode"`
+	Program        string                 `json:"program"`
+	ISA            string                 `json:"isa"`
+	Run            string                 `json:"run"`
+	ExpectedResult string                 `json:"expected_result"`
+	Nodes          []autonomousNodeRecord `json:"nodes"`
+}
+
+type autonomousFixture struct {
+	Root      string
+	Prefix    string
+	Manifest  autonomousManifest
+	NodeNames []string
+}
+
+type autonomousServiceLedger struct {
+	Effect string `json:"effect"`
+	Reply  string `json:"reply"`
+}
+
+func TestAutonomousGeneratedNodeWorkflow(t *testing.T) {
+	image := os.Getenv("GRID_AUTONOMOUS_CONTAINER_IMAGE")
+	if image == "" {
+		t.Skip("set GRID_AUTONOMOUS_CONTAINER_IMAGE to run the autonomous eleven-node workflow")
+	}
+	mode := os.Getenv("GRID_AUTONOMOUS_MODE")
+	if mode == "" {
+		mode = "go"
+	}
+	if mode != "go" && mode != "heterogeneous" {
+		t.Fatalf("unsupported autonomous mode %q", mode)
+	}
+	prefix := fmt.Sprintf("gridspec-auto-%d-%d", os.Getpid(), autonomousSerial.Add(1))
+	fixture := prepareAutonomousContainerFixture(t, mode, prefix)
+	network := prefix + "-net"
+	runDockerTestCommand(t, "network", "create", network)
+	t.Cleanup(func() { _ = exec.Command("docker", "network", "rm", network).Run() })
+	for _, name := range fixture.NodeNames {
+		startAutonomousContainer(t, image, network, fixture, name)
+	}
+	t.Cleanup(func() {
+		for _, name := range fixture.NodeNames {
+			_ = exec.Command("docker", "rm", "-f", prefix+"-"+name).Run()
+		}
+	})
+	for _, name := range fixture.NodeNames {
+		waitForAutonomousReady(t, fixture, name, 3*time.Minute)
+	}
+
+	restarted := make(map[string]bool, len(fixture.NodeNames))
+	deadline := time.Now().Add(8 * time.Minute)
+	completion := filepath.Join(fixture.Root, "runtime", "role-buyer", "completion.json")
+	for time.Now().Before(deadline) {
+		for _, node := range fixture.Manifest.Nodes {
+			if restarted[node.Name] {
+				continue
+			}
+			marker := filepath.Join(fixture.Root, "runtime", node.Name, "store", "fault-markers", node.Fault)
+			if _, err := os.Stat(marker); err == nil {
+				restartAutonomousContainer(t, image, network, fixture, node.Name)
+				restarted[node.Name] = true
+			} else if !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+		}
+		_, completeErr := os.Stat(completion)
+		if completeErr == nil && len(restarted) == len(fixture.NodeNames) {
+			break
+		}
+		if completeErr != nil && !errors.Is(completeErr, os.ErrNotExist) {
+			t.Fatal(completeErr)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if len(restarted) != len(fixture.NodeNames) {
+		t.Fatalf("only %d/%d generated nodes reached and recovered from their forced restart", len(restarted), len(fixture.NodeNames))
+	}
+	if _, err := os.Stat(completion); err != nil {
+		t.Fatalf("autonomous workflow did not complete: %v\n%s", err, autonomousContainerLogs(fixture))
+	}
+	waitForAutonomousQuiescence(t, fixture, 2*time.Minute)
+	for _, name := range fixture.NodeNames {
+		runDockerTestCommand(t, "rm", "-f", prefix+"-"+name)
+	}
+	runAutonomousVerifierContainer(t, image, fixture)
+}
+
+func waitForAutonomousQuiescence(t *testing.T, fixture autonomousFixture, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	stable := 0
+	for time.Now().Before(deadline) {
+		empty := true
+		for _, name := range fixture.NodeNames {
+			for _, queue := range []string{"node-inbox/pending", "node-outbox/pending"} {
+				entries, err := os.ReadDir(filepath.Join(fixture.Root, "runtime", name, "store", queue))
+				if err != nil || len(entries) != 0 {
+					empty = false
+				}
+			}
+		}
+		if empty {
+			stable++
+			if stable == 10 {
+				return
+			}
+		} else {
+			stable = 0
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("generated nodes did not reach durable queue quiescence\n%s", autonomousContainerLogs(fixture))
+}
+
+func TestAutonomousGeneratedNodeVerifier(t *testing.T) {
+	if os.Getenv("GRID_AUTONOMOUS_VERIFY") != "1" {
+		t.Skip("autonomous read-only verifier helper")
+	}
+	verifyAutonomousContainerFixture(t, os.Getenv("GRID_AUTONOMOUS_FIXTURE"))
+}
+
+func TestExportAutonomousGeneratedSources(t *testing.T) {
+	output := os.Getenv("GRID_AUTONOMOUS_EXPORT_DIR")
+	if output == "" {
+		t.Skip("set GRID_AUTONOMOUS_EXPORT_DIR to retain generated autonomous sources")
+	}
+	fixture := prepareAutonomousContainerFixture(t, "heterogeneous", "retained-autonomous")
+	exportAutonomousGeneratedSources(t, fixture, output)
+}
+
+func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autonomousFixture {
+	t.Helper()
+	ctx := context.Background()
+	root := t.TempDir()
+	store, err := OpenDirectoryStore(filepath.Join(root, "build-store"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow, err := BootstrapOrderWorkflow(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	order, err := putOrderRaw(ctx, store, "order/autonomous/generated-nodes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialState, err := PutOrderInitialState(ctx, store, workflow, order)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roleNames := []string{"buyer", "accounting", "manufacturer", "inspector", "carrier-a", "carrier-b"}
+	roleKeys := make(map[string]ed25519.PrivateKey, len(roleNames))
+	roleAgents := make(map[string]cid.Cid, len(roleNames))
+	bindings := make([]RoleBinding, 0, len(roleNames))
+	for _, name := range roleNames {
+		key := deterministicPrivateKey("autonomous/role/" + name)
+		agent, err := PutAgentPublicKey(ctx, store, key.Public().(ed25519.PublicKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		roleKeys[name], roleAgents[name] = key, agent
+		bindings = append(bindings, RoleBinding{Role: workflow.Roles[name].CID, Agent: agent})
+	}
+	nonce, err := putOrderRaw(ctx, store, "run/autonomous/generated-nodes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := PutISARunContext(ctx, store, ISARunContext{
+		Nonce: nonce, Program: workflow.Image.Descriptor, InitialState: initialState, Roles: bindings,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	targets, err := BootstrapTargets(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type targetSelection struct{ backend, target cid.Cid }
+	selections := make(map[string]targetSelection, len(roleNames))
+	for _, name := range roleNames {
+		selections[name] = targetSelection{targets.GoSource, targets.GoPortable}
+	}
+	if mode == "heterogeneous" {
+		selections = map[string]targetSelection{
+			"buyer":        {targets.BrowserJS, targets.BrowserES2022},
+			"accounting":   {targets.GoSource, targets.GoPortable},
+			"manufacturer": {targets.FreestandingC, targets.WASM32},
+			"inspector":    {targets.FreestandingC, targets.AVR},
+			"carrier-a":    {targets.RustSource, targets.NativeRust},
+			"carrier-b":    {targets.FreestandingC, targets.NativeC11},
+		}
+	}
+	roleBuilds := make(map[string]TargetBuildResult, len(roleNames))
+	targetClosure := make([]cid.Cid, 0)
+	for _, name := range roleNames {
+		selection := selections[name]
+		build, err := CompileRoleArtifact(ctx, store, TargetBuildRequest{
+			Program: workflow.Image.Descriptor, Role: workflow.Roles[name].CID,
+			Backend: selection.backend, Target: selection.target,
+		})
+		if err != nil {
+			t.Fatalf("compile %s role: %v", name, err)
+		}
+		if err := build.Materialize(ctx, store); err != nil {
+			t.Fatal(err)
+		}
+		roleBuilds[name] = build
+		targetClosure = append(targetClosure, build.Required...)
+		for _, block := range build.Blocks {
+			targetClosure = append(targetClosure, block.CID)
+		}
+	}
+	sources, err := BootstrapLibgridSources(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serviceNames := []string{"finance", "factory", "inspection", "carrier-a", "carrier-b"}
+	serviceModules := map[string]GridModule{
+		"finance": sources.Services["service.finance"], "factory": sources.Services["service.factory"],
+		"inspection": sources.Services["service.inspection"], "carrier-a": sources.Services["service.carrier-a"],
+		"carrier-b": sources.Services["service.carrier-b"],
+	}
+	serviceKeys := make(map[string]ed25519.PrivateKey, len(serviceNames))
+	serviceAgents := make(map[string]cid.Cid, len(serviceNames))
+	for _, name := range serviceNames {
+		key := deterministicPrivateKey("autonomous/service/" + name)
+		agent, err := PutAgentPublicKey(ctx, store, key.Public().(ed25519.PublicKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		serviceKeys[name], serviceAgents[name] = key, agent
+	}
+	serviceSelections := make(map[string]targetSelection, len(serviceNames))
+	for _, name := range serviceNames {
+		serviceSelections[name] = targetSelection{targets.GoSource, targets.GoPortable}
+	}
+	if mode == "heterogeneous" {
+		serviceSelections = map[string]targetSelection{
+			"finance":    {targets.GoSource, targets.GoPortable},
+			"factory":    {targets.FreestandingC, targets.WASM32},
+			"inspection": {targets.FreestandingC, targets.NativeC11},
+			"carrier-a":  {targets.RustSource, targets.NativeRust},
+			"carrier-b":  {targets.FreestandingC, targets.NativeC11},
+		}
+	}
+	serviceBuilds := make(map[string]ServiceTargetBuildResult, len(serviceNames))
+	serviceTargetClosure := make([]cid.Cid, 0)
+	for _, name := range serviceNames {
+		selection := serviceSelections[name]
+		build, err := CompileServiceTarget(ctx, store, ServiceTargetBuildRequest{
+			Module: serviceModules[name].CID, Backend: selection.backend, Target: selection.target,
+		})
+		if err != nil {
+			t.Fatalf("compile service target %s: %v", name, err)
+		}
+		serviceBuilds[name] = build
+		serviceTargetClosure = append(serviceTargetClosure,
+			build.Artifact, build.Receipt, build.Source, build.SourceMap,
+			serviceModules[name].CID, serviceModules[name].Source,
+		)
+	}
+
+	manifest := autonomousManifest{
+		Format: "grid-autonomous-fixture/v1", Mode: mode, Program: workflow.Image.Descriptor.String(),
+		ISA: workflow.Builtins.ISA.String(), Run: run.CID.String(), ExpectedResult: workflow.Results["complete"].String(),
+	}
+	nodeNames := make([]string, 0, 11)
+	for _, name := range roleNames {
+		nodeName := "role-" + name
+		roleBuild := roleBuilds[name]
+		build, err := CompileGoNode(ctx, store, NodeGoBuildRequest{
+			Program: workflow.Image.Descriptor, ISA: workflow.Builtins.ISA,
+			Subject: workflow.Roles[name].CID, Implementation: roleBuild.Artifact,
+			Libgrid: sources.Node.CID, Mode: NodeBuildRole,
+		})
+		if err != nil {
+			t.Fatalf("compile node %s: %v", nodeName, err)
+		}
+		record := retainAutonomousNode(t, ctx, root, store, nodeName, "role", "after-queue", roleKeys[name], build, roleBuild.Receipt)
+		manifest.Nodes, nodeNames = append(manifest.Nodes, record), append(nodeNames, nodeName)
+	}
+	for _, name := range serviceNames {
+		nodeName := "service-" + name
+		serviceBuild := serviceBuilds[name]
+		build, err := CompileGoNode(ctx, store, NodeGoBuildRequest{
+			Program: workflow.Image.Descriptor, ISA: workflow.Builtins.ISA,
+			Subject: serviceAgents[name], Implementation: serviceBuild.Artifact,
+			ServiceModule: serviceModules[name].CID, Libgrid: sources.Node.CID, Mode: NodeBuildService,
+		})
+		if err != nil {
+			t.Fatalf("compile node %s: %v", nodeName, err)
+		}
+		record := retainAutonomousNode(t, ctx, root, store, nodeName, "service", "after-service-commit", serviceKeys[name], build, serviceBuild.Receipt)
+		manifest.Nodes, nodeNames = append(manifest.Nodes, record), append(nodeNames, nodeName)
+	}
+
+	closure, err := WorkflowClosureCIDs(ctx, store, run.CID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closure = uniqueSortedCIDs(append(append(closure, targetClosure...), serviceTargetClosure...))
+	bundle, err := BuildTransferBundle(ctx, store, run.CID, closure)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteTransferCARv2(ctx, bundle, filepath.Join(root, "bootstrap.car")); err != nil {
+		t.Fatal(err)
+	}
+
+	routes := make([]autonomousRoute, 0, len(roleNames)+len(workflow.SideEffects))
+	for _, name := range roleNames {
+		routes = append(routes, autonomousRoute{
+			Selector: workflow.Roles[name].CID.String(), Destination: workflow.Roles[name].CID.String(),
+			Address: prefix + "-role-" + name + ":7777", Key: roleAgents[name].String(),
+		})
+	}
+	for effectName, effect := range workflow.SideEffects {
+		serviceName := serviceForEffect(effectName)
+		routes = append(routes, autonomousRoute{
+			Selector: effect.CID.String(), Destination: serviceAgents[serviceName].String(),
+			Address: prefix + "-service-" + serviceName + ":7777", Key: serviceAgents[serviceName].String(),
+		})
+	}
+	sort.Slice(routes, func(left, right int) bool { return routes[left].Selector < routes[right].Selector })
+	for _, node := range manifest.Nodes {
+		config := autonomousConfig{
+			Store: "/runtime/store", Listen: ":7777", Run: run.CID.String(),
+			Key: "/fixture/keys/" + node.Name + ".key", BootstrapCAR: "/fixture/bootstrap.car",
+			LauncherDir: "/runtime/launchers", RepositoryRoot: "/src", Ready: "/runtime/ready",
+			Fault: node.Fault, RetryMillis: 50, Start: node.Name == "role-buyer", Routes: routes,
+		}
+		if node.Name == "role-buyer" {
+			config.Completion = "/runtime/completion.json"
+		}
+		writeAutonomousJSON(t, filepath.Join(root, "config", node.Name+".json"), config, 0o600)
+		if err := os.MkdirAll(filepath.Join(root, "runtime", node.Name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeAutonomousJSON(t, filepath.Join(root, "manifest.json"), manifest, 0o600)
+	return autonomousFixture{Root: root, Prefix: prefix, Manifest: manifest, NodeNames: nodeNames}
+}
+
+func retainAutonomousNode(
+	t *testing.T, ctx context.Context, root string, store Store, name, kind, fault string,
+	key ed25519.PrivateKey, build NodeBuildResult, implementationReceipt cid.Cid,
+) autonomousNodeRecord {
+	t.Helper()
+	artifact, err := LoadNodeArtifact(ctx, store, build.Artifact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executable, err := store.Get(ctx, build.Executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := store.Get(ctx, build.Source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeAutonomousFile(t, filepath.Join(root, "bin", name), executable, 0o755)
+	writeAutonomousFile(t, filepath.Join(root, "generated", name+".go"), source, 0o600)
+	writeAutonomousFile(t, filepath.Join(root, "keys", name+".key"), key, 0o600)
+	record := autonomousNodeRecord{
+		Name: name, Kind: kind, Subject: artifact.Subject.String(), Implementation: artifact.Implementation.String(),
+		ImplementationReceipt: implementationReceipt.String(),
+		Artifact:              build.Artifact.String(), Receipt: build.Receipt.String(), Source: build.Source.String(),
+		SourceMap: build.SourceMap.String(), Executable: build.Executable.String(), Fault: fault,
+	}
+	if kind == "role" {
+		implementation, err := LoadTargetArtifact(ctx, store, artifact.Implementation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record.ImplementationBackend, record.ImplementationTarget = implementation.Backend.String(), implementation.Target.String()
+	} else {
+		implementation, err := LoadServiceTargetArtifact(ctx, store, artifact.Implementation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record.ImplementationBackend, record.ImplementationTarget = implementation.Backend.String(), implementation.Target.String()
+	}
+	return record
+}
+
+func exportAutonomousGeneratedSources(t *testing.T, fixture autonomousFixture, output string) {
+	t.Helper()
+	ctx := context.Background()
+	store, err := OpenDirectoryStore(filepath.Join(fixture.Root, "build-store"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootReadme := []byte("# Autonomous order-fulfillment exports\n\n" +
+		"Each receipt directory retains a generated autonomous node and the exact\n" +
+		"target-language role or service implementation it invokes. These files are\n" +
+		"append-only and must not be removed or replaced without repository-owner\n" +
+		"approval. Executable bytes remain content-addressed by the build record but\n" +
+		"are not checked into Git. The nested Go module boundary keeps these mixed-\n" +
+		"language archival directories out of the repository's ordinary `go test ./...`\n" +
+		"package walk.\n")
+	rootGoMod := []byte("module github.com/promisegrid/gridspec-generated/order-fulfillment/autonomous\n\ngo 1.25.7\n")
+	if err := os.MkdirAll(output, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	retainAutonomousExportFile(t, filepath.Join(output, "README.md"), rootReadme)
+	retainAutonomousExportFile(t, filepath.Join(output, "go.mod"), rootGoMod)
+	for _, node := range fixture.Manifest.Nodes {
+		nodeArtifact := mustAutonomousCID(t, node.Artifact)
+		nodeReceipt := mustAutonomousCID(t, node.Receipt)
+		artifact, err := LoadNodeArtifact(ctx, store, nodeArtifact)
+		if err != nil {
+			t.Fatal(err)
+		}
+		nodeSource, err := store.Get(ctx, artifact.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		implementationReceipt := mustAutonomousCID(t, node.ImplementationReceipt)
+		var implementationSource, implementationMap cid.Cid
+		var backend cid.Cid
+		if node.Kind == "role" {
+			implementation, err := LoadTargetArtifact(ctx, store, artifact.Implementation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			implementationSource, implementationMap, backend = implementation.Source, implementation.SourceMap, implementation.Backend
+		} else {
+			implementation, err := LoadServiceTargetArtifact(ctx, store, artifact.Implementation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			implementationSource, implementationMap, backend = implementation.Source, implementation.SourceMap, implementation.Backend
+		}
+		extension, err := targetSourceExtension(targets, backend)
+		if err != nil {
+			t.Fatal(err)
+		}
+		implementationBytes, err := store.Get(ctx, implementationSource)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record, err := json.MarshalIndent(struct {
+			Format  string               `json:"format"`
+			Program string               `json:"program"`
+			ISA     string               `json:"isa"`
+			Node    autonomousNodeRecord `json:"node"`
+		}{"grid-autonomous-source-export/v1", fixture.Manifest.Program, fixture.Manifest.ISA, node}, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		record = append(record, '\n')
+		readme := []byte(fmt.Sprintf(
+			"# Generated autonomous node\n\nNode: `%s`\n\nNode receipt: `%s`\n\nImplementation: `%s`\n\n"+
+				"`node.go` is compiled from the maintained libgrid gridasm module. `implementation%s` is compiled from the application role or service gridasm. This receipt directory is append-only.\n",
+			node.Name, node.Receipt, node.Implementation, extension,
+		))
+		files := map[string][]byte{
+			"README.md": readme, "build.json": record, "node.go": nodeSource,
+			"node-artifact.cbor":                mustAutonomousBlock(t, ctx, store, nodeArtifact),
+			"node-build-receipt.cbor":           mustAutonomousBlock(t, ctx, store, nodeReceipt),
+			"node-source-map.cbor":              mustAutonomousBlock(t, ctx, store, artifact.SourceMap),
+			"implementation" + extension:        implementationBytes,
+			"implementation-artifact.cbor":      mustAutonomousBlock(t, ctx, store, artifact.Implementation),
+			"implementation-build-receipt.cbor": mustAutonomousBlock(t, ctx, store, implementationReceipt),
+			"implementation-source-map.cbor":    mustAutonomousBlock(t, ctx, store, implementationMap),
+		}
+		directory := filepath.Join(output, node.Name, node.Receipt)
+		if err := retainTargetExport(directory, files); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func mustAutonomousBlock(t *testing.T, ctx context.Context, store Store, blockCID cid.Cid) []byte {
+	t.Helper()
+	data, err := store.Get(ctx, blockCID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func retainAutonomousExportFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if existing, err := os.ReadFile(path); err == nil {
+		if !bytes.Equal(existing, data) {
+			t.Fatalf("refusing to overwrite retained generated file %s", path)
+		}
+		return
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func serviceForEffect(effect string) string {
+	switch {
+	case effect == "reserve-funds" || effect == "release-funds" || effect == "settle-payment":
+		return "finance"
+	case effect == "manufacture":
+		return "factory"
+	case effect == "inspect":
+		return "inspection"
+	case strings.HasPrefix(effect, "carrier-a-"):
+		return "carrier-a"
+	case strings.HasPrefix(effect, "carrier-b-"):
+		return "carrier-b"
+	default:
+		panic("no service for " + effect)
+	}
+}
+
+func startAutonomousContainer(t *testing.T, image, network string, fixture autonomousFixture, name string) {
+	t.Helper()
+	runtimeRoot := filepath.Join(fixture.Root, "runtime", name)
+	for _, directory := range []string{"home", "go-cache", "launchers"} {
+		if err := os.MkdirAll(filepath.Join(runtimeRoot, directory), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	container := fixture.Prefix + "-" + name
+	arguments := []string{
+		"run", "-d", "--name", container, "--network", network, "--shm-size", "256m",
+		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
+		"--mount", "type=bind,src=" + fixture.Root + ",dst=/fixture,readonly",
+		"--mount", "type=bind,src=" + runtimeRoot + ",dst=/runtime",
+		"--env", "HOME=/runtime/home", "--env", "GOCACHE=/runtime/go-cache",
+		"--env", "GOMODCACHE=/go/pkg/mod", "--env", "GOTOOLCHAIN=local",
+		"--entrypoint", "/fixture/bin/" + name, image,
+		"-config", "/fixture/config/" + name + ".json",
+	}
+	runDockerTestCommand(t, arguments...)
+}
+
+func restartAutonomousContainer(t *testing.T, image, network string, fixture autonomousFixture, name string) {
+	t.Helper()
+	runDockerTestCommand(t, "rm", "-f", fixture.Prefix+"-"+name)
+	ready := filepath.Join(fixture.Root, "runtime", name, "ready")
+	if err := os.Remove(ready); err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	startAutonomousContainer(t, image, network, fixture, name)
+	waitForAutonomousReady(t, fixture, name, 3*time.Minute)
+}
+
+func waitForAutonomousReady(t *testing.T, fixture autonomousFixture, name string, timeout time.Duration) {
+	t.Helper()
+	path := filepath.Join(fixture.Root, "runtime", name, "ready")
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if data, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) > 0 {
+			return
+		}
+		container := fixture.Prefix + "-" + name
+		output, err := exec.Command("docker", "inspect", "-f", "{{.State.Running}}", container).CombinedOutput()
+		if err != nil || strings.TrimSpace(string(output)) != "true" {
+			t.Fatalf("generated node %s exited before ready: %v\n%s\n%s", name, err, output, autonomousContainerLog(fixture, name))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("generated node %s did not become ready\n%s", name, autonomousContainerLog(fixture, name))
+}
+
+func runAutonomousVerifierContainer(t *testing.T, image string, fixture autonomousFixture) {
+	t.Helper()
+	arguments := []string{
+		"run", "--rm", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
+		"--mount", "type=bind,src=" + fixture.Root + ",dst=/fixture,readonly",
+		"--env", "GRID_AUTONOMOUS_VERIFY=1", "--env", "GRID_AUTONOMOUS_FIXTURE=/fixture",
+		image, "-test.run=^TestAutonomousGeneratedNodeVerifier$", "-test.count=1", "-test.v",
+	}
+	runDockerTestCommand(t, arguments...)
+}
+
+func verifyAutonomousContainerFixture(t *testing.T, root string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest autonomousManifest
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Format != "grid-autonomous-fixture/v1" || len(manifest.Nodes) != 11 {
+		t.Fatalf("invalid autonomous manifest: %#v", manifest)
+	}
+	store, err := OpenDirectoryStore(filepath.Join(root, "build-store"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range manifest.Nodes {
+		artifactCID := mustAutonomousCID(t, node.Artifact)
+		receiptCID := mustAutonomousCID(t, node.Receipt)
+		artifact, err := LoadNodeArtifact(ctx, store, artifactCID)
+		if err != nil {
+			t.Fatalf("load %s artifact: %v", node.Name, err)
+		}
+		receipt, err := LoadNodeBuildReceipt(ctx, store, receiptCID)
+		if err != nil || !receipt.Artifact.Equals(artifact.CID) {
+			t.Fatalf("load %s receipt: %v", node.Name, err)
+		}
+		executable, err := os.ReadFile(filepath.Join(root, "bin", node.Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		executableCID, err := gridwire.RawCID(executable)
+		if err != nil || !executableCID.Equals(artifact.Executable) || node.Executable != executableCID.String() {
+			t.Fatalf("%s executable differs from its build receipt", node.Name)
+		}
+		implementationReceipt := mustAutonomousCID(t, node.ImplementationReceipt)
+		if node.Kind == "role" {
+			implementation, err := LoadTargetArtifact(ctx, store, artifact.Implementation)
+			if err != nil {
+				t.Fatalf("load %s role implementation: %v", node.Name, err)
+			}
+			implementationRecord, err := LoadTargetBuildReceipt(ctx, store, implementationReceipt)
+			if err != nil || !implementationRecord.Artifact.Equals(implementation.CID) {
+				t.Fatalf("load %s role implementation receipt: %v", node.Name, err)
+			}
+			if node.ImplementationBackend != implementation.Backend.String() || node.ImplementationTarget != implementation.Target.String() {
+				t.Fatalf("%s role target differs from manifest", node.Name)
+			}
+		} else {
+			implementation, err := LoadServiceTargetArtifact(ctx, store, artifact.Implementation)
+			if err != nil {
+				t.Fatalf("load %s service implementation: %v", node.Name, err)
+			}
+			implementationRecord, err := LoadServiceTargetBuildReceipt(ctx, store, implementationReceipt)
+			if err != nil || !implementationRecord.Artifact.Equals(implementation.CID) {
+				t.Fatalf("load %s service implementation receipt: %v", node.Name, err)
+			}
+			if node.ImplementationBackend != implementation.Backend.String() || node.ImplementationTarget != implementation.Target.String() {
+				t.Fatalf("%s service target differs from manifest", node.Name)
+			}
+		}
+		entries, err := LoadNodeSourceMap(ctx, store, artifact.SourceMap)
+		if err != nil || len(entries) != 23 {
+			t.Fatalf("%s source map has %d entries: %v", node.Name, len(entries), err)
+		}
+		marker := filepath.Join(root, "runtime", node.Name, "store", "fault-markers", node.Fault)
+		if _, err := os.Stat(marker); err != nil {
+			t.Fatalf("%s has no durable forced-restart marker: %v", node.Name, err)
+		}
+		for _, queue := range []string{"node-inbox/pending", "node-outbox/pending"} {
+			entries, err := os.ReadDir(filepath.Join(root, "runtime", node.Name, "store", queue))
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("%s has undrained %s: %d entries, %v", node.Name, queue, len(entries), err)
+			}
+		}
+		if node.Kind == "role" {
+			runtimeStore, err := OpenDirectoryStore(filepath.Join(root, "runtime", node.Name, "store"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			head, err := runtimeStore.ReadAcceptedHead(ctx)
+			if err != nil || !head.Defined() {
+				t.Fatalf("%s has no accepted transition head: %v", node.Name, err)
+			}
+		}
+	}
+	wantTargets := make(map[string][2]cid.Cid, len(manifest.Nodes))
+	for _, node := range manifest.Nodes {
+		wantTargets[node.Name] = [2]cid.Cid{targets.GoSource, targets.GoPortable}
+	}
+	if manifest.Mode == "heterogeneous" {
+		wantTargets["role-buyer"] = [2]cid.Cid{targets.BrowserJS, targets.BrowserES2022}
+		wantTargets["role-manufacturer"] = [2]cid.Cid{targets.FreestandingC, targets.WASM32}
+		wantTargets["role-inspector"] = [2]cid.Cid{targets.FreestandingC, targets.AVR}
+		wantTargets["role-carrier-a"] = [2]cid.Cid{targets.RustSource, targets.NativeRust}
+		wantTargets["role-carrier-b"] = [2]cid.Cid{targets.FreestandingC, targets.NativeC11}
+		wantTargets["service-factory"] = [2]cid.Cid{targets.FreestandingC, targets.WASM32}
+		wantTargets["service-inspection"] = [2]cid.Cid{targets.FreestandingC, targets.NativeC11}
+		wantTargets["service-carrier-a"] = [2]cid.Cid{targets.RustSource, targets.NativeRust}
+		wantTargets["service-carrier-b"] = [2]cid.Cid{targets.FreestandingC, targets.NativeC11}
+	}
+	for _, node := range manifest.Nodes {
+		want := wantTargets[node.Name]
+		if node.ImplementationBackend != want[0].String() || node.ImplementationTarget != want[1].String() {
+			t.Fatalf("%s implementation target = %s/%s, want %s/%s", node.Name,
+				node.ImplementationBackend, node.ImplementationTarget, want[0], want[1])
+		}
+	}
+	completionData, err := os.ReadFile(filepath.Join(root, "runtime", "role-buyer", "completion.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var completion map[string]string
+	if err := json.Unmarshal(completionData, &completion); err != nil {
+		t.Fatal(err)
+	}
+	if completion["program"] != manifest.Program || completion["run"] != manifest.Run || completion["result"] != manifest.ExpectedResult {
+		t.Fatalf("completion differs from checked fixture: %#v", completion)
+	}
+	wantEffects := map[string]map[string]int{
+		"service-finance": {"reserve-funds": 1, "settle-payment": 1},
+		"service-factory": {"manufacture": 2}, "service-inspection": {"inspect": 2},
+		"service-carrier-a": {"carrier-a-quote": 1},
+		"service-carrier-b": {"carrier-b-quote": 1, "carrier-b-deliver": 1, "carrier-b-status": 1},
+	}
+	for node, want := range wantEffects {
+		ledger := filepath.Join(root, "runtime", node, "store", "service-ledger")
+		entries, err := os.ReadDir(ledger)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make(map[string]int)
+		for _, entry := range entries {
+			data, err := os.ReadFile(filepath.Join(ledger, entry.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var record autonomousServiceLedger
+			if err := json.Unmarshal(data, &record); err != nil || record.Effect == "" || record.Reply == "" {
+				t.Fatalf("invalid %s ledger record %s: %v", node, entry.Name(), err)
+			}
+			got[record.Effect]++
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s outside-action ledger = %v, want %v", node, got, want)
+		}
+	}
+	t.Logf("verified autonomous %s workflow: 11 generated nodes, 11 forced restarts, and no repeated outside action", manifest.Mode)
+}
+
+func runDockerTestCommand(t *testing.T, arguments ...string) string {
+	t.Helper()
+	command := exec.Command("docker", arguments...)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("docker %s: %v\n%s", strings.Join(arguments, " "), err, output)
+	}
+	return strings.TrimSpace(string(output))
+}
+
+func autonomousContainerLog(fixture autonomousFixture, name string) string {
+	output, _ := exec.Command("docker", "logs", fixture.Prefix+"-"+name).CombinedOutput()
+	return string(output)
+}
+
+func autonomousContainerLogs(fixture autonomousFixture) string {
+	var result strings.Builder
+	for _, name := range fixture.NodeNames {
+		result.WriteString("\n--- " + name + " ---\n")
+		result.WriteString(autonomousContainerLog(fixture, name))
+	}
+	return result.String()
+}
+
+func writeAutonomousJSON(t *testing.T, path string, value any, mode os.FileMode) {
+	t.Helper()
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeAutonomousFile(t, path, append(data, '\n'), mode)
+}
+
+func writeAutonomousFile(t *testing.T, path string, data []byte, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustAutonomousCID(t *testing.T, text string) cid.Cid {
+	t.Helper()
+	value, err := cid.Parse(text)
+	if err != nil || value.String() != text {
+		t.Fatalf("invalid manifest CID %q", text)
+	}
+	return value
+}
+
+func TestAutonomousFixtureServiceMapping(t *testing.T) {
+	for effect, want := range map[string]string{
+		"reserve-funds": "finance", "manufacture": "factory", "inspect": "inspection",
+		"carrier-a-quote": "carrier-a", "carrier-b-status": "carrier-b",
+	} {
+		if got := serviceForEffect(effect); got != want {
+			t.Fatalf("serviceForEffect(%q) = %q, want %q", effect, got, want)
+		}
+	}
+}

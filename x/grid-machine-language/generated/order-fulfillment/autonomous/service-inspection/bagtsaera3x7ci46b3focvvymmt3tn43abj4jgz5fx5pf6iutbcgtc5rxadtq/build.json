@@ -1,0 +1,20 @@
+{
+  "format": "grid-autonomous-source-export/v1",
+  "program": "bagtsaerafzulza3dk6cx2fbno6kifhqdxingohzws4sp5h5sgy6g2xmnmn6q",
+  "isa": "bagtsaeraszqxlvxdknhnfxx7imftslmuw7asbkcc3ypniufhcz6hbm3pibyq",
+  "node": {
+    "name": "service-inspection",
+    "kind": "service",
+    "subject": "bafkreibengjgbni7ddhgazjdktp5hdc5enpmmdhjt47c5brlo7mozrarja",
+    "implementation": "bagtsaerarqa3nrnukkg52xqdmyenso5rdvrhou6utjd3rjlp6ufbecthfqrq",
+    "implementation_receipt": "bagtsaeraqiznw7gg326vhhz5kmizqe2wt2ofprnu4o4q54ph4wctttejyhyq",
+    "implementation_backend": "bafkreiekhfpk4lfacb2tdizwsxf3tg5ofnfjh3gfmf2xuw7r6n2xzpoikq",
+    "implementation_target": "bafkreid4lwgtgv375mak6fwiqosclsangyhb5buk5ehc3y6vqve3zs4uca",
+    "artifact": "bagtsaeras3luoe2k4iduzafi4vkmhflzeoayjxjrr5tyugx7ubsn3hrcxsva",
+    "receipt": "bagtsaera3x7ci46b3focvvymmt3tn43abj4jgz5fx5pf6iutbcgtc5rxadtq",
+    "source": "bafkreibcel3skoz7tmno4jfoyedmc2yq4fzq5j5vtrcurvhhtzy6nohjfi",
+    "source_map": "bagtsaeravjdw4deajg2ykiwyv4wygo6ei3xc52v5oz2yxl2lmksidjjoncva",
+    "executable": "bafkreibiggeiebvmnhdwbubmzy7xdiugxzhrey7uw4wflqa74ogydirl7a",
+    "fault": "after-service-commit"
+  }
+}

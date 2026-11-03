@@ -81,10 +81,29 @@ message containing the exact program, ISA, role, target, and program-counter
 identities, decoded state, and local limits. Generated Go and native C execute
 as separately built processes, JavaScript executes in a browser, no-WASI
 WebAssembly executes as a linked module, and ATmega328P firmware executes in an
-AVR emulator. The current container test is host-driven reducer conformance:
-the host routes activations and simulates services while requiring every
-generated reducer result to match a reference run. It is not autonomous-node
-acceptance.
+AVR emulator. The generated-target container test is host-driven reducer
+conformance: the host routes activations and simulates services while requiring
+every generated reducer result to match a reference run. It is not
+autonomous-node acceptance.
+
+A separate autonomous acceptance test compiles complete Go node executables
+from maintained `libgrid` Gridasm, six role implementations from the application
+Gridasm, and five service implementations from service Gridasm. It starts those
+eleven executables in separate containers with private stores and keys. During
+the workflow the host only observes durable markers, kills and restarts each
+container once, observes completion and queue quiescence, and stops the nodes.
+The nodes themselves exchange signed peer messages, grant and redeem capability
+promises, invoke services, persist state, recover, retry, and finish the shared
+workflow. A final verifier container receives the fixture read-only and rejects
+wrong artifacts, source maps, target assignments, restart evidence, accepted
+heads, queue state, completion state, or service-ledger counts.
+
+The current complete-node emitter is Go. Heterogeneity is exercised by the
+separately generated role and service targets: browser JavaScript, portable Go,
+native C, no-WASI WebAssembly, AVR firmware, and native Rust. This proves that
+the application and service decisions come from Gridasm across those targets;
+it does not claim that a complete libgrid node runtime is already emitted in
+each of those languages.
 
 The source declares its application data, roles, side-effect protocols, and all
 28 opcode bodies; Go supplies the bootstrap assembler, reference executor, and

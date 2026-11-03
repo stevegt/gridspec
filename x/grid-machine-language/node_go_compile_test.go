@@ -53,7 +53,7 @@ func TestCompileGoNodeFromGridasm(t *testing.T) {
 	}
 }
 
-func TestRenderGoServiceNodeUsesGridasmRules(t *testing.T) {
+func TestRenderGoServiceNodeUsesTargetArtifact(t *testing.T) {
 	ctx := context.Background()
 	fixture := prepareGeneratedWorkflowFixture(t, ctx, false)
 	sources, err := BootstrapLibgridSources(ctx, fixture.source)
@@ -61,22 +61,29 @@ func TestRenderGoServiceNodeUsesGridasmRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := sources.Services["service.carrier-b"]
-	behavior, err := CompileServiceBehavior(service)
+	targets, err := BootstrapTargets(ctx, fixture.source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := CompileServiceTarget(ctx, fixture.source, ServiceTargetBuildRequest{
+		Module: service.CID, Backend: targets.GoSource, Target: targets.GoPortable,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	source, err := renderGoNode(NodeGoBuildRequest{
 		Program: fixture.workflow.Image.Descriptor, ISA: fixture.workflow.Builtins.ISA,
-		Subject: fixture.agentKeys["carrier-b"], Implementation: service.CID,
-		Libgrid: sources.Node.CID, Mode: NodeBuildService,
-	}, behavior)
+		Subject: fixture.agentKeys["carrier-b"], Implementation: target.Artifact,
+		ServiceModule: service.CID, Libgrid: sources.Node.CID, Mode: NodeBuildService,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(source, []byte("carrier-b-deliver")) || !bytes.Contains(source, []byte("unknown")) {
-		t.Fatal("generated service source omits behavior declared by gridasm")
+	if bytes.Contains(source, []byte("carrier-b-deliver")) || bytes.Contains(source, []byte(`"unknown"`)) ||
+		!bytes.Contains(source, []byte(target.Artifact.String())) {
+		t.Fatal("generated node embeds service decisions instead of the service target artifact")
 	}
-	if _, err := mapGoNodeSource(source, sources.Node, service, NodeBuildService); err != nil {
+	if _, err := mapGoNodeSource(source, sources.Node); err != nil {
 		t.Fatal(err)
 	}
 }

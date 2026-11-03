@@ -3,7 +3,6 @@ package gridmachine
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/format"
@@ -39,6 +38,7 @@ type NodeGoBuildRequest struct {
 	ISA            cid.Cid
 	Subject        cid.Cid
 	Implementation cid.Cid
+	ServiceModule  cid.Cid
 	Libgrid        cid.Cid
 	Mode           NodeBuildMode
 	RepositoryRoot string
@@ -50,13 +50,6 @@ type NodeBuildResult struct {
 	SourceMap  cid.Cid
 	Source     cid.Cid
 	Executable cid.Cid
-}
-
-type nodeCompiledRule struct {
-	Effect      string   `json:"effect"`
-	Statuses    []string `json:"statuses"`
-	PayloadKind string   `json:"payload_kind"`
-	PayloadInt  int64    `json:"payload_int"`
 }
 
 // CompileGoNode deterministically lowers maintained gridasm modules and one
@@ -91,7 +84,6 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 	}
 
 	var service GridModule
-	var behavior ServiceBehavior
 	switch request.Mode {
 	case NodeBuildRole:
 		implementation, err := LoadTargetArtifact(ctx, store, request.Implementation)
@@ -103,12 +95,21 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 			return NodeBuildResult{}, fmt.Errorf("role implementation selects another program, ISA, or role")
 		}
 	case NodeBuildService:
-		service, err = LoadGridModule(ctx, store, request.Implementation)
+		if !request.ServiceModule.Defined() {
+			return NodeBuildResult{}, fmt.Errorf("service module is required")
+		}
+		implementation, err := LoadServiceTargetArtifact(ctx, store, request.Implementation)
 		if err != nil {
 			return NodeBuildResult{}, err
 		}
-		behavior, err = CompileServiceBehavior(service)
+		if !implementation.Module.Equals(request.ServiceModule) {
+			return NodeBuildResult{}, fmt.Errorf("service target selects another gridasm module")
+		}
+		service, err = LoadGridModule(ctx, store, request.ServiceModule)
 		if err != nil {
+			return NodeBuildResult{}, err
+		}
+		if _, err := CompileServiceBehavior(service); err != nil {
 			return NodeBuildResult{}, err
 		}
 	default:
@@ -118,11 +119,11 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 		return NodeBuildResult{}, err
 	}
 
-	source, err := renderGoNode(request, behavior)
+	source, err := renderGoNode(request)
 	if err != nil {
 		return NodeBuildResult{}, err
 	}
-	entries, err := mapGoNodeSource(source, libgrid, service, request.Mode)
+	entries, err := mapGoNodeSource(source, libgrid)
 	if err != nil {
 		return NodeBuildResult{}, err
 	}
@@ -172,32 +173,13 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 	}, nil
 }
 
-func renderGoNode(request NodeGoBuildRequest, behavior ServiceBehavior) ([]byte, error) {
-	rules := make([]nodeCompiledRule, 0, len(behavior.Rules))
-	for _, rule := range behavior.Rules {
-		compiled := nodeCompiledRule{Effect: rule.Effect, Statuses: make([]string, len(rule.Statuses))}
-		for index, status := range rule.Statuses {
-			compiled.Statuses[index] = string(status)
-		}
-		switch rule.Payload.Kind {
-		case ValueNull:
-			compiled.PayloadKind = string(ValueNull)
-		case ValueInt:
-			compiled.PayloadKind, compiled.PayloadInt = string(ValueInt), rule.Payload.Int
-		default:
-			return nil, fmt.Errorf("service %q payload kind %q is not supported by Go node v1", rule.Effect, rule.Payload.Kind)
-		}
-		rules = append(rules, compiled)
-	}
-	rulesJSON, err := json.Marshal(rules)
-	if err != nil {
-		return nil, err
-	}
-	roleArtifact, serviceModule := "", ""
+func renderGoNode(request NodeGoBuildRequest) ([]byte, error) {
+	roleArtifact, serviceModule, serviceTarget := "", "", ""
 	if request.Mode == NodeBuildRole {
 		roleArtifact = request.Implementation.String()
 	} else {
-		serviceModule = request.Implementation.String()
+		serviceModule = request.ServiceModule.String()
+		serviceTarget = request.Implementation.String()
 	}
 	replacements := map[string]string{
 		"__MODE__":           strconv.Quote(string(request.Mode)),
@@ -207,7 +189,7 @@ func renderGoNode(request NodeGoBuildRequest, behavior ServiceBehavior) ([]byte,
 		"__ROLE_ARTIFACT__":  strconv.Quote(roleArtifact),
 		"__LIBGRID__":        strconv.Quote(request.Libgrid.String()),
 		"__SERVICE_MODULE__": strconv.Quote(serviceModule),
-		"__SERVICE_RULES__":  strconv.Quote(string(rulesJSON)),
+		"__SERVICE_TARGET__": strconv.Quote(serviceTarget),
 	}
 	source := string(goNodeTemplate)
 	for placeholder, value := range replacements {
@@ -223,7 +205,7 @@ func renderGoNode(request NodeGoBuildRequest, behavior ServiceBehavior) ([]byte,
 	return formatted, nil
 }
 
-func mapGoNodeSource(source []byte, libgrid, service GridModule, mode NodeBuildMode) ([]NodeSourceMapEntry, error) {
+func mapGoNodeSource(source []byte, libgrid GridModule) ([]NodeSourceMapEntry, error) {
 	file, err := parser.ParseFile(token.NewFileSet(), "node.go", source, 0)
 	if err != nil {
 		return nil, err
@@ -231,14 +213,6 @@ func mapGoNodeSource(source []byte, libgrid, service GridModule, mode NodeBuildM
 	libgridFunctions := map[string]GridModuleFunction{}
 	for _, function := range libgrid.Functions {
 		libgridFunctions[function.Name] = function
-	}
-	var serviceHandle GridModuleFunction
-	if mode == NodeBuildService {
-		for _, function := range service.Functions {
-			if function.Name == "handle" {
-				serviceHandle = function
-			}
-		}
 	}
 	gridasm := map[string]string{
 		"openRuntime": "recover", "runtime.run": "run", "runtime.serve": "receive",
@@ -272,14 +246,9 @@ func mapGoNodeSource(source []byte, libgrid, service GridModule, mode NodeBuildM
 			entry.Class, entry.Source, entry.Function = NodeSourceGridasm, libgrid.Source, mapped.Name
 			entry.StartLine, entry.EndLine = uint64(mapped.Line), uint64(mapped.EndLine)
 		} else if name == "runtime.processServiceMessage" || name == "runtime.serviceCount" {
-			if mode == NodeBuildService {
-				entry.Class, entry.Source, entry.Function = NodeSourceGridasm, service.Source, serviceHandle.Name
-				entry.StartLine, entry.EndLine = uint64(serviceHandle.Line), uint64(serviceHandle.EndLine)
-			} else {
-				mapped := libgridFunctions["dispatch"]
-				entry.Class, entry.Source, entry.Function = NodeSourceGridasm, libgrid.Source, mapped.Name
-				entry.StartLine, entry.EndLine = uint64(mapped.Line), uint64(mapped.EndLine)
-			}
+			mapped := libgridFunctions["service"]
+			entry.Class, entry.Source, entry.Function = NodeSourceGridasm, libgrid.Source, mapped.Name
+			entry.StartLine, entry.EndLine = uint64(mapped.Line), uint64(mapped.EndLine)
 		} else if primitive[name] {
 			entry.Class = NodeSourcePrimitive
 		} else if scaffold[name] {

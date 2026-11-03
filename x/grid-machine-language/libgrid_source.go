@@ -62,7 +62,7 @@ func BootstrapLibgridSources(ctx context.Context, store Store) (LibgridSources, 
 }
 
 func validateLibgridNodeModule(module GridModule) error {
-	wantExports := []string{"run", "recover", "receive", "dispatch", "send"}
+	wantExports := []string{"run", "recover", "receive", "dispatch", "service", "send"}
 	if module.Name != "libgrid.node" {
 		return fmt.Errorf("libgrid node module has name %q", module.Name)
 	}
@@ -77,7 +77,7 @@ func validateLibgridNodeModule(module GridModule) error {
 	requiredFunctions := map[string]bool{
 		"run": false, "recover": false, "receive": false, "verify-frame": false,
 		"persist-incoming": false, "acknowledge": false, "dispatch": false,
-		"queue-outgoing": false, "send": false, "retry": false,
+		"service": false, "queue-outgoing": false, "send": false, "retry": false,
 	}
 	for _, function := range module.Functions {
 		if _, found := requiredFunctions[function.Name]; found {

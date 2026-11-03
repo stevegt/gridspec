@@ -1,0 +1,20 @@
+{
+  "format": "grid-autonomous-source-export/v1",
+  "program": "bagtsaerafzulza3dk6cx2fbno6kifhqdxingohzws4sp5h5sgy6g2xmnmn6q",
+  "isa": "bagtsaeraszqxlvxdknhnfxx7imftslmuw7asbkcc3ypniufhcz6hbm3pibyq",
+  "node": {
+    "name": "role-carrier-a",
+    "kind": "role",
+    "subject": "bagtsaerat3aqfi4ffr3jlk4ugqauvfthr45t3xbxuxzpvjh63xpzc73jsjga",
+    "implementation": "bagtsaerake55wmdzw2tujinp2zkxtda6rpyiq5324rrdkoni2gm3aam3wc6q",
+    "implementation_receipt": "bagtsaerauj53b5lf26biqmwrtj62xf267lmcm2eb2ohfsykximhmbod46vga",
+    "implementation_backend": "bafkreie4yhyul3kk75f3imrgplrcri2cwvg2sikfjsmddvh3ep6ax35oem",
+    "implementation_target": "bafkreih5scqlqb53iboitax5hohddhhotwaunry4oqfeoy2vxakd4tel5m",
+    "artifact": "bagtsaeraj4eb4eoviebspy7ul7xnmmfgz2z4nvqtxfcmbmfgmtqj7j2yflxq",
+    "receipt": "bagtsaerayt5vvddyd7emkqu6oa64ko2w5dypzg6jk3hzntvome7xmrz7srba",
+    "source": "bafkreigeuian2yba3htodbkwd53whzexlguxry6outvjdi42jd4ycatitu",
+    "source_map": "bagtsaerahr7wky4jmyiwns2zztzcuplgyozkfcuexjvh5j2g7wkztq4a5iqa",
+    "executable": "bafkreige52ar4nuvlrdutgup3qp3uv626g2irmj77yyxb6rctnbv3gvojm",
+    "fault": "after-queue"
+  }
+}

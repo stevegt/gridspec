@@ -30,7 +30,7 @@ const (
 	compiledRoleArtifact  = __ROLE_ARTIFACT__
 	compiledLibgrid       = __LIBGRID__
 	compiledServiceModule = __SERVICE_MODULE__
-	compiledRulesJSON     = __SERVICE_RULES__
+	compiledServiceTarget = __SERVICE_TARGET__
 )
 
 type routeConfig struct {
@@ -54,13 +54,6 @@ type nodeConfig struct {
 	RetryMillis    int           `json:"retry_millis"`
 	Start          bool          `json:"start"`
 	Routes         []routeConfig `json:"routes"`
-}
-
-type compiledRule struct {
-	Effect      string   `json:"effect"`
-	Statuses    []string `json:"statuses"`
-	PayloadKind string   `json:"payload_kind"`
-	PayloadInt  int64    `json:"payload_int"`
 }
 
 type outboxRecord struct {
@@ -94,7 +87,7 @@ type runtime struct {
 	libgrid   cid.Cid
 	workflow  gridmachine.OrderWorkflow
 	runner    gridmachine.AgentRunner
-	rules     map[string]compiledRule
+	serviceTarget gridmachine.ServiceTarget
 	routes    map[string]routeConfig
 	processMu sync.Mutex
 }
@@ -182,6 +175,11 @@ func openRuntime(ctx context.Context, config nodeConfig) (*runtime, error) {
 	if result.libgrid, err = parseCID(compiledLibgrid, "compiled libgrid"); err != nil {
 		return nil, err
 	}
+	if compiledMode == "service" {
+		if result.artifact, err = parseCID(compiledServiceTarget, "compiled service target"); err != nil {
+			return nil, err
+		}
+	}
 	result.public, err = gridmachine.PutAgentPublicKey(ctx, store, result.private.Public().(ed25519.PublicKey))
 	if err != nil {
 		return nil, err
@@ -220,24 +218,43 @@ func openRuntime(ctx context.Context, config nodeConfig) (*runtime, error) {
 		if !result.artifact.Defined() || config.LauncherDir == "" || config.RepositoryRoot == "" {
 			return nil, fmt.Errorf("role artifact, launcher directory, and repository root are required")
 		}
+		if err := os.MkdirAll(config.LauncherDir, 0o700); err != nil {
+			return nil, err
+		}
+		processLauncher, err := os.MkdirTemp(config.LauncherDir, "process-")
+		if err != nil {
+			return nil, err
+		}
 		reducer, err := gridmachine.BuildTargetReducer(ctx, store, result.artifact, gridmachine.TargetLauncherOptions{
-			Directory: config.LauncherDir, RepositoryRoot: config.RepositoryRoot, Go: "go",
+			Directory: processLauncher, RepositoryRoot: config.RepositoryRoot,
+			Go: "go", Chrome: "chromium", CC: "cc", Clang: "clang", WASMLD: "wasm-ld",
+			AVRGCC: "avr-gcc", SimAVR: "simavr", RustC: "rustc",
 		})
 		if err != nil {
 			return nil, err
 		}
 		result.runner = gridmachine.AgentRunner{Store: store, PrivateKey: result.private, Artifact: result.artifact, Reducer: reducer}
 	} else if compiledMode == "service" {
-		var rules []compiledRule
-		if err := json.Unmarshal([]byte(compiledRulesJSON), &rules); err != nil {
-			return nil, fmt.Errorf("decode compiled service rules: %w", err)
+		serviceModule, err := parseCID(compiledServiceModule, "compiled service module")
+		if err != nil {
+			return nil, err
 		}
-		result.rules = make(map[string]compiledRule, len(rules))
-		for _, rule := range rules {
-			if rule.Effect == "" || len(rule.Statuses) == 0 {
-				return nil, fmt.Errorf("compiled service rule is incomplete")
-			}
-			result.rules[rule.Effect] = rule
+		artifact, err := gridmachine.LoadServiceTargetArtifact(ctx, store, result.artifact)
+		if err != nil || !artifact.Module.Equals(serviceModule) {
+			return nil, fmt.Errorf("compiled service target selects another module: %w", err)
+		}
+		if err := os.MkdirAll(config.LauncherDir, 0o700); err != nil {
+			return nil, err
+		}
+		processLauncher, err := os.MkdirTemp(config.LauncherDir, "service-")
+		if err != nil {
+			return nil, err
+		}
+		result.serviceTarget, err = gridmachine.BuildServiceTarget(ctx, store, result.artifact, gridmachine.ServiceTargetOptions{
+			Directory: processLauncher, Go: "go", CC: "cc", Clang: "clang", WASMLD: "wasm-ld", RustC: "rustc",
+		})
+		if err != nil {
+			return nil, err
 		}
 	} else {
 		return nil, fmt.Errorf("unknown compiled node mode %q", compiledMode)
@@ -547,10 +564,6 @@ func (node *runtime) processServiceMessage(message gridmachine.NodeMessage, sign
 			Acceptance: message.Acceptance, Capability: grant.Signature, Clock: message.Clock,
 		}, message.Role)
 	}
-	rule, found := node.rules[effect.Name]
-	if !found {
-		return fmt.Errorf("compiled service %s does not promise %s", compiledServiceModule, effect.Name)
-	}
 	recordPath := filepath.Join(node.config.Store, "service-ledger", message.Request.String()+".json")
 	var record serviceRecord
 	if data, err := os.ReadFile(recordPath); err == nil {
@@ -564,21 +577,17 @@ func (node *runtime) processServiceMessage(message gridmachine.NodeMessage, sign
 		if err != nil {
 			return err
 		}
-		status := rule.Statuses[len(rule.Statuses)-1]
-		if count < len(rule.Statuses) {
-			status = rule.Statuses[count]
+		result, err := node.serviceTarget.Evaluate(node.ctx, effect.Name, count)
+		if err != nil {
+			return err
 		}
-		payloadValue := gridmachine.Null()
-		if rule.PayloadKind == "int64" {
-			payloadValue = gridmachine.Int(rule.PayloadInt)
-		}
-		payload, err := gridmachine.PutISAValue(node.ctx, node.store, node.workflow, payloadValue)
+		payload, err := gridmachine.PutISAValue(node.ctx, node.store, node.workflow, result.Payload)
 		if err != nil {
 			return err
 		}
 		reply, replySignature, err := gridmachine.CreateSignedSideEffectReply(
 			node.ctx, node.store, node.private, message.Capability, message.Acceptance,
-			message.Request, gridmachine.SideEffectStatus(status), payload, message.Clock,
+			message.Request, result.Status, payload, message.Clock,
 		)
 		if err != nil {
 			return err

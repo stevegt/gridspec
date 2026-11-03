@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd)
+cd "$repo_root"
+
+if ! command -v docker >/dev/null 2>&1; then
+    printf '%s\n' 'error: docker is required' >&2
+    exit 1
+fi
+if ! command -v go >/dev/null 2>&1; then
+    printf '%s\n' 'error: go is required' >&2
+    exit 1
+fi
+docker info >/dev/null
+
+image=${GRID_AUTONOMOUS_CONTAINER_IMAGE:-gridspec-autonomous-nodes:test}
+cache=${GRID_AUTONOMOUS_GO_CACHE:-/tmp/gridspec-autonomous-node-go-cache}
+mode=${GRID_AUTONOMOUS_MODE:-go}
+
+printf 'AUTONOMOUS WORKFLOW: mode=%s, six role nodes, five service nodes\n' "$mode"
+printf '%s\n' 'The host will only build, launch, observe, disrupt, and stop containers.'
+printf '%s\n' 'stage 1/2: build the pinned all-toolchain observer image'
+docker build -f x/grid-machine-language/Dockerfile.autonomous-node-test -t "$image" .
+printf '%s\n' 'stage 2/2: run peer messaging, service calls, forced restarts, and read-only verification'
+GOCACHE="$cache" GRID_AUTONOMOUS_CONTAINER_IMAGE="$image" GRID_AUTONOMOUS_MODE="$mode" \
+    go test ./x/grid-machine-language \
+        -run '^TestAutonomousGeneratedNodeWorkflow$' \
+        -count=1 -v -timeout=15m

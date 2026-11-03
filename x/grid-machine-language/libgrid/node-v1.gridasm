@@ -17,6 +17,7 @@
 .export recover
 .export receive
 .export dispatch
+.export service
 .export send
 .func run
     call ref(recover)
@@ -58,6 +59,15 @@
 .end
 .func dispatch
     linked-program-step
+    call ref(queue-outgoing)
+    return
+.end
+.func service
+    ed25519-verify
+    block-get
+    linked-service-step
+    block-put
+    ed25519-sign
     call ref(queue-outgoing)
     return
 .end
