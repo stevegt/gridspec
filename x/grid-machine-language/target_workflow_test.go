@@ -70,10 +70,24 @@ func TestOrderWorkflowThroughGeneratedTargets(t *testing.T) {
 		t.Skip("set GRID_TARGET_WORKFLOW_TEST=1 to run every generated target in the six-role workflow")
 	}
 	ctx := context.Background()
-	fixture := prepareGeneratedWorkflowFixture(t, ctx)
+	fixture := prepareGeneratedWorkflowFixture(t, ctx, true)
+	assertGeneratedWorkflowMatchesReference(t, ctx, fixture)
+}
+
+func assertGeneratedWorkflowMatchesReference(t *testing.T, ctx context.Context, fixture generatedWorkflowFixture) {
+	t.Helper()
 	reference := runGeneratedWorkflowScenario(t, ctx, fixture, filepath.Join(t.TempDir(), "reference"), false)
 	generated := runGeneratedWorkflowScenario(t, ctx, fixture, filepath.Join(t.TempDir(), "generated"), true)
+	assertGeneratedWorkflowResultsEqual(t, reference, generated)
+	for name, reducer := range fixture.reducers {
+		if reducer.calls == 0 || generated.Visited[name] == 0 {
+			t.Fatalf("generated role %s did not execute: reducer calls=%d activations=%d", name, reducer.calls, generated.Visited[name])
+		}
+	}
+}
 
+func assertGeneratedWorkflowResultsEqual(t *testing.T, reference, generated generatedWorkflowResult) {
+	t.Helper()
 	if len(reference.Records) != len(generated.Records) {
 		t.Fatalf("generated activation count = %d, reference = %d", len(generated.Records), len(reference.Records))
 	}
@@ -91,14 +105,9 @@ func TestOrderWorkflowThroughGeneratedTargets(t *testing.T) {
 	if !reflect.DeepEqual(reference.Heads, generated.Heads) {
 		t.Fatalf("generated accepted heads = %#v, reference = %#v", generated.Heads, reference.Heads)
 	}
-	for name, reducer := range fixture.reducers {
-		if reducer.calls == 0 || generated.Visited[name] == 0 {
-			t.Fatalf("generated role %s did not execute: reducer calls=%d activations=%d", name, reducer.calls, generated.Visited[name])
-		}
-	}
 }
 
-func prepareGeneratedWorkflowFixture(t *testing.T, ctx context.Context) generatedWorkflowFixture {
+func prepareGeneratedWorkflowFixture(t *testing.T, ctx context.Context, launchLocalTargets bool) generatedWorkflowFixture {
 	t.Helper()
 	source := cas.NewMemory()
 	workflow, err := BootstrapOrderWorkflow(ctx, source)
@@ -164,12 +173,14 @@ func prepareGeneratedWorkflowFixture(t *testing.T, ctx context.Context) generate
 		if err := build.Materialize(ctx, source); err != nil {
 			t.Fatal(err)
 		}
-		launched, err := BuildTargetReducer(ctx, source, build.Artifact, TargetLauncherOptions{Directory: launcherRoot})
-		if err != nil {
-			t.Fatalf("build %s generated target: %v", name, err)
+		if launchLocalTargets {
+			launched, err := BuildTargetReducer(ctx, source, build.Artifact, TargetLauncherOptions{Directory: launcherRoot})
+			if err != nil {
+				t.Fatalf("build %s generated target: %v", name, err)
+			}
+			reducers[name] = &countedTargetReducer{target: launched}
 		}
 		artifacts[name] = build.Artifact
-		reducers[name] = &countedTargetReducer{target: launched}
 		targetClosure = append(targetClosure, build.Required...)
 		for _, block := range build.Blocks {
 			targetClosure = append(targetClosure, block.CID)

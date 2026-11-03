@@ -1,0 +1,13 @@
+FROM golang:1.25.7-bookworm@sha256:564e366a28ad1d70f460a2b97d1d299a562f08707eb0ecb24b659e5bd6c108e1 AS build
+
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go test -c -trimpath -o /rust-target-test ./x/grid-machine-language
+
+FROM rust:1.91.1-bookworm@sha256:c1e5f19e773b7878c3f7a805dd00a495e747acbdc76fb2337a4ebf0418896b33
+
+COPY --from=build /rust-target-test /rust-target-test
+ENTRYPOINT ["/rust-target-test"]
+CMD ["-test.run=^TestGeneratedRustTargetLauncher$", "-test.count=1", "-test.v"]

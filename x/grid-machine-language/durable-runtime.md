@@ -2428,6 +2428,23 @@ than overwritten; changed, missing, and conflicting files cause failure.
 Published generated code is retained until the repository owner approves its
 removal.
 
+The Rust target also has a pinned, network-disabled container test. Its final
+image contains the compiled test driver and the Rust toolchain, but not Go or
+the repository source tree. The driver generates carrier A's reducer inside
+the container, compiles it with `rustc`, and exercises request, resume, local
+limit, trap, wrong-role, malformed-message, and output-size-limit behavior.
+
+The separate full-workflow container test exercises the deployment boundary,
+not just a target launcher. It starts one container for each of the buyer,
+accounting, manufacturer, inspector, carrier A, and carrier B roles. Every
+container runs an agent daemon and its assigned generated target. Those targets
+cover browser JavaScript, Go, C-to-WebAssembly, C-to-AVR under SimAVR, Rust,
+and native C. During the generated run, the host acts only as the message
+router and simulated outside services; it separately runs the reference
+interpreter. The test records target calls in each container and requires the
+resulting activation records, side-effect counts, accepted heads, and final
+state to match that reference execution exactly.
+
 ### 5. Side-Effect Reconciliation
 
 Record request, authorization, attempt, observation, uncertainty, and

@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd)
+cd "$repo_root"
+
+if ! command -v docker >/dev/null 2>&1; then
+    printf '%s\n' 'error: docker is required' >&2
+    exit 1
+fi
+if ! command -v go >/dev/null 2>&1; then
+    printf '%s\n' 'error: go is required' >&2
+    exit 1
+fi
+docker info >/dev/null
+
+image=${GRID_GENERATED_AGENT_CONTAINER_IMAGE:-gridspec-generated-target-agents:test}
+cache=${GRID_GENERATED_AGENT_GO_CACHE:-/tmp/gridspec-generated-target-agent-go-cache}
+
+printf '%s\n' 'FULL ACCEPTANCE TEST: six role containers, six generated targets, one complete workflow'
+printf 'image: %s\n' "$image"
+printf '%s\n' 'stage 1/2: build the current worktree into the all-target test image'
+docker build -f x/grid-machine-language/Dockerfile.generated-target-agents-test -t "$image" .
+printf '%s\n' 'stage 2/2: run the workflow and compare its complete history with the reference run'
+GOCACHE="$cache" GRID_GENERATED_AGENT_CONTAINER_IMAGE="$image" \
+    go test ./x/grid-machine-language \
+        -run '^TestOrderWorkflowAcrossContainerizedGeneratedTargets$' \
+        -count=1 -v
+printf '%s\n' 'PASS: all six containerized generated roles matched the reference workflow'

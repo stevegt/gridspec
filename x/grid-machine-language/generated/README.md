@@ -19,6 +19,8 @@ Exercise the generated implementations with:
 ```sh
 go test ./x/grid-machine-language \
   -run TestGeneratedRustTargetLauncher
+./scripts/test-rust-target-container
+./scripts/test-generated-target-agent-containers
 GRID_TARGET_BROWSER_TEST=1 go test ./x/grid-machine-language \
   -run TestGeneratedBrowserTargetLauncher
 GRID_TARGET_EXTERNAL_TEST=1 go test ./x/grid-machine-language \
@@ -26,6 +28,18 @@ GRID_TARGET_EXTERNAL_TEST=1 go test ./x/grid-machine-language \
 GRID_TARGET_WORKFLOW_TEST=1 go test ./x/grid-machine-language \
   -run TestOrderWorkflowThroughGeneratedTargets
 ```
+
+`test-generated-target-agent-containers` builds one pinned test image and
+starts six role containers for the order workflow. Each container runs an
+agent daemon plus its assigned generated implementation: browser JavaScript,
+Go, C compiled to WebAssembly, C compiled for AVR and run by SimAVR, Rust, or
+native C. The test requires every role and generated target to execute, then
+compares the full activation records, side-effect counts, accepted heads, and
+final state with the reference interpreter run.
+
+The complete procedure, acceptance criteria, and distinction from narrower
+tests are documented in
+[`generated-target-container-test.md`](../generated-target-container-test.md).
 
 The complete workflow test runs a separate reference history and requires
 every generated activation to use its assigned launcher. It compares the two

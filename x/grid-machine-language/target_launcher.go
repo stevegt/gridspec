@@ -408,7 +408,7 @@ func buildWASMTargetReducer(ctx context.Context, directory string, options Targe
 		return nil, fmt.Errorf("compile generated WebAssembly target: %w\n%s", err, output)
 	}
 	link := exec.CommandContext(
-		ctx, linker, "--no-entry", "--gc-sections", "--export-memory", "--initial-memory=262144", "--max-memory=262144",
+		ctx, linker, "--no-entry", "--gc-sections", "--initial-memory=262144", "--max-memory=262144",
 		"--export=grid_request_pointer", "--export=grid_response_pointer", "--export=grid_wire_capacity",
 		"--export=grid_run_request", object, "-o", modulePath,
 	)
