@@ -87,6 +87,36 @@ func TestExportRoleArtifactRetainsGeneratedCode(t *testing.T) {
 	}
 }
 
+func TestExportRustRoleArtifact(t *testing.T) {
+	ctx := context.Background()
+	store := cas.NewMemory()
+	workflow, err := BootstrapOrderWorkflow(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exported, err := ExportRoleArtifact(ctx, store, TargetBuildRequest{
+		Program: workflow.Image.Descriptor, Role: workflow.Roles["carrier-a"].CID,
+		Backend: targets.RustSource, Target: targets.NativeRust,
+	}, TargetExportOptions{Directory: t.TempDir(), RoleName: "carrier-a", TargetName: "rust"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Ext(exported.SourcePath) != ".rs" {
+		t.Fatalf("Rust source path = %q", exported.SourcePath)
+	}
+	source, err := os.ReadFile(exported.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(source), "pub fn reduce_with_limits") {
+		t.Fatal("exported source is not a Rust role reducer")
+	}
+}
+
 func TestExportRoleArtifactRejectsUnsafeLabels(t *testing.T) {
 	ctx := context.Background()
 	store := cas.NewMemory()

@@ -16,8 +16,8 @@ type targetSegmentExecutor interface {
 }
 
 // targetExecutor is the in-process host adapter used by the durability tests.
-// It executes the same deterministic lowered role plan that is rendered as
-// JavaScript or C; deployed targets execute the generated source instead.
+// It executes the same deterministic lowered role plan that is rendered into
+// target source; deployed targets execute the generated source instead.
 type targetExecutor struct {
 	artifact     TargetArtifact
 	instructions map[string]targetRoleInstruction

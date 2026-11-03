@@ -31,6 +31,9 @@ var browserTargetRunnerSource []byte
 //go:embed target_launchers/c-runner.c
 var cTargetRunnerSource []byte
 
+//go:embed target_launchers/rust-runner.rs
+var rustTargetRunnerSource []byte
+
 type TargetLauncherOptions struct {
 	Directory      string
 	RepositoryRoot string
@@ -41,6 +44,7 @@ type TargetLauncherOptions struct {
 	WASMLD         string
 	AVRGCC         string
 	SimAVR         string
+	RustC          string
 }
 
 // BuildTargetReducer verifies one artifact's exact source and prepares a
@@ -69,6 +73,8 @@ func BuildTargetReducer(ctx context.Context, store Store, artifactCID cid.Cid, o
 	switch {
 	case artifact.Backend.Equals(builtins.GoSource) && artifact.Target.Equals(builtins.GoPortable):
 		return buildGoTargetReducer(ctx, source, directory, options)
+	case artifact.Backend.Equals(builtins.RustSource) && artifact.Target.Equals(builtins.NativeRust):
+		return buildRustTargetReducer(ctx, source, directory, options)
 	case artifact.Backend.Equals(builtins.BrowserJS) && artifact.Target.Equals(builtins.BrowserES2022):
 		return buildBrowserTargetReducer(source, directory, options)
 	case artifact.Backend.Equals(builtins.FreestandingC):
@@ -76,6 +82,34 @@ func BuildTargetReducer(ctx context.Context, store Store, artifactCID cid.Cid, o
 	default:
 		return nil, fmt.Errorf("artifact uses an unsupported launcher backend or target")
 	}
+}
+
+func buildRustTargetReducer(ctx context.Context, source []byte, directory string, options TargetLauncherOptions) (TargetReducer, error) {
+	rustc, err := launcherCommand(options.RustC, "rustc")
+	if err != nil {
+		return nil, err
+	}
+	if err := writeExactLauncherFile(filepath.Join(directory, "role.rs"), source); err != nil {
+		return nil, err
+	}
+	if err := writeExactLauncherFile(filepath.Join(directory, "runner.rs"), rustTargetRunnerSource); err != nil {
+		return nil, err
+	}
+	executable := filepath.Join(directory, "grid-target-runner")
+	if _, err := os.Stat(executable); err == nil {
+		return nil, fmt.Errorf("refusing to overwrite target launcher %s", executable)
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	command := exec.CommandContext(
+		ctx, rustc, "--edition=2021", "-C", "opt-level=2", "-C", "debuginfo=0",
+		"--crate-name", "grid_target_runner", "runner.rs", "-o", executable,
+	)
+	command.Dir = directory
+	if output, err := command.CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("build generated Rust target: %w\n%s", err, output)
+	}
+	return &commandTargetReducer{command: executable, dir: directory}, nil
 }
 
 type commandTargetReducer struct {

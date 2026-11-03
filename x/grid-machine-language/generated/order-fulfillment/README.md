@@ -9,7 +9,7 @@ Grid program. Each role retains the same program and ISA CIDs.
 | accounting | portable Go |
 | manufacturer | no-WASI WebAssembly source |
 | inspector | ATmega328P firmware source |
-| carrier-a | browser JavaScript |
+| carrier-a | native Rust |
 | carrier-b | native C11 |
 
 Each leaf directory is named by its build receipt CID and contains generated

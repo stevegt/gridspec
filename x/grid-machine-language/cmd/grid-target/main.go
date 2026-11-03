@@ -24,7 +24,7 @@ func main() {
 	log.SetPrefix("grid-target: ")
 	output := flag.String("out", "", "append-only export root")
 	role := flag.String("role", "all", "order role name or all")
-	target := flag.String("target", "assigned", "assigned, browser-js, go, native-c, wasm32, or avr")
+	target := flag.String("target", "assigned", "assigned, browser-js, go, rust, native-c, wasm32, or avr")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: grid-target -out DIR [-role ROLE] [-target TARGET]\n\n")
 		fmt.Fprintln(flag.CommandLine.Output(), "Exports retained role implementations of the checked-in order workflow.")
@@ -50,7 +50,7 @@ func main() {
 		"accounting":   {backend: targets.GoSource, target: targets.GoPortable, name: "go"},
 		"manufacturer": {backend: targets.FreestandingC, target: targets.WASM32, name: "wasm32"},
 		"inspector":    {backend: targets.FreestandingC, target: targets.AVR, name: "avr"},
-		"carrier-a":    {backend: targets.BrowserJS, target: targets.BrowserES2022, name: "browser-js"},
+		"carrier-a":    {backend: targets.RustSource, target: targets.NativeRust, name: "rust"},
 		"carrier-b":    {backend: targets.FreestandingC, target: targets.NativeC11, name: "native-c"},
 	}
 	roleOrder := []string{"buyer", "accounting", "manufacturer", "inspector", "carrier-a", "carrier-b"}
@@ -90,6 +90,8 @@ func namedTarget(name string, targets gridmachine.TargetBuiltins) (targetSelecti
 		return targetSelection{backend: targets.BrowserJS, target: targets.BrowserES2022, name: name}, nil
 	case "go":
 		return targetSelection{backend: targets.GoSource, target: targets.GoPortable, name: name}, nil
+	case "rust":
+		return targetSelection{backend: targets.RustSource, target: targets.NativeRust, name: name}, nil
 	case "native-c":
 		return targetSelection{backend: targets.FreestandingC, target: targets.NativeC11, name: name}, nil
 	case "wasm32":

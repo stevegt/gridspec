@@ -116,6 +116,61 @@ func TestCompileRoleArtifactsDeterministically(t *testing.T) {
 	}
 }
 
+func TestCompileRustRoleArtifactDeterministically(t *testing.T) {
+	ctx := context.Background()
+	store := cas.NewMemory()
+	workflow, err := BootstrapOrderWorkflow(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := TargetBuildRequest{
+		Program: workflow.Image.Descriptor, Role: workflow.Roles["carrier-a"].CID,
+		Backend: targets.RustSource, Target: targets.NativeRust,
+	}
+	first, err := CompileRoleArtifact(ctx, store, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := CompileRoleArtifact(ctx, store, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !first.Artifact.Equals(second.Artifact) || !first.Receipt.Equals(second.Receipt) ||
+		!first.Source.Equals(second.Source) || !first.SourceMap.Equals(second.SourceMap) ||
+		!sameAssemblyBlocks(first.Blocks, second.Blocks) || !equalCIDs(first.Required, second.Required) {
+		t.Fatal("identical Rust target builds produced different exact results")
+	}
+	if err := first.Materialize(ctx, store); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := LoadTargetBuildReceipt(ctx, store, first.Receipt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !receipt.Compiler.Equals(targets.CompilerV1) || !receipt.Backend.Equals(targets.RustSource) ||
+		!receipt.Target.Equals(targets.NativeRust) {
+		t.Fatalf("Rust receipt identities = %#v", receipt)
+	}
+	source := targetResultBlock(t, first, first.Source)
+	for _, expected := range []string{
+		"pub enum Value", "pub fn reduce_with_limits", "BTreeMap",
+		workflow.Image.Descriptor.String(), workflow.Builtins.ISA.String(), workflow.Roles["carrier-a"].CID.String(),
+	} {
+		if !bytes.Contains(source, []byte(expected)) {
+			t.Fatalf("generated Rust target lacks %q", expected)
+		}
+	}
+	for _, forbidden := range []string{"std::fs", "std::net", "std::time", "std::process", "extern crate", "serde", "rand::"} {
+		if bytes.Contains(source, []byte(forbidden)) {
+			t.Fatalf("generated Rust reducer contains ambient API or dependency %q", forbidden)
+		}
+	}
+}
+
 func TestTargetExecutorAndReferenceAcceptSameHistory(t *testing.T) {
 	ctx := context.Background()
 	source := cas.NewMemory()

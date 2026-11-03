@@ -17,6 +17,8 @@ go run ./x/grid-machine-language/cmd/grid-target \
 Exercise the generated implementations with:
 
 ```sh
+go test ./x/grid-machine-language \
+  -run TestGeneratedRustTargetLauncher
 GRID_TARGET_BROWSER_TEST=1 go test ./x/grid-machine-language \
   -run TestGeneratedBrowserTargetLauncher
 GRID_TARGET_EXTERNAL_TEST=1 go test ./x/grid-machine-language \

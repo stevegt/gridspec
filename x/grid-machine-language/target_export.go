@@ -170,6 +170,8 @@ func targetSourceExtension(builtins TargetBuiltins, backend cid.Cid) (string, er
 		return ".c", nil
 	case backend.Equals(builtins.GoSource):
 		return ".go", nil
+	case backend.Equals(builtins.RustSource):
+		return ".rs", nil
 	default:
 		return "", fmt.Errorf("unsupported exported target backend")
 	}

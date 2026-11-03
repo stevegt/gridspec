@@ -3,6 +3,7 @@ package gridmachine
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +13,136 @@ import (
 	"github.com/promisegrid/gridspec/cas"
 	"github.com/promisegrid/gridspec/x/grid-machine-language/targetwire"
 )
+
+func TestGeneratedRustTargetLauncher(t *testing.T) {
+	if _, err := exec.LookPath("rustc"); err != nil {
+		t.Skip("rustc is unavailable")
+	}
+	ctx := context.Background()
+	store := cas.NewMemory()
+	workflow, err := BootstrapOrderWorkflow(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reducer := buildOrderTargetReducer(t, ctx, store, workflow, "carrier-a", targets.RustSource, targets.NativeRust)
+	order, err := putOrderRaw(ctx, store, "launcher/rust/order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := targetLauncherRequest(
+		targets, workflow, "carrier-a", targets.NativeRust,
+		targetPCByOpcodeName(t, ctx, store, workflow.Image.Descriptor, "carrier-a-quote-request"),
+		targetwire.State{Data: map[string]targetwire.Value{"order": {Kind: "cid", CID: order.String()}}},
+	)
+	result, err := reducer.ReduceTarget(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != targetwire.StatusOK || result.Action.Text != "request" ||
+		result.Next.Text != "carrier-a-quote-result" || result.Payload.CID != order.String() {
+		t.Fatalf("Rust target result = %#v", result)
+	}
+	request.PC = targetPCByOpcodeName(t, ctx, store, workflow.Image.Descriptor, "carrier-a-quote-result").String()
+	request.State = targetwire.State{Data: map[string]targetwire.Value{
+		"order":              {Kind: "cid", CID: order.String()},
+		"rework-count":       {Kind: "int64", Int: 1},
+		"grid.reply-status":  {Kind: "text", Text: string(SideEffectSuccess)},
+		"grid.reply-payload": {Kind: "cid", CID: order.String()},
+		"grid.reply-value":   {Kind: "int64", Int: 20},
+	}}
+	resumed, err := reducer.ReduceTarget(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resumed.Status != targetwire.StatusOK || resumed.Action.Text != "handoff" ||
+		resumed.Next.Text != "carrier-b-quote-request" || resumed.RoleValue.CID != workflow.Roles["carrier-b"].CID.String() ||
+		resumed.State.Data["quote-a"].Int != 20 {
+		t.Fatalf("Rust resumed target result = %#v", resumed)
+	}
+	request.Limits.MaxOpcodeSteps = 1
+	limited, err := reducer.ReduceTarget(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limited.Status != targetwire.StatusLimit || limited.Code != "opcode-steps" {
+		t.Fatalf("Rust target limit result = %#v", limited)
+	}
+	request.Limits = targetLauncherLimits()
+	request.State = targetwire.State{Data: map[string]targetwire.Value{}}
+	trapped, err := reducer.ReduceTarget(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trapped.Status != targetwire.StatusTrap || trapped.Code != "missing-binding" {
+		t.Fatalf("Rust target trap result = %#v", trapped)
+	}
+	request.State = resumed.State
+	request.Limits.MaxOutputBytes = 1
+	outputLimited, err := reducer.ReduceTarget(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outputLimited.Status != targetwire.StatusLimit || outputLimited.Code != "output-bytes" {
+		t.Fatalf("Rust target output limit result = %#v", outputLimited)
+	}
+	request.Limits = targetLauncherLimits()
+	request.PC = workflow.Image.Entry.String()
+	wrong, err := reducer.ReduceTarget(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wrong.Status != targetwire.StatusWrongRole {
+		t.Fatalf("Rust wrong-role result = %#v", wrong)
+	}
+	command, ok := reducer.(*commandTargetReducer)
+	if !ok {
+		t.Fatalf("Rust reducer type = %T", reducer)
+	}
+	malformedBytes, err := command.runWire(ctx, []byte("not-a-target-request"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	malformed, err := targetwire.UnmarshalResult(malformedBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if malformed.Status != targetwire.StatusLauncherError || !strings.Contains(malformed.Code, "malformed-request") {
+		t.Fatalf("malformed Rust request result = %#v", malformed)
+	}
+}
+
+func TestRustTargetLauncherUnavailable(t *testing.T) {
+	ctx := context.Background()
+	store := cas.NewMemory()
+	workflow, err := BootstrapOrderWorkflow(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	build, err := CompileRoleArtifact(ctx, store, TargetBuildRequest{
+		Program: workflow.Image.Descriptor, Role: workflow.Roles["carrier-a"].CID,
+		Backend: targets.RustSource, Target: targets.NativeRust,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := build.Materialize(ctx, store); err != nil {
+		t.Fatal(err)
+	}
+	_, err = BuildTargetReducer(ctx, store, build.Artifact, TargetLauncherOptions{
+		Directory: t.TempDir(), RustC: "specdot-deliberately-unavailable-rustc-command",
+	})
+	if err == nil || !strings.Contains(err.Error(), "unavailable") {
+		t.Fatalf("unavailable Rust launcher error = %v", err)
+	}
+}
 
 func TestGeneratedGoTargetLauncher(t *testing.T) {
 	ctx := context.Background()

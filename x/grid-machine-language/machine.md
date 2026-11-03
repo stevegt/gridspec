@@ -983,16 +983,17 @@ above without changing any v0 or v1 identity:
   executable. Program, ISA, message, continuation, capability, signature, and
   transition CIDs remain unchanged across process and container deployments.
 - A deterministic role compiler now emits exact source maps, JavaScript,
-  portable Go, and freestanding C from the same accepted program. The C source
-  builds as a native executable, a linked no-WASI WebAssembly module, and
-  linked ATmega328P firmware.
+  portable Go, freestanding C, and Rust from the same accepted program. The C
+  source builds as a native executable, a linked no-WASI WebAssembly module,
+  and linked ATmega328P firmware. The Rust source builds as a native executable
+  with `rustc` and no Cargo packages.
 - A deterministic target-step message carries the exact program, ISA, role,
   target, and program-counter identities, decoded state, and local execution
-  limits. Generated Go and native C run as separately built processes,
-  JavaScript runs in a browser, no-WASI WebAssembly runs as a linked module,
-  and ATmega328P machine code runs under an AVR emulator. Malformed messages,
-  wrong-role counters, reducer traps, local limits, and missing launcher tools
-  fail explicitly.
+  limits. Generated Go, native C, and native Rust run as separately built
+  processes, JavaScript runs in a browser, no-WASI WebAssembly runs as a linked
+  module, and ATmega328P machine code runs under an AVR emulator. Malformed
+  messages, wrong-role counters, reducer traps, local limits, and missing
+  launcher tools fail explicitly.
 - Target artifacts and their build receipts record the complete program, ISA,
   role, compiler, backend, target, source map, conformance-vector,
   generated-source, and artifact CIDs. Loading an artifact regenerates and
@@ -1001,12 +1002,12 @@ above without changing any v0 or v1 identity:
   receipt CIDs. Repeat runs verify existing files and stop on any difference;
   they neither overwrite nor remove published generated code.
 - Every activation of the restarted six-role workflow invokes its assigned
-  generated implementation: browser JavaScript for buyer and carrier A,
-  generated Go for accounting, no-WASI WebAssembly for manufacturing,
-  ATmega328P firmware for inspection, and native C for carrier B. The test has
-  no reference or in-process target fallback. A separate-store reference run
-  produces the same ordered states, continuations, transitions, signatures,
-  outgoing messages, accepted local heads, and final state.
+  generated implementation: browser JavaScript for buyer, generated Go for
+  accounting, no-WASI WebAssembly for manufacturing, ATmega328P firmware for
+  inspection, native Rust for carrier A, and native C for carrier B. The test
+  has no reference or in-process target fallback. A separate-store reference
+  run produces the same ordered states, continuations, transitions,
+  signatures, outgoing messages, accepted local heads, and final state.
 - Target reducers have no filesystem, network, clock, randomness, signing, or
   outside-action interface. Their host adapter retains those responsibilities
   and records each activation's local limits; fuel is not a shared price.
@@ -1052,11 +1053,12 @@ slice:
    CARv2 closures. Each accepted activation produces a signed local transition
    with explicit limits.
 5. Deterministic target compilation derives role-restricted JavaScript,
-   portable Go, and freestanding C while retaining the same complete-program
-   and ISA identities. Native C and generated Go run as child processes,
-   JavaScript runs in a browser, no-WASI WebAssembly runs as a linked module,
-   and ATmega328P firmware runs under an emulator. The complete heterogeneous
-   workflow has the exact accepted history of the reference executor.
+   portable Go, freestanding C, and Rust while retaining the same
+   complete-program and ISA identities. Native C, native Rust, and generated Go
+   run as child processes, JavaScript runs in a browser, no-WASI WebAssembly
+   runs as a linked module, and ATmega328P firmware runs under an emulator. The
+   complete heterogeneous workflow has the exact accepted history of the
+   reference executor.
 6. Tests pin the target-step wire format, canonical assembly, exact identities,
    failure classifications, capability scope, duplicate suppression, and exact
    closure behavior.

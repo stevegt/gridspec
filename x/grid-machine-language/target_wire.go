@@ -233,10 +233,14 @@ func LoadTargetBuildReceipt(ctx context.Context, store Store, blockCID cid.Cid) 
 	if err != nil {
 		return TargetBuildReceipt{}, err
 	}
+	compiler, err := targetCompilerForBackend(builtins, value.Backend)
+	if err != nil {
+		return TargetBuildReceipt{}, machineError(ErrorUnsupportedObject, blockCID, "%v", err)
+	}
 	if !value.Program.Equals(artifact.Program) || !value.ISA.Equals(artifact.ISA) || !value.Role.Equals(artifact.Role) ||
 		!value.Backend.Equals(artifact.Backend) || !value.Target.Equals(artifact.Target) ||
 		!value.Source.Equals(artifact.Source) || !value.SourceMap.Equals(artifact.SourceMap) ||
-		!value.Compiler.Equals(builtins.Compiler) || !value.Conformance.Equals(builtins.Conformance) {
+		!value.Compiler.Equals(compiler) || !value.Conformance.Equals(builtins.Conformance) {
 		return TargetBuildReceipt{}, machineError(ErrorUnsupportedObject, blockCID, "receipt differs from artifact or selected compiler")
 	}
 	return value, nil
@@ -256,10 +260,25 @@ func validateTargetSelection(builtins TargetBuiltins, backend, target cid.Cid) e
 		if !target.Equals(builtins.GoPortable) {
 			return fmt.Errorf("Go source backend requires the portable Go target")
 		}
+	case backend.Equals(builtins.RustSource):
+		if !target.Equals(builtins.NativeRust) {
+			return fmt.Errorf("Rust source backend requires the native Rust target")
+		}
 	default:
 		return fmt.Errorf("unsupported target backend")
 	}
 	return nil
+}
+
+func targetCompilerForBackend(builtins TargetBuiltins, backend cid.Cid) (cid.Cid, error) {
+	switch {
+	case backend.Equals(builtins.BrowserJS), backend.Equals(builtins.FreestandingC), backend.Equals(builtins.GoSource):
+		return builtins.Compiler, nil
+	case backend.Equals(builtins.RustSource):
+		return builtins.CompilerV1, nil
+	default:
+		return cid.Undef, fmt.Errorf("unsupported target backend")
+	}
 }
 
 func validateTargetBuildResult(result TargetBuildResult) error {
@@ -355,7 +374,11 @@ func targetBuildRequiredCIDs(ctx context.Context, store Store, program, backend,
 	}
 	values := append([]cid.Cid{}, programClosure...)
 	values = append(values, targetProtocolCIDs(builtins.Protocols)...)
-	values = append(values, builtins.Compiler, backend, target, builtins.Step, builtins.Conformance)
+	compiler, err := targetCompilerForBackend(builtins, backend)
+	if err != nil {
+		return nil, err
+	}
+	values = append(values, compiler, backend, target, builtins.Step, builtins.Conformance)
 	return uniqueSortedCIDs(values), nil
 }
 

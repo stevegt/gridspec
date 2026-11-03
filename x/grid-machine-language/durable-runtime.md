@@ -2403,23 +2403,24 @@ the six roles in containers with [`scripts/test-agent-containers`](../../scripts
 ### 4. Completed: Heterogeneous Target Implementations
 
 One deterministic compiler projects each role of the same order-fulfillment
-program into browser JavaScript, portable Go, or freestanding C while retaining
-the exact complete-program and ISA identities. Content-addressed source maps,
-target artifacts, and build receipts record the role, compiler, backend,
-target, conformance vectors, generated source, and original program counters.
+program into browser JavaScript, portable Go, freestanding C, or Rust while
+retaining the exact complete-program and ISA identities. Content-addressed
+source maps, target artifacts, and build receipts record the role, compiler,
+generated language, execution form, conformance vectors, generated source, and
+original program counters.
 
 The C output builds and executes natively, links as no-WASI WebAssembly, and
-links as ATmega328P firmware. The JavaScript executes in a headless browser,
-and the generated Go package builds and executes independently. A deterministic
-target-step message carries exact identities, decoded state, and local limits
-without granting reducers ambient authority. The restarted six-role workflow
-executes buyer and carrier A in browser JavaScript, accounting in generated Go,
-manufacturing in no-WASI WebAssembly, inspection as emulated ATmega328P
-firmware, and carrier B in native C. Every generated activation is required;
-there is no in-process fallback. Its ordered states, messages, transition
-signatures, accepted heads, and final state exactly match a reference run. CAS,
-signatures, transport, atomic local heads, and outside actions remain
-host-adapter duties.
+links as ATmega328P firmware. The JavaScript executes in a headless browser;
+the generated Go package and dependency-free Rust source build and execute as
+native processes. A deterministic target-step message carries exact
+identities, decoded state, and local limits without granting reducers ambient
+authority. The restarted six-role workflow executes buyer in browser
+JavaScript, accounting in generated Go, manufacturing in no-WASI WebAssembly,
+inspection as emulated ATmega328P firmware, carrier A in native Rust, and
+carrier B in native C. Every generated activation is required; there is no
+in-process fallback. Its ordered states, messages, transition signatures,
+accepted heads, and final state exactly match a reference run. CAS, signatures,
+transport, atomic local heads, and outside actions remain host-adapter duties.
 
 The checked-in exporter publishes each generated role source and its exact
 metadata under the build receipt CID. Existing exports are verified rather

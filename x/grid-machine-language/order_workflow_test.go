@@ -131,7 +131,7 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 		"accounting":   {targets.GoSource, targets.GoPortable},
 		"manufacturer": {targets.FreestandingC, targets.WASM32},
 		"inspector":    {targets.FreestandingC, targets.AVR},
-		"carrier-a":    {targets.BrowserJS, targets.BrowserES2022},
+		"carrier-a":    {targets.RustSource, targets.NativeRust},
 		"carrier-b":    {targets.FreestandingC, targets.NativeC11},
 	}
 	artifacts := make(map[string]cid.Cid, len(targetByRole))
