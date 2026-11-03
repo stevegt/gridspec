@@ -1015,17 +1015,18 @@ above without changing any v0 or v1 identity:
   the compiled driver and `rustc` in a Rust image with networking disabled. It
   generates, compiles, and executes carrier A's Rust reducer, including resume
   and explicit failure cases, without relying on host Rust tools.
-- The full generated-target container test starts six role containers. Each
+- The containerized generated-reducer conformance test starts six role
+  containers. Each
   container runs the role-bound agent daemon and one assigned generated target:
   browser JavaScript, Go, WebAssembly, AVR under SimAVR, Rust, or native C. The
-  host routes messages and supplies simulated outside-service replies during
-  the generated run but does not execute its role logic. Per-container call
-  evidence proves that all six generated targets ran, and the test requires the
-  complete activation history, side-effect counts, accepted heads, and final
-  state to equal the separate reference interpreter run.
+  host routes every message, issues capabilities, supplies simulated
+  outside-service replies, and advances the activation clock during the
+  generated run, but does not execute role logic. Per-container call evidence
+  proves that all six generated reducers ran and matched the reference history;
+  it does not prove autonomous node coordination or service execution.
 
-The repeatable command, complete acceptance checklist, and boundaries between
-the full test and narrower tests are in
+The repeatable command, complete conformance checklist, and boundaries between
+this test and other tests are in
 [`generated-target-container-test.md`](generated-target-container-test.md).
 
 ### Unresolved Decisions

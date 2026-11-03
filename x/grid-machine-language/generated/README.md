@@ -33,9 +33,9 @@ GRID_TARGET_WORKFLOW_TEST=1 go test ./x/grid-machine-language \
 starts six role containers for the order workflow. Each container runs an
 agent daemon plus its assigned generated implementation: browser JavaScript,
 Go, C compiled to WebAssembly, C compiled for AVR and run by SimAVR, Rust, or
-native C. The test requires every role and generated target to execute, then
-compares the full activation records, side-effect counts, accepted heads, and
-final state with the reference interpreter run.
+native C. A host test process routes the workflow, issues capabilities, and
+simulates every outside service. The test therefore proves generated-reducer
+conformance with the reference history, not autonomous node coordination.
 
 The complete procedure, acceptance criteria, and distinction from narrower
 tests are documented in

@@ -81,9 +81,10 @@ message containing the exact program, ISA, role, target, and program-counter
 identities, decoded state, and local limits. Generated Go and native C execute
 as separately built processes, JavaScript executes in a browser, no-WASI
 WebAssembly executes as a linked module, and ATmega328P firmware executes in an
-AVR emulator. The complete workflow test rejects any activation that fails to
-invoke its assigned generated reducer and compares every state, message,
-transition signature, accepted head, and final result with a reference run.
+AVR emulator. The current container test is host-driven reducer conformance:
+the host routes activations and simulates services while requiring every
+generated reducer result to match a reference run. It is not autonomous-node
+acceptance.
 
 The source declares its application data, roles, side-effect protocols, and all
 28 opcode bodies; Go supplies the bootstrap assembler, reference executor, and

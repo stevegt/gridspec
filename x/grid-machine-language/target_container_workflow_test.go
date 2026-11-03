@@ -172,7 +172,11 @@ func startGeneratedTargetAgentContainer(
 	return nil
 }
 
-func TestOrderWorkflowAcrossContainerizedGeneratedTargets(t *testing.T) {
+// TestContainerizedGeneratedReducerConformance proves that every generated
+// role reducer can participate in the complete workflow while a host test
+// process routes activations, supplies capabilities, and simulates services.
+// It is deliberately not an autonomous-node deployment test.
+func TestContainerizedGeneratedReducerConformance(t *testing.T) {
 	image := os.Getenv("GRID_GENERATED_AGENT_CONTAINER_IMAGE")
 	if image == "" {
 		t.Skip("set GRID_GENERATED_AGENT_CONTAINER_IMAGE to run all generated targets in six role containers")

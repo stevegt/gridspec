@@ -1,13 +1,14 @@
-# Full generated-target container test
+# Containerized generated-reducer conformance
 
-This is the acceptance procedure for the claim:
+This procedure supports the deliberately narrow claim:
 
-> All six roles ran one complete order workflow in separate containers, each
-> role used its assigned generated implementation, and the resulting history
-> matched the reference interpreter history exactly.
+> A host test process drove one complete order workflow through six
+> containerized generated role reducers, and their resulting history matched
+> the reference interpreter history exactly.
 
-Do not use a narrower launcher, compiler, or generic-agent test as evidence for
-that claim.
+This is not evidence that the containers communicate, call services, recover,
+or complete the workflow autonomously. The host routes every role handoff,
+issues capabilities, creates service replies, and advances the logical clock.
 
 ## Run it
 
@@ -42,9 +43,9 @@ Success ends with both the Go test result and the script's explicit acceptance
 line:
 
 ```text
---- PASS: TestOrderWorkflowAcrossContainerizedGeneratedTargets (...)
+--- PASS: TestContainerizedGeneratedReducerConformance (...)
 PASS
-PASS: all six containerized generated roles matched the reference workflow
+PASS: all six containerized reducers matched the host-driven reference workflow
 ```
 
 Elapsed time is not a correctness criterion. Image downloads, compilation, and
@@ -68,11 +69,11 @@ private key, durable store, and role-specific target artifact CID. It builds
 that target inside the container before announcing that it is ready. The
 container then runs both the agent daemon and the generated role reducer.
 
-During the generated run, the host test process only coordinates delivery
-between role containers and simulates the outside services requested by the
-workflow, such as inspection, carrier quotes, delivery status, and payment
-settlement. It does not execute the generated role logic. The host separately
-runs the reference interpreter to produce the history used for comparison.
+During the generated run, the host test process routes every delivery between
+role containers, imports returned blocks, issues every capability, simulates
+all outside services, constructs their signed replies, and chooses the next
+activation clock. It does not execute the role reducers themselves. The host
+also runs the reference interpreter to produce the comparison history.
 
 ## Workflow exercised
 
@@ -125,16 +126,17 @@ activation.
 | `scripts/test-rust-target-container` | One Rust reducer is generated, compiled, and exercised in one container. | It does not run the six-role workflow. |
 | `scripts/test-agent-containers` | Six generic agent daemons coordinate over containers, including restart and delivery behavior. | Those agents use the reference interpreter, not all generated targets. |
 | `GRID_TARGET_WORKFLOW_TEST=1 go test ./x/grid-machine-language -run '^TestOrderWorkflowThroughGeneratedTargets$'` | All six generated targets produce the same history as the interpreter on the host. | It does not place each role and target in its own container. |
-| `scripts/test-generated-target-agent-containers` | Six containerized agents use all six generated targets for one full workflow and match the reference history. | This is the full acceptance test described here. |
+| `scripts/test-generated-target-agent-containers` | A host drives one workflow through all six containerized generated reducers and compares it with the reference history. | It does not prove autonomous routing, service invocation, persistence, or recovery inside the containers. |
 
-When answering whether all generated roles were tested end to end in
-containers, only the last procedure is sufficient evidence.
+None of these procedures proves an autonomous heterogeneous deployment. That
+requires nodes that exchange messages, invoke services, persist their own
+queues, and recover without host-authored workflow traffic.
 
 ## Implementation and cleanup
 
 The script builds
 `Dockerfile.generated-target-agents-test`, then runs
-`TestOrderWorkflowAcrossContainerizedGeneratedTargets`. Containers use unique
+`TestContainerizedGeneratedReducerConformance`. Containers use unique
 names beginning with `gridspec-generated-` and are registered for cleanup even
 when an assertion fails.
 
