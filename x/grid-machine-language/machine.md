@@ -1011,6 +1011,10 @@ above without changing any v0 or v1 identity:
 - Target reducers have no filesystem, network, clock, randomness, signing, or
   outside-action interface. Their host adapter retains those responsibilities
   and records each activation's local limits; fuel is not a shared price.
+- Autonomous nodes use a separate `gridasm/module-v1` source form and
+  `grid-node-artifact/v1` object. Their peer frame, primitive boundary, source
+  map, and build receipt have independent protocol CIDs, so a complete node
+  runtime does not silently widen the reducer-only `target-step-v0` contract.
 - A pinned container test builds the Go test driver separately, then runs only
   the compiled driver and `rustc` in a Rust image with networking disabled. It
   generates, compiles, and executes carrier A's Rust reducer, including resume

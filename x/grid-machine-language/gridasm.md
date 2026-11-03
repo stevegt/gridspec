@@ -8,6 +8,13 @@ immutable descriptors, instruction timelines, control tables, imports, and
 declared requirements. They are useful for tests, inspection, interchange,
 and exact round trips.
 
+Reusable autonomous-node runtime code uses the separate
+`#!gridasm/module-v1` form. It declares a named module, CID-addressed module or
+raw-primitive imports, exported functions, and function bodies containing
+typed gridasm values and symbolic references. Module descriptors commit to
+the exact source bytes and are reparsed when loaded. This adds linkable source
+without changing any v2 application-program syntax or identity.
+
 Grid assembly is not an application DSL and does not replace the language
 environment used to produce a program. The assembly header selects this
 tooling grammar. In v0 and v1, `.environment` retains the exact source-language
@@ -27,6 +34,9 @@ func AssembleWithProgram(ctx context.Context, store Store, assembler cid.Cid, so
 func ParseISAAssembly(source []byte) (ISAAssembly, error)
 func AssembleISAText(ctx context.Context, store Store, source []byte) (ISAImage, error)
 func DisassembleISAProgram(ctx context.Context, store Store, descriptor cid.Cid) ([]byte, error)
+func ParseGridModule(source []byte) (GridModule, error)
+func PutGridModuleSource(ctx context.Context, store Store, source []byte) (GridModule, error)
+func LoadGridModuleClosure(ctx context.Context, store Store, root cid.Cid) ([]GridModule, error)
 ```
 
 `ParseAssembly` and `ParseISAAssembly` are pure and do not access a block
