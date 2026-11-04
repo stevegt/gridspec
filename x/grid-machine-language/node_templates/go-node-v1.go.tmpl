@@ -233,13 +233,17 @@ func openRuntime(ctx context.Context, config nodeConfig) (*runtime, error) {
 		if err != nil {
 			return nil, err
 		}
-		result.runner = gridmachine.AgentRunner{Store: store, PrivateKey: result.private, Artifact: result.artifact, Reducer: reducer}
+		sourceArtifact, err := gridmachine.ResolveRoleTargetArtifact(ctx, store, result.artifact)
+		if err != nil {
+			return nil, err
+		}
+		result.runner = gridmachine.AgentRunner{Store: store, PrivateKey: result.private, Artifact: sourceArtifact.CID, Reducer: reducer}
 	} else if compiledMode == "service" {
 		serviceModule, err := parseCID(compiledServiceModule, "compiled service module")
 		if err != nil {
 			return nil, err
 		}
-		artifact, err := gridmachine.LoadServiceTargetArtifact(ctx, store, result.artifact)
+		artifact, err := gridmachine.ResolveServiceTargetArtifact(ctx, store, result.artifact)
 		if err != nil || !artifact.Module.Equals(serviceModule) {
 			return nil, fmt.Errorf("compiled service target selects another module: %w", err)
 		}

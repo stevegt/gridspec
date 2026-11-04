@@ -80,6 +80,11 @@ type autonomousFixture struct {
 	NodeNames []string
 }
 
+type autonomousImplementation struct {
+	artifact cid.Cid
+	receipt  cid.Cid
+}
+
 type autonomousServiceLedger struct {
 	Effect string `json:"effect"`
 	Reply  string `json:"reply"`
@@ -252,13 +257,21 @@ func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autono
 		selections = map[string]targetSelection{
 			"buyer":        {targets.BrowserJS, targets.BrowserES2022},
 			"accounting":   {targets.GoSource, targets.GoPortable},
-			"manufacturer": {targets.FreestandingC, targets.WASM32},
+			"manufacturer": {targets.WAT, targets.WASM32},
 			"inspector":    {targets.FreestandingC, targets.AVR},
 			"carrier-a":    {targets.RustSource, targets.NativeRust},
 			"carrier-b":    {targets.FreestandingC, targets.NativeC11},
 		}
 	}
-	roleBuilds := make(map[string]TargetBuildResult, len(roleNames))
+	var watAssembler WATAssembler
+	if mode == "heterogeneous" {
+		image := os.Getenv("GRID_WAT_ASSEMBLER_IMAGE")
+		if image == "" {
+			t.Fatal("GRID_WAT_ASSEMBLER_IMAGE is required for the heterogeneous WAT build")
+		}
+		watAssembler = DockerWATAssembler{Image: image}
+	}
+	roleBuilds := make(map[string]autonomousImplementation, len(roleNames))
 	targetClosure := make([]cid.Cid, 0)
 	for _, name := range roleNames {
 		selection := selections[name]
@@ -272,11 +285,28 @@ func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autono
 		if err := build.Materialize(ctx, store); err != nil {
 			t.Fatal(err)
 		}
-		roleBuilds[name] = build
+		implementation := autonomousImplementation{artifact: build.Artifact, receipt: build.Receipt}
 		targetClosure = append(targetClosure, build.Required...)
 		for _, block := range build.Blocks {
 			targetClosure = append(targetClosure, block.CID)
 		}
+		if selection.backend.Equals(targets.WAT) {
+			module, err := AssembleWASMModule(ctx, store, WASMModuleBuildRequest{
+				SourceArtifact: build.Artifact, SourceReceipt: build.Receipt,
+			}, watAssembler)
+			if err != nil {
+				t.Fatalf("assemble %s role WAT: %v", name, err)
+			}
+			if err := module.Materialize(ctx, store); err != nil {
+				t.Fatal(err)
+			}
+			implementation = autonomousImplementation{artifact: module.Artifact, receipt: module.Receipt}
+			targetClosure = append(targetClosure, module.Required...)
+			for _, block := range module.Blocks {
+				targetClosure = append(targetClosure, block.CID)
+			}
+		}
+		roleBuilds[name] = implementation
 	}
 	sources, err := BootstrapLibgridSources(ctx, store)
 	if err != nil {
@@ -305,13 +335,13 @@ func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autono
 	if mode == "heterogeneous" {
 		serviceSelections = map[string]targetSelection{
 			"finance":    {targets.GoSource, targets.GoPortable},
-			"factory":    {targets.FreestandingC, targets.WASM32},
+			"factory":    {targets.WAT, targets.WASM32},
 			"inspection": {targets.FreestandingC, targets.NativeC11},
 			"carrier-a":  {targets.RustSource, targets.NativeRust},
 			"carrier-b":  {targets.FreestandingC, targets.NativeC11},
 		}
 	}
-	serviceBuilds := make(map[string]ServiceTargetBuildResult, len(serviceNames))
+	serviceBuilds := make(map[string]autonomousImplementation, len(serviceNames))
 	serviceTargetClosure := make([]cid.Cid, 0)
 	for _, name := range serviceNames {
 		selection := serviceSelections[name]
@@ -321,11 +351,28 @@ func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autono
 		if err != nil {
 			t.Fatalf("compile service target %s: %v", name, err)
 		}
-		serviceBuilds[name] = build
+		implementation := autonomousImplementation{artifact: build.Artifact, receipt: build.Receipt}
 		serviceTargetClosure = append(serviceTargetClosure,
 			build.Artifact, build.Receipt, build.Source, build.SourceMap,
 			serviceModules[name].CID, serviceModules[name].Source,
 		)
+		if selection.backend.Equals(targets.WAT) {
+			module, err := AssembleWASMModule(ctx, store, WASMModuleBuildRequest{
+				SourceArtifact: build.Artifact, SourceReceipt: build.Receipt,
+			}, watAssembler)
+			if err != nil {
+				t.Fatalf("assemble service target %s WAT: %v", name, err)
+			}
+			if err := module.Materialize(ctx, store); err != nil {
+				t.Fatal(err)
+			}
+			implementation = autonomousImplementation{artifact: module.Artifact, receipt: module.Receipt}
+			serviceTargetClosure = append(serviceTargetClosure, module.Required...)
+			for _, block := range module.Blocks {
+				serviceTargetClosure = append(serviceTargetClosure, block.CID)
+			}
+		}
+		serviceBuilds[name] = implementation
 	}
 
 	manifest := autonomousManifest{
@@ -338,13 +385,13 @@ func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autono
 		roleBuild := roleBuilds[name]
 		build, err := CompileGoNode(ctx, store, NodeGoBuildRequest{
 			Program: workflow.Image.Descriptor, ISA: workflow.Builtins.ISA,
-			Subject: workflow.Roles[name].CID, Implementation: roleBuild.Artifact,
+			Subject: workflow.Roles[name].CID, Implementation: roleBuild.artifact,
 			Libgrid: sources.Node.CID, Mode: NodeBuildRole,
 		})
 		if err != nil {
 			t.Fatalf("compile node %s: %v", nodeName, err)
 		}
-		record := retainAutonomousNode(t, ctx, root, store, nodeName, "role", "after-queue", roleKeys[name], build, roleBuild.Receipt)
+		record := retainAutonomousNode(t, ctx, root, store, nodeName, "role", "after-queue", roleKeys[name], build, roleBuild.receipt)
 		manifest.Nodes, nodeNames = append(manifest.Nodes, record), append(nodeNames, nodeName)
 	}
 	for _, name := range serviceNames {
@@ -352,13 +399,13 @@ func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autono
 		serviceBuild := serviceBuilds[name]
 		build, err := CompileGoNode(ctx, store, NodeGoBuildRequest{
 			Program: workflow.Image.Descriptor, ISA: workflow.Builtins.ISA,
-			Subject: serviceAgents[name], Implementation: serviceBuild.Artifact,
+			Subject: serviceAgents[name], Implementation: serviceBuild.artifact,
 			ServiceModule: serviceModules[name].CID, Libgrid: sources.Node.CID, Mode: NodeBuildService,
 		})
 		if err != nil {
 			t.Fatalf("compile node %s: %v", nodeName, err)
 		}
-		record := retainAutonomousNode(t, ctx, root, store, nodeName, "service", "after-service-commit", serviceKeys[name], build, serviceBuild.Receipt)
+		record := retainAutonomousNode(t, ctx, root, store, nodeName, "service", "after-service-commit", serviceKeys[name], build, serviceBuild.receipt)
 		manifest.Nodes, nodeNames = append(manifest.Nodes, record), append(nodeNames, nodeName)
 	}
 
@@ -436,13 +483,13 @@ func retainAutonomousNode(
 		SourceMap: build.SourceMap.String(), Executable: build.Executable.String(), Fault: fault,
 	}
 	if kind == "role" {
-		implementation, err := LoadTargetArtifact(ctx, store, artifact.Implementation)
+		implementation, err := ResolveRoleTargetArtifact(ctx, store, artifact.Implementation)
 		if err != nil {
 			t.Fatal(err)
 		}
 		record.ImplementationBackend, record.ImplementationTarget = implementation.Backend.String(), implementation.Target.String()
 	} else {
-		implementation, err := LoadServiceTargetArtifact(ctx, store, artifact.Implementation)
+		implementation, err := ResolveServiceTargetArtifact(ctx, store, artifact.Implementation)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -488,20 +535,20 @@ func exportAutonomousGeneratedSources(t *testing.T, fixture autonomousFixture, o
 			t.Fatal(err)
 		}
 		implementationReceipt := mustAutonomousCID(t, node.ImplementationReceipt)
-		var implementationSource, implementationMap cid.Cid
+		var implementationSource, implementationMap, sourceArtifact cid.Cid
 		var backend cid.Cid
 		if node.Kind == "role" {
-			implementation, err := LoadTargetArtifact(ctx, store, artifact.Implementation)
+			implementation, err := ResolveRoleTargetArtifact(ctx, store, artifact.Implementation)
 			if err != nil {
 				t.Fatal(err)
 			}
-			implementationSource, implementationMap, backend = implementation.Source, implementation.SourceMap, implementation.Backend
+			implementationSource, implementationMap, sourceArtifact, backend = implementation.Source, implementation.SourceMap, implementation.CID, implementation.Backend
 		} else {
-			implementation, err := LoadServiceTargetArtifact(ctx, store, artifact.Implementation)
+			implementation, err := ResolveServiceTargetArtifact(ctx, store, artifact.Implementation)
 			if err != nil {
 				t.Fatal(err)
 			}
-			implementationSource, implementationMap, backend = implementation.Source, implementation.SourceMap, implementation.Backend
+			implementationSource, implementationMap, sourceArtifact, backend = implementation.Source, implementation.SourceMap, implementation.CID, implementation.Backend
 		}
 		extension, err := targetSourceExtension(targets, backend)
 		if err != nil {
@@ -528,13 +575,36 @@ func exportAutonomousGeneratedSources(t *testing.T, fixture autonomousFixture, o
 		))
 		files := map[string][]byte{
 			"README.md": readme, "build.json": record, "node.go": nodeSource,
-			"node-artifact.cbor":                mustAutonomousBlock(t, ctx, store, nodeArtifact),
-			"node-build-receipt.cbor":           mustAutonomousBlock(t, ctx, store, nodeReceipt),
-			"node-source-map.cbor":              mustAutonomousBlock(t, ctx, store, artifact.SourceMap),
-			"implementation" + extension:        implementationBytes,
-			"implementation-artifact.cbor":      mustAutonomousBlock(t, ctx, store, artifact.Implementation),
-			"implementation-build-receipt.cbor": mustAutonomousBlock(t, ctx, store, implementationReceipt),
-			"implementation-source-map.cbor":    mustAutonomousBlock(t, ctx, store, implementationMap),
+			"node-artifact.cbor":                  mustAutonomousBlock(t, ctx, store, nodeArtifact),
+			"node-build-receipt.cbor":             mustAutonomousBlock(t, ctx, store, nodeReceipt),
+			"node-source-map.cbor":                mustAutonomousBlock(t, ctx, store, artifact.SourceMap),
+			"implementation" + extension:          implementationBytes,
+			"implementation-artifact.cbor":        mustAutonomousBlock(t, ctx, store, artifact.Implementation),
+			"implementation-build-receipt.cbor":   mustAutonomousBlock(t, ctx, store, implementationReceipt),
+			"implementation-source-map.cbor":      mustAutonomousBlock(t, ctx, store, implementationMap),
+			"implementation-source-artifact.cbor": mustAutonomousBlock(t, ctx, store, sourceArtifact),
+		}
+		protocol, err := implementationProtocol(ctx, store, artifact.Implementation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wasmProtocols, err := WASMModuleCIDs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if protocol.Equals(wasmProtocols.Artifact) {
+			module, err := LoadWASMModuleArtifact(ctx, store, artifact.Implementation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			receipt, err := LoadWASMModuleBuildReceipt(ctx, store, implementationReceipt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files["implementation.wasm"] = mustAutonomousBlock(t, ctx, store, module.Module)
+			files["implementation-source-build-receipt.cbor"] = mustAutonomousBlock(t, ctx, store, receipt.SourceReceipt)
+		} else {
+			files["implementation-source-build-receipt.cbor"] = mustAutonomousBlock(t, ctx, store, implementationReceipt)
 		}
 		directory := filepath.Join(output, node.Name, node.Receipt)
 		if err := retainTargetExport(directory, files); err != nil {
@@ -550,6 +620,56 @@ func mustAutonomousBlock(t *testing.T, ctx context.Context, store Store, blockCI
 		t.Fatal(err)
 	}
 	return data
+}
+
+func verifyAutonomousImplementationReceipt(ctx context.Context, store Store, implementation, receipt, sourceArtifact cid.Cid) error {
+	protocol, err := implementationProtocol(ctx, store, implementation)
+	if err != nil {
+		return err
+	}
+	wasmProtocols, err := WASMModuleCIDs()
+	if err != nil {
+		return err
+	}
+	if protocol.Equals(wasmProtocols.Artifact) {
+		record, err := LoadWASMModuleBuildReceipt(ctx, store, receipt)
+		if err != nil {
+			return err
+		}
+		if !record.Artifact.Equals(implementation) || !record.SourceArtifact.Equals(sourceArtifact) {
+			return fmt.Errorf("WebAssembly receipt differs from implementation")
+		}
+		return nil
+	}
+	targets, err := TargetCIDs()
+	if err != nil {
+		return err
+	}
+	if protocol.Equals(targets.Protocols.Artifact) {
+		record, err := LoadTargetBuildReceipt(ctx, store, receipt)
+		if err != nil {
+			return fmt.Errorf("load role implementation receipt: %w", err)
+		}
+		if !record.Artifact.Equals(implementation) {
+			return fmt.Errorf("role receipt differs from implementation")
+		}
+		return nil
+	}
+	serviceProtocols, err := ServiceTargetProtocolCIDs()
+	if err != nil {
+		return err
+	}
+	if protocol.Equals(serviceProtocols.Artifact) {
+		record, err := LoadServiceTargetBuildReceipt(ctx, store, receipt)
+		if err != nil {
+			return fmt.Errorf("load service implementation receipt: %w", err)
+		}
+		if !record.Artifact.Equals(implementation) {
+			return fmt.Errorf("service receipt differs from implementation")
+		}
+		return nil
+	}
+	return fmt.Errorf("unknown implementation protocol")
 }
 
 func retainAutonomousExportFile(t *testing.T, path string, data []byte) {
@@ -697,24 +817,22 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 		}
 		implementationReceipt := mustAutonomousCID(t, node.ImplementationReceipt)
 		if node.Kind == "role" {
-			implementation, err := LoadTargetArtifact(ctx, store, artifact.Implementation)
+			implementation, err := ResolveRoleTargetArtifact(ctx, store, artifact.Implementation)
 			if err != nil {
 				t.Fatalf("load %s role implementation: %v", node.Name, err)
 			}
-			implementationRecord, err := LoadTargetBuildReceipt(ctx, store, implementationReceipt)
-			if err != nil || !implementationRecord.Artifact.Equals(implementation.CID) {
+			if err := verifyAutonomousImplementationReceipt(ctx, store, artifact.Implementation, implementationReceipt, implementation.CID); err != nil {
 				t.Fatalf("load %s role implementation receipt: %v", node.Name, err)
 			}
 			if node.ImplementationBackend != implementation.Backend.String() || node.ImplementationTarget != implementation.Target.String() {
 				t.Fatalf("%s role target differs from manifest", node.Name)
 			}
 		} else {
-			implementation, err := LoadServiceTargetArtifact(ctx, store, artifact.Implementation)
+			implementation, err := ResolveServiceTargetArtifact(ctx, store, artifact.Implementation)
 			if err != nil {
 				t.Fatalf("load %s service implementation: %v", node.Name, err)
 			}
-			implementationRecord, err := LoadServiceTargetBuildReceipt(ctx, store, implementationReceipt)
-			if err != nil || !implementationRecord.Artifact.Equals(implementation.CID) {
+			if err := verifyAutonomousImplementationReceipt(ctx, store, artifact.Implementation, implementationReceipt, implementation.CID); err != nil {
 				t.Fatalf("load %s service implementation receipt: %v", node.Name, err)
 			}
 			if node.ImplementationBackend != implementation.Backend.String() || node.ImplementationTarget != implementation.Target.String() {
@@ -752,11 +870,11 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 	}
 	if manifest.Mode == "heterogeneous" {
 		wantTargets["role-buyer"] = [2]cid.Cid{targets.BrowserJS, targets.BrowserES2022}
-		wantTargets["role-manufacturer"] = [2]cid.Cid{targets.FreestandingC, targets.WASM32}
+		wantTargets["role-manufacturer"] = [2]cid.Cid{targets.WAT, targets.WASM32}
 		wantTargets["role-inspector"] = [2]cid.Cid{targets.FreestandingC, targets.AVR}
 		wantTargets["role-carrier-a"] = [2]cid.Cid{targets.RustSource, targets.NativeRust}
 		wantTargets["role-carrier-b"] = [2]cid.Cid{targets.FreestandingC, targets.NativeC11}
-		wantTargets["service-factory"] = [2]cid.Cid{targets.FreestandingC, targets.WASM32}
+		wantTargets["service-factory"] = [2]cid.Cid{targets.WAT, targets.WASM32}
 		wantTargets["service-inspection"] = [2]cid.Cid{targets.FreestandingC, targets.NativeC11}
 		wantTargets["service-carrier-a"] = [2]cid.Cid{targets.RustSource, targets.NativeRust}
 		wantTargets["service-carrier-b"] = [2]cid.Cid{targets.FreestandingC, targets.NativeC11}

@@ -264,6 +264,10 @@ func validateTargetSelection(builtins TargetBuiltins, backend, target cid.Cid) e
 		if !target.Equals(builtins.NativeRust) {
 			return fmt.Errorf("Rust source backend requires the native Rust target")
 		}
+	case backend.Equals(builtins.WAT):
+		if !target.Equals(builtins.WASM32) {
+			return fmt.Errorf("WebAssembly text backend requires the WASM32 target")
+		}
 	default:
 		return fmt.Errorf("unsupported target backend")
 	}
@@ -276,6 +280,8 @@ func targetCompilerForBackend(builtins TargetBuiltins, backend cid.Cid) (cid.Cid
 		return builtins.Compiler, nil
 	case backend.Equals(builtins.RustSource):
 		return builtins.CompilerV1, nil
+	case backend.Equals(builtins.WAT):
+		return builtins.CompilerV2, nil
 	default:
 		return cid.Undef, fmt.Errorf("unsupported target backend")
 	}

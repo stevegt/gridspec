@@ -16,15 +16,31 @@ fi
 docker info >/dev/null
 
 image=${GRID_AUTONOMOUS_CONTAINER_IMAGE:-gridspec-autonomous-nodes:test}
+wat_image=${GRID_WAT_ASSEMBLER_IMAGE:-gridspec-wat2wasm:1.0.32}
 cache=${GRID_AUTONOMOUS_GO_CACHE:-/tmp/gridspec-autonomous-node-go-cache}
 mode=${GRID_AUTONOMOUS_MODE:-go}
 
 printf 'AUTONOMOUS WORKFLOW: mode=%s, six role nodes, five service nodes\n' "$mode"
 printf '%s\n' 'The host will only build, launch, observe, disrupt, and stop containers.'
-printf '%s\n' 'stage 1/2: build the pinned all-toolchain observer image'
+if [ "$mode" = heterogeneous ]; then
+    printf '%s\n' 'stage 1/3: build the pinned build-only WAT assembler image'
+    docker build -f x/grid-machine-language/Dockerfile.wat2wasm -t "$wat_image" x/grid-machine-language
+    runtime_stage='stage 2/3'
+    test_stage='stage 3/3'
+else
+    runtime_stage='stage 1/2'
+    test_stage='stage 2/2'
+fi
+printf '%s: %s\n' "$runtime_stage" 'build the pinned runtime image (without WABT)'
 docker build -f x/grid-machine-language/Dockerfile.autonomous-node-test -t "$image" .
-printf '%s\n' 'stage 2/2: run peer messaging, service calls, forced restarts, and read-only verification'
-GOCACHE="$cache" GRID_AUTONOMOUS_CONTAINER_IMAGE="$image" GRID_AUTONOMOUS_MODE="$mode" \
+for build_tool in wat2wasm clang wasm-ld; do
+    if docker run --rm --entrypoint "$build_tool" "$image" --version >/dev/null 2>&1; then
+        printf 'error: runtime image unexpectedly contains %s\n' "$build_tool" >&2
+        exit 1
+    fi
+done
+printf '%s: %s\n' "$test_stage" 'run peer messaging, service calls, forced restarts, and read-only verification'
+GOCACHE="$cache" GRID_AUTONOMOUS_CONTAINER_IMAGE="$image" GRID_AUTONOMOUS_MODE="$mode" GRID_WAT_ASSEMBLER_IMAGE="$wat_image" \
     go test ./x/grid-machine-language \
         -run '^TestAutonomousGeneratedNodeWorkflow$' \
         -count=1 -v -timeout=15m

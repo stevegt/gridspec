@@ -990,14 +990,21 @@ above without changing any v0 or v1 identity:
 - A deterministic target-step message carries the exact program, ISA, role,
   target, and program-counter identities, decoded state, and local execution
   limits. Generated Go, native C, and native Rust run as separately built
-  processes, JavaScript runs in a browser, no-WASI WebAssembly runs as a linked
-  module, and ATmega328P machine code runs under an AVR emulator. Malformed
+  processes, JavaScript runs in a browser, no-WASI WebAssembly runs from a
+  preassembled CAS module, and ATmega328P machine code runs under an AVR
+  emulator. Malformed
   messages, wrong-role counters, reducer traps, local limits, and missing
   launcher tools fail explicitly.
 - Target artifacts and their build receipts record the complete program, ISA,
   role, compiler, backend, target, source map, conformance-vector,
   generated-source, and artifact CIDs. Loading an artifact regenerates and
   verifies its exact compiler output.
+- The active WebAssembly backend emits canonical WAT directly from the typed
+  role or service plan. A pinned build-only WABT image assembles it, then a
+  second artifact and receipt bind the source artifact, source receipt, WAT,
+  assembler, ABI, raw module, and conformance CIDs. Runtime nodes instantiate
+  that CAS module without WABT, Clang, or `wasm-ld`. The C-to-WebAssembly path
+  remains an explicit compatibility backend rather than the assigned path.
 - The append-only exporter retains those generated sources under their build
   receipt CIDs. Repeat runs verify existing files and stop on any difference;
   they neither overwrite nor remove published generated code.
@@ -1041,7 +1048,7 @@ this test and other tests are in
   Gridasm module. Six role targets are compiled separately from the application
   Gridasm, and five service targets are compiled separately from service
   Gridasm. The heterogeneous assignment executes JavaScript, Go, native C,
-  no-WASI WebAssembly, AVR firmware, and native Rust without treating any of
+  direct-WAT no-WASI WebAssembly, AVR firmware, and native Rust without treating any of
   those generated files as an independent source of semantics.
 - Once the buyer sends the initial peer frame, the host does not route
   workflow messages, issue capabilities, fabricate service replies, copy
@@ -1063,6 +1070,17 @@ The repeatable commands and complete boundary statement are in
 not claim complete non-Go libgrid emitters: heterogeneity currently applies to
 the role and service implementation targets, while the complete node control
 plane is generated Go.
+
+The direct WebAssembly path has a build boundary of its own. The role or
+service compiler emits deterministic `.wat`; pinned `wat2wasm` 1.0.32
+assembles it; the raw bytes become a CAS block; and a module artifact names the
+source artifact, target, ABI, and module. Its build receipt additionally names
+the source receipt, WAT, assembler, and conformance vectors. Autonomous nodes
+name the module artifact and load its bytes directly. The acceptance runtime
+image is checked not to contain `wat2wasm`, `clang`, or `wasm-ld`. The older
+freestanding-C-to-WebAssembly path remains available for compatibility tests
+and the explicit `wasm32-c` command selection, but it is not assigned to the
+manufacturer or factory.
 
 ### Unresolved Decisions
 
@@ -1105,12 +1123,12 @@ slice:
    CARv2 closures. Each accepted activation produces a signed local transition
    with explicit limits.
 5. Deterministic target compilation derives role-restricted JavaScript,
-   portable Go, freestanding C, and Rust while retaining the same
-   complete-program and ISA identities. Native C, native Rust, and generated Go
-   run as child processes, JavaScript runs in a browser, no-WASI WebAssembly
-   runs as a linked module, and ATmega328P firmware runs under an emulator. The
-   complete heterogeneous workflow has the exact accepted history of the
-   reference executor.
+   portable Go, freestanding C, Rust, and WebAssembly Text while retaining the
+   same complete-program and ISA identities. Native C, native Rust, and
+   generated Go run as child processes, JavaScript runs in a browser, no-WASI
+   WebAssembly runs from preassembled CAS bytes, and ATmega328P firmware runs
+   under an emulator. The complete heterogeneous workflow has the exact
+   accepted history of the reference executor.
 6. Tests pin the target-step wire format, canonical assembly, exact identities,
    failure classifications, capability scope, duplicate suppression, and exact
    closure behavior.

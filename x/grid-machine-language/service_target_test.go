@@ -64,6 +64,7 @@ func TestServiceTargetBackendsDeriveDifferentSources(t *testing.T) {
 		{Module: module.CID, Backend: targets.FreestandingC, Target: targets.NativeC11},
 		{Module: module.CID, Backend: targets.FreestandingC, Target: targets.WASM32},
 		{Module: module.CID, Backend: targets.RustSource, Target: targets.NativeRust},
+		{Module: module.CID, Backend: targets.WAT, Target: targets.WASM32},
 	}
 	sourcesSeen := make(map[string]bool)
 	artifactsSeen := make(map[string]bool)
@@ -78,7 +79,7 @@ func TestServiceTargetBackendsDeriveDifferentSources(t *testing.T) {
 		artifactsSeen[build.Artifact.KeyString()] = true
 		sourcesSeen[build.Source.KeyString()] = true
 	}
-	if len(sourcesSeen) != 3 {
-		t.Fatalf("Go, C, and Rust produced %d distinct sources, want 3", len(sourcesSeen))
+	if len(sourcesSeen) != 4 {
+		t.Fatalf("Go, C, Rust, and WAT produced %d distinct sources, want 4", len(sourcesSeen))
 	}
 }

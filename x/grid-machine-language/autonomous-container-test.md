@@ -29,36 +29,41 @@ Run the heterogeneous role-reducer gate:
 ```
 
 The heterogeneous role assignment is buyer/browser JavaScript, accounting/Go,
-manufacturer/C compiled to WebAssembly, inspector/C compiled for AVR,
-carrier A/Rust, and carrier B/native C. The service assignment is finance/Go,
-factory/C compiled to no-WASI WebAssembly, inspection/native C, carrier A/Rust,
-and carrier B/native C. Service status and payload selection execute in those
-generated targets; the Go node supplies transport, storage, signatures, and
-the target launcher.
+manufacturer/direct WebAssembly Text assembled before deployment, inspector/C
+compiled for AVR, carrier A/Rust, and carrier B/native C. The service assignment
+is finance/Go, factory/direct WebAssembly Text assembled before deployment,
+inspection/native C, carrier A/Rust, and carrier B/native C. Service status and
+payload selection execute in those generated targets; the Go node supplies
+transport, storage, signatures, and the target launcher.
 
 ## Exact procedure
 
-1. Build the pinned test image containing the Go, Rust, C, WebAssembly, AVR,
-   Chromium, and simavr tools.
-2. Assemble the one checked program and run descriptor.
-3. Compile each role reducer and all eleven autonomous node executables.
-4. Write one read-only CARv2 launch bundle, eleven private keys, eleven checked
+1. Build a separate pinned WABT `wat2wasm` 1.0.32 image used only while
+   constructing artifacts.
+2. Build the runtime image with Go, Rust, native C, AVR, Chromium, and simavr
+   tools, and verify that it contains no `wat2wasm`, `clang`, or `wasm-ld`.
+3. Assemble the one checked program and run descriptor.
+4. Compile each role reducer and all eleven autonomous node executables. For
+   the manufacturer and factory, emit canonical WAT, assemble it into raw
+   WebAssembly bytes, and store those bytes plus module artifacts and receipts
+   in CAS before any target node starts.
+5. Write one read-only CARv2 launch bundle, eleven private keys, eleven checked
    configurations, generated source, executables, and content-addressed build
    receipts into a temporary fixture. Fixture construction happens before the
    workflow begins; it is not a runtime workflow controller.
-5. Create an isolated Docker network and start all eleven generated
+6. Create an isolated Docker network and start all eleven generated
    executables. The buyer creates the first delivery; after that, only nodes
    send workflow messages.
-6. After each role durably queues its first outgoing message, the generated
+7. After each role durably queues its first outgoing message, the generated
    role intentionally blocks. After each service durably records its first
    outside-action result but before replying, that generated service blocks.
-7. The host observes each durable fault marker, forcibly removes that
+8. The host observes each durable fault marker, forcibly removes that
    container, and restarts the same executable with the same private store.
-8. The nodes recover their inboxes, outboxes, reducer heads, and service
+9. The nodes recover their inboxes, outboxes, reducer heads, and service
    ledgers, then finish the shared workflow without host participation.
-9. The host observes the buyer's completion file, waits until every durable
+10. The host observes the buyer's completion file, waits until every durable
    inbox and outbox remains empty, and stops every node.
-10. A separate verifier container receives the fixture through a read-only
+11. A separate verifier container receives the fixture through a read-only
     mount. It verifies all artifact and receipt CIDs, all executable CIDs, all
     source-map classifications, eleven restart markers, six accepted role
     heads, empty pending queues, the expected final result, and exact service
@@ -72,6 +77,8 @@ remain append-only and are not deleted by this test.
 The exact heterogeneous node and implementation sources are retained beneath
 `generated/order-fulfillment/autonomous/`. Refreshing the export verifies an
 existing receipt directory byte for byte and refuses to overwrite it.
+WAT-assigned directories retain both `implementation.wat` and the exact
+`implementation.wasm` CAS bytes, plus separate source and module receipts.
 
 The current complete-node/libgrid emitter is Go. The heterogeneous gate varies
 the separately compiled role and service implementations; it does not yet

@@ -14,9 +14,7 @@ RUN apt-get update \
         build-essential \
         ca-certificates \
         chromium \
-        clang \
         gcc-avr \
-        lld \
         simavr \
     && rm -rf /var/lib/apt/lists/*
 

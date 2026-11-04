@@ -54,15 +54,26 @@ func BuildTargetReducer(ctx context.Context, store Store, artifactCID cid.Cid, o
 	if store == nil || !artifactCID.Defined() || options.Directory == "" {
 		return nil, fmt.Errorf("store, artifact, and launcher directory are required")
 	}
-	artifact, err := LoadTargetArtifact(ctx, store, artifactCID)
-	if err != nil {
-		return nil, err
-	}
-	source, err := readExact(ctx, store, artifact.Source)
+	artifact, err := ResolveRoleTargetArtifact(ctx, store, artifactCID)
 	if err != nil {
 		return nil, err
 	}
 	builtins, err := TargetCIDs()
+	if err != nil {
+		return nil, err
+	}
+	moduleArtifact, err := resolveWASMModuleForABI(ctx, store, artifactCID, builtins.Step)
+	if err != nil {
+		return nil, err
+	}
+	if moduleArtifact != nil {
+		moduleBytes, err := readExact(ctx, store, moduleArtifact.Module)
+		if err != nil {
+			return nil, err
+		}
+		return instantiateWASMTargetReducer(ctx, moduleBytes)
+	}
+	source, err := readExact(ctx, store, artifact.Source)
 	if err != nil {
 		return nil, err
 	}
@@ -420,6 +431,10 @@ func buildWASMTargetReducer(ctx context.Context, directory string, options Targe
 	if err != nil {
 		return nil, err
 	}
+	return instantiateWASMTargetReducer(ctx, moduleBytes)
+}
+
+func instantiateWASMTargetReducer(ctx context.Context, moduleBytes []byte) (TargetReducer, error) {
 	runtime := wazero.NewRuntime(ctx)
 	compiled, err := runtime.CompileModule(ctx, moduleBytes)
 	if err != nil {

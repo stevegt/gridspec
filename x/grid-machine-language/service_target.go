@@ -20,15 +20,17 @@ import (
 )
 
 const (
-	serviceTargetArtifactPath = "protocols/service-target-artifact-v1.md"
-	serviceTargetReceiptPath  = "protocols/service-target-build-receipt-v1.md"
-	serviceTargetCompilerPath = "protocols/service-aot-compiler-v1.md"
+	serviceTargetArtifactPath   = "protocols/service-target-artifact-v1.md"
+	serviceTargetReceiptPath    = "protocols/service-target-build-receipt-v1.md"
+	serviceTargetCompilerPath   = "protocols/service-aot-compiler-v1.md"
+	serviceTargetCompilerV2Path = "protocols/service-aot-compiler-v2.md"
 )
 
 type ServiceTargetProtocols struct {
-	Artifact cid.Cid
-	Receipt  cid.Cid
-	Compiler cid.Cid
+	Artifact   cid.Cid
+	Receipt    cid.Cid
+	Compiler   cid.Cid
+	CompilerV2 cid.Cid
 }
 
 type ServiceTargetArtifact struct {
@@ -86,7 +88,7 @@ type ServiceTargetOptions struct {
 }
 
 func ServiceTargetProtocolCIDs() (ServiceTargetProtocols, error) {
-	paths := []string{serviceTargetArtifactPath, serviceTargetReceiptPath, serviceTargetCompilerPath}
+	paths := []string{serviceTargetArtifactPath, serviceTargetReceiptPath, serviceTargetCompilerPath, serviceTargetCompilerV2Path}
 	values := make([]cid.Cid, len(paths))
 	for index, path := range paths {
 		data, err := protocolFS.ReadFile(path)
@@ -98,7 +100,7 @@ func ServiceTargetProtocolCIDs() (ServiceTargetProtocols, error) {
 			return ServiceTargetProtocols{}, err
 		}
 	}
-	return ServiceTargetProtocols{Artifact: values[0], Receipt: values[1], Compiler: values[2]}, nil
+	return ServiceTargetProtocols{Artifact: values[0], Receipt: values[1], Compiler: values[2], CompilerV2: values[3]}, nil
 }
 
 func BootstrapServiceTargets(ctx context.Context, store Store) (ServiceTargetProtocols, error) {
@@ -109,12 +111,12 @@ func BootstrapServiceTargets(ctx context.Context, store Store) (ServiceTargetPro
 	if err != nil {
 		return ServiceTargetProtocols{}, err
 	}
-	for index, path := range []string{serviceTargetArtifactPath, serviceTargetReceiptPath, serviceTargetCompilerPath} {
+	for index, path := range []string{serviceTargetArtifactPath, serviceTargetReceiptPath, serviceTargetCompilerPath, serviceTargetCompilerV2Path} {
 		data, err := protocolFS.ReadFile(path)
 		if err != nil {
 			return ServiceTargetProtocols{}, err
 		}
-		value := []cid.Cid{protocols.Artifact, protocols.Receipt, protocols.Compiler}[index]
+		value := []cid.Cid{protocols.Artifact, protocols.Receipt, protocols.Compiler, protocols.CompilerV2}[index]
 		if err := store.Put(ctx, value, data); err != nil {
 			return ServiceTargetProtocols{}, err
 		}
@@ -168,8 +170,12 @@ func CompileServiceTarget(ctx context.Context, store Store, request ServiceTarge
 	if err != nil {
 		return ServiceTargetBuildResult{}, err
 	}
+	compiler, err := serviceCompilerForBackend(protocols, targets, request.Backend)
+	if err != nil {
+		return ServiceTargetBuildResult{}, err
+	}
 	artifact, err := putServiceTargetArtifact(ctx, store, ServiceTargetArtifact{
-		Module: module.CID, Compiler: protocols.Compiler, Backend: request.Backend,
+		Module: module.CID, Compiler: compiler, Backend: request.Backend,
 		Target: request.Target, Source: sourceCID, SourceMap: sourceMap, Conformance: conformance,
 	})
 	if err != nil {
@@ -187,10 +193,21 @@ func validateServiceTargetSelection(targets TargetBuiltins, backend, target cid.
 	case backend.Equals(targets.GoSource) && target.Equals(targets.GoPortable):
 	case backend.Equals(targets.FreestandingC) && (target.Equals(targets.NativeC11) || target.Equals(targets.WASM32)):
 	case backend.Equals(targets.RustSource) && target.Equals(targets.NativeRust):
+	case backend.Equals(targets.WAT) && target.Equals(targets.WASM32):
 	default:
 		return fmt.Errorf("unsupported service backend and target pair")
 	}
 	return nil
+}
+
+func serviceCompilerForBackend(protocols ServiceTargetProtocols, targets TargetBuiltins, backend cid.Cid) (cid.Cid, error) {
+	if backend.Equals(targets.WAT) {
+		return protocols.CompilerV2, nil
+	}
+	if backend.Equals(targets.GoSource) || backend.Equals(targets.FreestandingC) || backend.Equals(targets.RustSource) {
+		return protocols.Compiler, nil
+	}
+	return cid.Undef, fmt.Errorf("unsupported service backend")
 }
 
 func putServiceTargetArtifact(ctx context.Context, store Store, value ServiceTargetArtifact) (ServiceTargetArtifact, error) {
@@ -199,7 +216,12 @@ func putServiceTargetArtifact(ctx context.Context, store Store, value ServiceTar
 		return ServiceTargetArtifact{}, err
 	}
 	fields := []cid.Cid{value.Module, value.Compiler, value.Backend, value.Target, value.Source, value.SourceMap, value.Conformance}
-	if !value.Compiler.Equals(protocols.Compiler) {
+	targets, err := TargetCIDs()
+	if err != nil {
+		return ServiceTargetArtifact{}, err
+	}
+	compiler, err := serviceCompilerForBackend(protocols, targets, value.Backend)
+	if err != nil || !value.Compiler.Equals(compiler) {
 		return ServiceTargetArtifact{}, fmt.Errorf("service target selects another compiler")
 	}
 	for _, field := range fields {
@@ -236,9 +258,6 @@ func LoadServiceTargetArtifact(ctx context.Context, store Store, blockCID cid.Ci
 			return ServiceTargetArtifact{}, err
 		}
 	}
-	if !value.Compiler.Equals(protocols.Compiler) {
-		return ServiceTargetArtifact{}, fmt.Errorf("service target selects another compiler")
-	}
 	module, err := LoadGridModule(ctx, store, value.Module)
 	if err != nil {
 		return ServiceTargetArtifact{}, err
@@ -250,6 +269,10 @@ func LoadServiceTargetArtifact(ctx context.Context, store Store, blockCID cid.Ci
 	targets, err := TargetCIDs()
 	if err != nil || validateServiceTargetSelection(targets, value.Backend, value.Target) != nil {
 		return ServiceTargetArtifact{}, fmt.Errorf("invalid service target selection")
+	}
+	compiler, compilerErr := serviceCompilerForBackend(protocols, targets, value.Backend)
+	if compilerErr != nil || !value.Compiler.Equals(compiler) {
+		return ServiceTargetArtifact{}, fmt.Errorf("service target selects another compiler")
 	}
 	want, err := renderServiceTarget(behavior, targets, value.Backend)
 	if err != nil {
@@ -327,7 +350,47 @@ func renderServiceTarget(behavior ServiceBehavior, targets TargetBuiltins, backe
 	if backend.Equals(targets.RustSource) {
 		return renderRustServiceTarget(behavior), nil
 	}
+	if backend.Equals(targets.WAT) {
+		return renderWATServiceTarget(behavior)
+	}
 	return nil, fmt.Errorf("unsupported service backend")
+}
+
+func renderWATServiceTarget(behavior ServiceBehavior) ([]byte, error) {
+	var source strings.Builder
+	source.WriteString(";; Code generated by the content-addressed Grid service compiler; DO NOT EDIT.\n")
+	source.WriteString("(module\n")
+	source.WriteString("  (func $grid_service (export \"grid_service\") (param $effect i32) (param $invocation i32) (result i64)\n")
+	source.WriteString("    (local $status i32)\n")
+	for index, rule := range behavior.Rules {
+		if rule.Payload.Kind != ValueNull && rule.Payload.Kind != ValueInt {
+			return nil, fmt.Errorf("WAT service target does not support payload kind %q", rule.Payload.Kind)
+		}
+		if rule.Payload.Kind == ValueInt && (rule.Payload.Int < -(1<<47) || rule.Payload.Int > (1<<47)-1) {
+			return nil, fmt.Errorf("WAT service payload is outside the signed 48-bit ABI range")
+		}
+		fmt.Fprintf(&source, "    local.get $effect\n    i32.const %d\n    i32.eq\n    if\n", index)
+		source.WriteString("      local.get $invocation\n      i32.const 0\n      i32.lt_s\n      if\n        i64.const 0\n        return\n      end\n")
+		for position, status := range rule.Statuses {
+			if position < len(rule.Statuses)-1 {
+				fmt.Fprintf(&source, "      local.get $invocation\n      i32.const %d\n      i32.eq\n      if\n", position)
+			}
+			fmt.Fprintf(&source, "        i32.const %d\n        local.set $status\n", serviceStatusCode(status))
+			if position < len(rule.Statuses)-1 {
+				source.WriteString("      else\n")
+			}
+		}
+		for position := 0; position < len(rule.Statuses)-1; position++ {
+			source.WriteString("      end\n")
+		}
+		payloadKind, payloadValue := int64(0), int64(0)
+		if rule.Payload.Kind == ValueInt {
+			payloadKind, payloadValue = 1, rule.Payload.Int
+		}
+		fmt.Fprintf(&source, "      i64.const %d\n      i64.const 16\n      i64.shl\n      i64.const %d\n      i64.const 8\n      i64.shl\n      i64.or\n      local.get $status\n      i64.extend_i32_u\n      i64.or\n      return\n    end\n", payloadValue, payloadKind)
+	}
+	source.WriteString("    i64.const 0\n  )\n)\n")
+	return []byte(source.String()), nil
 }
 
 func serviceStatusCode(status SideEffectStatus) int {
@@ -405,7 +468,7 @@ func BuildServiceTarget(ctx context.Context, store Store, artifactCID cid.Cid, o
 	if options.Directory == "" {
 		return nil, fmt.Errorf("service target directory is required")
 	}
-	artifact, err := LoadServiceTargetArtifact(ctx, store, artifactCID)
+	artifact, err := ResolveServiceTargetArtifact(ctx, store, artifactCID)
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +488,21 @@ func BuildServiceTarget(ctx context.Context, store Store, artifactCID cid.Cid, o
 		return nil, err
 	}
 	targets, _ := TargetCIDs()
+	wasmProtocols, err := WASMModuleCIDs()
+	if err != nil {
+		return nil, err
+	}
+	moduleArtifact, err := resolveWASMModuleForABI(ctx, store, artifactCID, wasmProtocols.ServiceABI)
+	if err != nil {
+		return nil, err
+	}
+	if moduleArtifact != nil {
+		moduleBytes, err := readExact(ctx, store, moduleArtifact.Module)
+		if err != nil {
+			return nil, err
+		}
+		return instantiateWASMServiceTarget(ctx, moduleBytes, behavior)
+	}
 	if artifact.Backend.Equals(targets.GoSource) {
 		return buildCommandServiceTarget(ctx, source, "service.go", options.Directory, options.Go, []string{"build", "-trimpath", "-buildvcs=false", "-o", "service-target", "service.go"}, behavior)
 	}
@@ -506,6 +584,10 @@ func buildWASMServiceTarget(ctx context.Context, source []byte, options ServiceT
 	if err != nil {
 		return nil, err
 	}
+	return instantiateWASMServiceTarget(ctx, moduleBytes, behavior)
+}
+
+func instantiateWASMServiceTarget(ctx context.Context, moduleBytes []byte, behavior ServiceBehavior) (ServiceTarget, error) {
 	runtime := wazero.NewRuntime(ctx)
 	module, err := runtime.Instantiate(ctx, moduleBytes)
 	if err != nil {

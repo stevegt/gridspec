@@ -7,12 +7,13 @@ Grid program. Each role retains the same program and ISA CIDs.
 | --- | --- |
 | buyer | browser JavaScript |
 | accounting | portable Go |
-| manufacturer | no-WASI WebAssembly source |
+| manufacturer | direct WAT and no-WASI WebAssembly module |
 | inspector | ATmega328P firmware source |
 | carrier-a | native Rust |
 | carrier-b | native C11 |
 
 Each leaf directory is named by its build receipt CID and contains generated
 source, human-readable build and source-map records, and the canonical CBOR
-blocks. These generated files must not be removed or replaced without explicit
-repository-owner approval.
+blocks. Direct WebAssembly module exports additionally retain `.wat`, `.wasm`,
+and both source and module receipts. These generated files must not be removed
+or replaced without explicit repository-owner approval.

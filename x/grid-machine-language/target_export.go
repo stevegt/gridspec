@@ -28,6 +28,15 @@ type TargetExport struct {
 	SourcePath string
 }
 
+// WASMModuleExport reports one retained WAT source, assembled module, and
+// provenance directory. It is separate from the source build receipt.
+type WASMModuleExport struct {
+	Build      WASMModuleBuildResult
+	Directory  string
+	SourcePath string
+	ModulePath string
+}
+
 type targetExportRecord struct {
 	Format       string   `json:"format"`
 	Program      string   `json:"program"`
@@ -162,6 +171,107 @@ func ExportRoleArtifact(ctx context.Context, store Store, request TargetBuildReq
 	}, nil
 }
 
+// ExportRoleWASMModule assembles and retains a previously reviewed WAT role
+// source. Both the source receipt and module receipt remain visible.
+func ExportRoleWASMModule(ctx context.Context, store Store, source TargetBuildResult, assembler WATAssembler, options TargetExportOptions) (WASMModuleExport, error) {
+	if store == nil || assembler == nil || options.Directory == "" || !validExportLabel(options.RoleName) || !validExportLabel(options.TargetName) {
+		return WASMModuleExport{}, fmt.Errorf("store, assembler, output directory, role name, and target name are required")
+	}
+	build, err := AssembleWASMModule(ctx, store, WASMModuleBuildRequest{
+		SourceArtifact: source.Artifact, SourceReceipt: source.Receipt,
+	}, assembler)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	if err := build.Materialize(ctx, store); err != nil {
+		return WASMModuleExport{}, err
+	}
+	artifact, err := LoadWASMModuleArtifact(ctx, store, build.Artifact)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	receipt, err := LoadWASMModuleBuildReceipt(ctx, store, build.Receipt)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	sourceArtifact, err := LoadTargetArtifact(ctx, store, artifact.SourceArtifact)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	wat, err := readExact(ctx, store, receipt.WATSource)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	module, err := readExact(ctx, store, artifact.Module)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	directory := filepath.Join(options.Directory, options.RoleName, options.TargetName, build.Receipt.String())
+	sourceFile, moduleFile := options.RoleName+".wat", options.RoleName+".wasm"
+	recordBytes, err := json.MarshalIndent(struct {
+		Format         string `json:"format"`
+		SourceArtifact string `json:"source_artifact"`
+		SourceReceipt  string `json:"source_receipt"`
+		WATSource      string `json:"wat_source"`
+		Artifact       string `json:"artifact"`
+		Receipt        string `json:"receipt"`
+		Assembler      string `json:"assembler"`
+		Target         string `json:"target"`
+		ABI            string `json:"abi"`
+		Module         string `json:"module"`
+		Conformance    string `json:"conformance"`
+	}{
+		Format: "grid-wasm-module-export/v1", SourceArtifact: receipt.SourceArtifact.String(),
+		SourceReceipt: receipt.SourceReceipt.String(), WATSource: receipt.WATSource.String(),
+		Artifact: artifact.CID.String(), Receipt: receipt.CID.String(), Assembler: receipt.Assembler.String(),
+		Target: artifact.Target.String(), ABI: artifact.ABI.String(), Module: artifact.Module.String(),
+		Conformance: receipt.Conformance.String(),
+	}, "", "  ")
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	recordBytes = append(recordBytes, '\n')
+	readme := []byte(fmt.Sprintf(
+		"# Retained Grid WebAssembly module\n\nRole: `%s`\n\nSource artifact: `%s`\n\nModule artifact: `%s`\n\nModule receipt: `%s`\n\n"+
+			"The `.wat` file is the deterministic compiler output. The `.wasm` file was assembled before deployment and is the exact CAS-resident module loaded by target nodes. This receipt directory is append-only.\n",
+		options.RoleName, sourceArtifact.CID, artifact.CID, receipt.CID,
+	))
+	moduleArtifactBytes, err := readExact(ctx, store, artifact.CID)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	moduleReceiptBytes, err := readExact(ctx, store, receipt.CID)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	sourceArtifactBytes, err := readExact(ctx, store, sourceArtifact.CID)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	sourceReceiptBytes, err := readExact(ctx, store, receipt.SourceReceipt)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	sourceMapBytes, err := readExact(ctx, store, sourceArtifact.SourceMap)
+	if err != nil {
+		return WASMModuleExport{}, err
+	}
+	files := map[string][]byte{
+		"README.md": readme, "build.json": recordBytes, sourceFile: wat, moduleFile: module,
+		"module-artifact.cbor":      moduleArtifactBytes,
+		"module-build-receipt.cbor": moduleReceiptBytes,
+		"source-artifact.cbor":      sourceArtifactBytes,
+		"source-build-receipt.cbor": sourceReceiptBytes,
+		"source-map.cbor":           sourceMapBytes,
+	}
+	if err := retainTargetExport(directory, files); err != nil {
+		return WASMModuleExport{}, err
+	}
+	return WASMModuleExport{
+		Build: build, Directory: directory, SourcePath: filepath.Join(directory, sourceFile), ModulePath: filepath.Join(directory, moduleFile),
+	}, nil
+}
+
 func targetSourceExtension(builtins TargetBuiltins, backend cid.Cid) (string, error) {
 	switch {
 	case backend.Equals(builtins.BrowserJS):
@@ -172,6 +282,8 @@ func targetSourceExtension(builtins TargetBuiltins, backend cid.Cid) (string, er
 		return ".go", nil
 	case backend.Equals(builtins.RustSource):
 		return ".rs", nil
+	case backend.Equals(builtins.WAT):
+		return ".wat", nil
 	default:
 		return "", fmt.Errorf("unsupported exported target backend")
 	}

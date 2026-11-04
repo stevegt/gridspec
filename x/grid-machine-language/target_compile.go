@@ -241,6 +241,9 @@ func renderTargetSource(plan targetRoleProgram, builtins TargetBuiltins, backend
 	if backend.Equals(builtins.RustSource) {
 		return renderRustTarget(plan, builtins.Step.String())
 	}
+	if backend.Equals(builtins.WAT) {
+		return renderWATTarget(plan, builtins.Step.String())
+	}
 	return nil, fmt.Errorf("unsupported target backend")
 }
 

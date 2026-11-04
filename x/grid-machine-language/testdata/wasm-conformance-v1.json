@@ -1,0 +1,10 @@
+{
+  "format": "grid-wasm-conformance/v1",
+  "requirements": [
+    "source-is-canonical-wat",
+    "module-has-no-imports",
+    "exports-match-selected-abi",
+    "module-validates-before-publication",
+    "target-loads-cas-module-without-build-tools"
+  ]
+}

@@ -21,10 +21,12 @@ type TargetBuiltins struct {
 	Protocols     TargetProtocols
 	Compiler      cid.Cid // v0 compiler retained for existing build identities
 	CompilerV1    cid.Cid
+	CompilerV2    cid.Cid
 	BrowserJS     cid.Cid
 	FreestandingC cid.Cid
 	GoSource      cid.Cid
 	RustSource    cid.Cid
+	WAT           cid.Cid
 	BrowserES2022 cid.Cid
 	NativeC11     cid.Cid
 	WASM32        cid.Cid

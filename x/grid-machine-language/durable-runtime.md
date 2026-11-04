@@ -2409,8 +2409,11 @@ source maps, target artifacts, and build receipts record the role, compiler,
 generated language, execution form, conformance vectors, generated source, and
 original program counters.
 
-The C output builds and executes natively, links as no-WASI WebAssembly, and
-links as ATmega328P firmware. The JavaScript executes in a headless browser;
+The C output builds and executes natively, retains a compatibility
+C-to-WebAssembly path, and links as ATmega328P firmware. The active
+manufacturer path emits WebAssembly Text directly, assembles it with pinned
+WABT before deployment, and loads the resulting raw module from CAS. The
+JavaScript executes in a headless browser;
 the generated Go package and dependency-free Rust source build and execute as
 native processes. A deterministic target-step message carries exact
 identities, decoded state, and local limits without granting reducers ambient
@@ -2428,6 +2431,12 @@ than overwritten; changed, missing, and conflicting files cause failure.
 Published generated code is retained until the repository owner approves its
 removal.
 
+For direct WebAssembly the exporter retains the readable `.wat`, exact
+`.wasm` bytes, source artifact and receipt, module artifact and receipt, ABI,
+assembler, and conformance identities. The assembler runs only in the build
+stage; the autonomous runtime image is checked to contain no `wat2wasm`,
+`clang`, or `wasm-ld`.
+
 The Rust target also has a pinned, network-disabled container test. Its final
 image contains the compiled test driver and the Rust toolchain, but not Go or
 the repository source tree. The driver generates carrier A's reducer inside
@@ -2438,12 +2447,13 @@ The separate generated-reducer container test exercises all target launchers
 inside role containers. It starts one container for each of the buyer,
 accounting, manufacturer, inspector, carrier A, and carrier B roles. Every
 container runs an agent daemon and its assigned generated target. Those targets
-cover browser JavaScript, Go, C-to-WebAssembly, C-to-AVR under SimAVR, Rust,
-and native C. During the generated run, the host routes all messages, issues
-capabilities, creates simulated outside-service replies, and advances the
-activation clock; it separately runs the reference interpreter. The test
-records target calls in each container and requires the resulting activation
-records, side-effect counts, accepted heads, and final state to match that
+cover browser JavaScript, Go, the retained C-to-WebAssembly compatibility path,
+C-to-AVR under SimAVR, Rust, and native C. During the generated run, the host
+routes all messages, issues capabilities, creates simulated outside-service
+replies, and advances the activation clock; it separately runs the reference
+interpreter. The test records target calls in each container and requires the
+resulting activation records, side-effect counts, accepted heads, and final
+state to match that
 reference execution exactly. It is reducer conformance, not evidence of an
 autonomous distributed deployment.
 

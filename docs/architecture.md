@@ -71,16 +71,16 @@ independently restarted processes or containers with separate stores and keys.
 The Grid virtual machine is the whole decentralized computer, not a required
 daemon: local ISA executors may interpret the program or use deterministic
 role projections generated as browser JavaScript, portable Go, freestanding
-native C, no-WASI WebAssembly, or embedded firmware. Every projection retains
-the exact complete-program and ISA CIDs and leaves CAS, signing, transport,
-atomic local heads, and outside actions to an explicit host adapter.
+native C, WebAssembly Text, native Rust, or embedded firmware. Every projection
+retains the exact complete-program and ISA CIDs and leaves CAS, signing,
+transport, atomic local heads, and outside actions to an explicit host adapter.
 
 Generated reducers and host adapters exchange one deterministic
 [`target-step-v0`](../x/grid-machine-language/protocols/target-step-v0.md)
 message containing the exact program, ISA, role, target, and program-counter
 identities, decoded state, and local limits. Generated Go and native C execute
 as separately built processes, JavaScript executes in a browser, no-WASI
-WebAssembly executes as a linked module, and ATmega328P firmware executes in an
+WebAssembly executes from a CAS-resident module, and ATmega328P firmware executes in an
 AVR emulator. The generated-target container test is host-driven reducer
 conformance: the host routes activations and simulates services while requiring
 every generated reducer result to match a reference run. It is not
@@ -104,6 +104,23 @@ native C, no-WASI WebAssembly, AVR firmware, and native Rust. This proves that
 the application and service decisions come from Gridasm across those targets;
 it does not claim that a complete libgrid node runtime is already emitted in
 each of those languages.
+
+The active WebAssembly path is deliberately two-stage and content-addressed:
+
+```text
+Gridasm -> typed role or service plan -> canonical .wat source artifact
+        -> pinned WABT wat2wasm 1.0.32 -> raw .wasm CAS block
+        -> module artifact and build receipt -> target node
+```
+
+The module artifact, not the WAT source alone, is the deployable
+implementation named by an autonomous node. Its receipt retains the source
+artifact and receipt, WAT CID, assembler CID, ABI CID, module CID, and
+conformance CID. A node validates and instantiates the raw module from its CAS;
+it does not regenerate the module and does not need WABT, Clang, or a linker.
+The older freestanding-C-to-WebAssembly launcher remains available as the
+explicit `wasm32-c` compatibility target, but it is no longer the assigned
+manufacturer or factory implementation.
 
 The source declares its application data, roles, side-effect protocols, and all
 28 opcode bodies; Go supplies the bootstrap assembler, reference executor, and

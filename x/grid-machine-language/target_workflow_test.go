@@ -152,7 +152,7 @@ func prepareGeneratedWorkflowFixture(t *testing.T, ctx context.Context, launchLo
 	targetByRole := map[string]struct{ backend, target cid.Cid }{
 		"buyer":        {targets.BrowserJS, targets.BrowserES2022},
 		"accounting":   {targets.GoSource, targets.GoPortable},
-		"manufacturer": {targets.FreestandingC, targets.WASM32},
+		"manufacturer": {targets.WAT, targets.WASM32},
 		"inspector":    {targets.FreestandingC, targets.AVR},
 		"carrier-a":    {targets.RustSource, targets.NativeRust},
 		"carrier-b":    {targets.FreestandingC, targets.NativeC11},
@@ -173,8 +173,29 @@ func prepareGeneratedWorkflowFixture(t *testing.T, ctx context.Context, launchLo
 		if err := build.Materialize(ctx, source); err != nil {
 			t.Fatal(err)
 		}
+		launchArtifact := build.Artifact
+		if launchLocalTargets && selection.backend.Equals(targets.WAT) {
+			image := os.Getenv("GRID_WAT_ASSEMBLER_IMAGE")
+			if image == "" {
+				t.Fatal("GRID_WAT_ASSEMBLER_IMAGE is required to launch the WAT workflow target")
+			}
+			module, err := AssembleWASMModule(ctx, source, WASMModuleBuildRequest{
+				SourceArtifact: build.Artifact, SourceReceipt: build.Receipt,
+			}, DockerWATAssembler{Image: image})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := module.Materialize(ctx, source); err != nil {
+				t.Fatal(err)
+			}
+			launchArtifact = module.Artifact
+			targetClosure = append(targetClosure, module.Required...)
+			for _, block := range module.Blocks {
+				targetClosure = append(targetClosure, block.CID)
+			}
+		}
 		if launchLocalTargets {
-			launched, err := BuildTargetReducer(ctx, source, build.Artifact, TargetLauncherOptions{Directory: launcherRoot})
+			launched, err := BuildTargetReducer(ctx, source, launchArtifact, TargetLauncherOptions{Directory: launcherRoot})
 			if err != nil {
 				t.Fatalf("build %s generated target: %v", name, err)
 			}

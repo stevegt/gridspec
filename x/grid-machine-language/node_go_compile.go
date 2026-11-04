@@ -31,8 +31,9 @@ const (
 )
 
 // NodeGoBuildRequest selects one autonomous Linux/amd64 Go node. For a role,
-// Implementation is a verified TargetArtifact. For a service, it is a
-// gridasm/module-v1 service module.
+// Implementation is a verified source target artifact or a deployable
+// WebAssembly module artifact wrapping one. For a service, ServiceModule is
+// the defining gridasm/module-v1 module.
 type NodeGoBuildRequest struct {
 	Program        cid.Cid
 	ISA            cid.Cid
@@ -86,7 +87,7 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 	var service GridModule
 	switch request.Mode {
 	case NodeBuildRole:
-		implementation, err := LoadTargetArtifact(ctx, store, request.Implementation)
+		implementation, err := ResolveRoleTargetArtifact(ctx, store, request.Implementation)
 		if err != nil {
 			return NodeBuildResult{}, err
 		}
@@ -98,7 +99,7 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 		if !request.ServiceModule.Defined() {
 			return NodeBuildResult{}, fmt.Errorf("service module is required")
 		}
-		implementation, err := LoadServiceTargetArtifact(ctx, store, request.Implementation)
+		implementation, err := ResolveServiceTargetArtifact(ctx, store, request.Implementation)
 		if err != nil {
 			return NodeBuildResult{}, err
 		}

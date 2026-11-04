@@ -129,7 +129,7 @@ func TestOrderWorkflowAcrossRestartedAgentProcesses(t *testing.T) {
 	targetByRole := map[string]struct{ backend, target cid.Cid }{
 		"buyer":        {targets.BrowserJS, targets.BrowserES2022},
 		"accounting":   {targets.GoSource, targets.GoPortable},
-		"manufacturer": {targets.FreestandingC, targets.WASM32},
+		"manufacturer": {targets.WAT, targets.WASM32},
 		"inspector":    {targets.FreestandingC, targets.AVR},
 		"carrier-a":    {targets.RustSource, targets.NativeRust},
 		"carrier-b":    {targets.FreestandingC, targets.NativeC11},
