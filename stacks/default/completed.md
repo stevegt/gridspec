@@ -267,3 +267,40 @@ Run the complete restarted six-role order workflow through the actual generated 
 
 ## Details
 Complete this before returning to the modular order-fulfillment DSL task. Keep language-specific launch mechanics outside the pure reducers and compare exact accepted history rather than only final business values.
+
+# 1793757109735776523 — Retain autonomous runtime stores
+
+## Actor
+specdot
+
+## Purpose
+Allow an operator to inspect every autonomous node's disk-backed CAS and durable runtime state after a successful or failed container test.
+
+## Requested result
+Add an explicit option that writes the autonomous workflow fixture beneath an operator-selected directory instead of an automatically deleted Go test temporary directory.
+
+## Acceptance
+- `GRID_AUTONOMOUS_FIXTURE_DIR` selects an explicit absolute fixture directory for `TestAutonomousGeneratedNodeWorkflow`.
+- The test refuses a symlink, repository root, filesystem root, or nonempty destination instead of overwriting existing data.
+- All eleven `runtime/<node>/store/` directories, the build store, launch CAR, manifest, configurations, keys, generated node executables, and verifier evidence remain available after the test exits.
+- Container and Docker-network cleanup still runs normally and does not remove the retained fixture.
+- The test prints the retained fixture's absolute path on success and failure.
+- Default behavior remains isolated and automatically cleaned when the option is unset.
+- Documentation gives an exact invocation and identifies CAS blocks, accepted heads, queues, service ledgers, restart markers, and completion evidence worth inspecting.
+- Focused tests cover default cleanup behavior, retained output, collision refusal, and unsafe-path refusal; the normal repository tests pass.
+
+## Graph
+- Name: retain_autonomous_runtime_stores
+- Kind: task
+- URL: ../x/grid-machine-language/autonomous-container-test.md#exact-procedure
+
+## Prerequisites
+None.
+
+## Source evidence
+- Repository owner's 2026-11-03 request to push retention of the last autonomous run's disk-based CAS stores onto the stack
+- `x/grid-machine-language/autonomous_container_test.go`
+- `x/grid-machine-language/directory_store.go`
+
+## Details
+Retention is an explicit debugging and audit mode, not a change to node storage semantics. Keep each node's store private and preserve the existing read-only launch-fixture and writable per-node runtime mount separation.

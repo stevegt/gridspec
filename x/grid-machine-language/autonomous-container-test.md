@@ -69,10 +69,52 @@ transport, storage, signatures, and the target launcher.
     heads, empty pending queues, the expected final result, and exact service
     ledger counts. Repeated outside actions fail verification.
 
-The fixture is temporary, but generated source remains present for the whole
-test and is available in the failing test directory until Go removes that
-test's temporary directory. Checked-in generated exports under `generated/`
-remain append-only and are not deleted by this test.
+By default the fixture is temporary, but generated source remains present for
+the whole test and is available in the failing test directory until Go removes
+that test's temporary directory. Checked-in generated exports under
+`generated/` remain append-only and are not deleted by this test.
+
+To retain a complete run, first choose a new or empty directory outside the
+repository, then pass its absolute path to the existing test script:
+
+```sh
+mkdir -m 700 /tmp/gridspec-autonomous-retained
+GRID_AUTONOMOUS_FIXTURE_DIR=/tmp/gridspec-autonomous-retained \
+    ./scripts/test-autonomous-node-containers
+```
+
+Use the heterogeneous script in the same way when the retained run should
+exercise every configured target language:
+
+```sh
+mkdir -m 700 /tmp/gridspec-autonomous-heterogeneous-retained
+GRID_AUTONOMOUS_FIXTURE_DIR=/tmp/gridspec-autonomous-heterogeneous-retained \
+    ./scripts/test-autonomous-heterogeneous-containers
+```
+
+The selected directory's parent must already exist. The test refuses relative
+paths, filesystem roots, paths in the repository, symlinks, files, and
+nonempty directories. It prints the absolute retained path before building the
+fixture and again when the test exits. Docker containers and the test network
+are still removed; the retained directory is not.
+
+The retained directory includes private Ed25519 keys and executable files.
+Keep it private, do not publish it, and delete that exact directory manually
+after inspection. Useful evidence includes:
+
+- `manifest.json`, `bootstrap.car`, `config/`, `keys/`, `bin/`, and
+  `generated/` for the launch description and generated artifacts;
+- `build-store/blocks/<CID>` for build-time CAS blocks;
+- `runtime/<node>/store/blocks/<CID>` for each node's private runtime CAS;
+- `runtime/<role>/store/accepted-head` for the six accepted role transitions;
+- `runtime/<node>/store/node-inbox/pending/` and
+  `runtime/<node>/store/node-outbox/pending/` for durable queues, which should
+  be empty after successful completion;
+- `runtime/<service>/store/service-ledger/` for recorded outside actions;
+- `runtime/<node>/store/fault-markers/` for forced-restart evidence;
+- `runtime/role-buyer/completion.json` for the final workflow result; and
+- `verifier.log` for the read-only verifier command, exit status, and output;
+  an early workflow failure leaves its status as `not-run`.
 
 The exact heterogeneous node and implementation sources are retained beneath
 `generated/order-fulfillment/autonomous/`. Refreshing the export verifies an

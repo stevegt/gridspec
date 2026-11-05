@@ -80,6 +80,15 @@ type autonomousFixture struct {
 	NodeNames []string
 }
 
+// autonomousFixtureDirectory represents the operator-selected directory used
+// to retain one complete autonomous workflow run. Preparation is deliberately
+// conservative: it never follows symlinks, creates only the final directory,
+// and refuses to remove or replace anything that already exists there.
+type autonomousFixtureDirectory struct {
+	requested  string
+	repository string
+}
+
 type autonomousImplementation struct {
 	artifact cid.Cid
 	receipt  cid.Cid
@@ -103,18 +112,24 @@ func TestAutonomousGeneratedNodeWorkflow(t *testing.T) {
 		t.Fatalf("unsupported autonomous mode %q", mode)
 	}
 	prefix := fmt.Sprintf("gridspec-auto-%d-%d", os.Getpid(), autonomousSerial.Add(1))
-	fixture := prepareAutonomousContainerFixture(t, mode, prefix)
+	// Write the initial verifier status before the expensive build so a retained
+	// failure always says whether read-only verification was ever reached.
+	root := prepareAutonomousFixtureRoot(t)
+	writeAutonomousFile(t, filepath.Join(root, "verifier.log"), []byte("status=not-run\nexit_code=not-run\n"), 0o600)
+	fixture := prepareAutonomousContainerFixture(t, root, mode, prefix)
 	network := prefix + "-net"
 	runDockerTestCommand(t, "network", "create", network)
-	t.Cleanup(func() { _ = exec.Command("docker", "network", "rm", network).Run() })
+	t.Cleanup(func() {
+		runDockerCleanupCommand(t, "No such network", "network", "rm", network)
+	})
+	t.Cleanup(func() {
+		for _, name := range fixture.NodeNames {
+			runDockerCleanupCommand(t, "No such container", "rm", "-f", prefix+"-"+name)
+		}
+	})
 	for _, name := range fixture.NodeNames {
 		startAutonomousContainer(t, image, network, fixture, name)
 	}
-	t.Cleanup(func() {
-		for _, name := range fixture.NodeNames {
-			_ = exec.Command("docker", "rm", "-f", prefix+"-"+name).Run()
-		}
-	})
 	for _, name := range fixture.NodeNames {
 		waitForAutonomousReady(t, fixture, name, 3*time.Minute)
 	}
@@ -196,14 +211,106 @@ func TestExportAutonomousGeneratedSources(t *testing.T) {
 	if output == "" {
 		t.Skip("set GRID_AUTONOMOUS_EXPORT_DIR to retain generated autonomous sources")
 	}
-	fixture := prepareAutonomousContainerFixture(t, "heterogeneous", "retained-autonomous")
+	fixture := prepareAutonomousContainerFixture(t, t.TempDir(), "heterogeneous", "retained-autonomous")
 	exportAutonomousGeneratedSources(t, fixture, output)
 }
 
-func prepareAutonomousContainerFixture(t *testing.T, mode, prefix string) autonomousFixture {
+// prepareAutonomousFixtureRoot preserves the ordinary Go-test lifetime unless
+// the caller explicitly requests retention. The cleanup message is registered
+// before fixture construction so a later fatal error still reports the exact
+// directory containing whatever evidence was written before the failure.
+func prepareAutonomousFixtureRoot(t *testing.T) string {
+	t.Helper()
+	requested := os.Getenv("GRID_AUTONOMOUS_FIXTURE_DIR")
+	if requested == "" {
+		return t.TempDir()
+	}
+	repository, err := findGoModuleRoot()
+	if err != nil {
+		t.Fatalf("find repository root for retained autonomous fixture: %v", err)
+	}
+	root, err := (autonomousFixtureDirectory{requested: requested, repository: repository}).prepare()
+	if err != nil {
+		t.Fatalf("prepare retained autonomous fixture %q: %v", requested, err)
+	}
+	t.Logf("retaining autonomous fixture at %s", root)
+	t.Cleanup(func() {
+		t.Logf("retained autonomous fixture at %s", root)
+	})
+	return root
+}
+
+// prepare validates the retained directory before creating or changing it.
+// Requiring every parent to exist and be a real directory avoids an ambiguous
+// path where a symlink could redirect private keys or runtime state elsewhere.
+func (directory autonomousFixtureDirectory) prepare() (string, error) {
+	if directory.requested == "" || !filepath.IsAbs(directory.requested) {
+		return "", fmt.Errorf("fixture directory must be an absolute path")
+	}
+	root := filepath.Clean(directory.requested)
+	if filepath.Dir(root) == root {
+		return "", fmt.Errorf("fixture directory must not be a filesystem root")
+	}
+	repository := filepath.Clean(directory.repository)
+	if !filepath.IsAbs(repository) {
+		return "", fmt.Errorf("repository root must be an absolute path")
+	}
+	relative, err := filepath.Rel(repository, root)
+	if err != nil {
+		return "", fmt.Errorf("compare fixture directory with repository root: %w", err)
+	}
+	if relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))) {
+		return "", fmt.Errorf("fixture directory must be outside repository %s", repository)
+	}
+
+	// Walk toward the filesystem root with Lstat so no parent symlink is ever
+	// followed. Only the final selected directory may be absent.
+	for parent := filepath.Dir(root); ; parent = filepath.Dir(parent) {
+		info, err := os.Lstat(parent)
+		if err != nil {
+			return "", fmt.Errorf("inspect fixture parent %s: %w", parent, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return "", fmt.Errorf("fixture parent must be a non-symlink directory: %s", parent)
+		}
+		if filepath.Dir(parent) == parent {
+			break
+		}
+	}
+
+	info, err := os.Lstat(root)
+	if errors.Is(err, os.ErrNotExist) {
+		if err := os.Mkdir(root, 0o700); err != nil {
+			return "", fmt.Errorf("create fixture directory: %w", err)
+		}
+		return root, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("inspect fixture directory: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return "", fmt.Errorf("fixture destination must be a non-symlink directory")
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return "", fmt.Errorf("read fixture directory: %w", err)
+	}
+	if len(entries) != 0 {
+		return "", fmt.Errorf("fixture directory must be empty")
+	}
+	if err := os.Chmod(root, 0o700); err != nil {
+		return "", fmt.Errorf("protect fixture directory: %w", err)
+	}
+	return root, nil
+}
+
+// prepareAutonomousContainerFixture builds the complete read-only launch
+// fixture in a directory whose lifetime was already selected by the caller.
+// Keeping lifetime selection outside the builder prevents source-export tests
+// from accidentally inheriting the workflow retention setting.
+func prepareAutonomousContainerFixture(t *testing.T, root, mode, prefix string) autonomousFixture {
 	t.Helper()
 	ctx := context.Background()
-	root := t.TempDir()
 	store, err := OpenDirectoryStore(filepath.Join(root, "build-store"))
 	if err != nil {
 		t.Fatal(err)
@@ -771,7 +878,25 @@ func runAutonomousVerifierContainer(t *testing.T, image string, fixture autonomo
 		"--env", "GRID_AUTONOMOUS_VERIFY=1", "--env", "GRID_AUTONOMOUS_FIXTURE=/fixture",
 		image, "-test.run=^TestAutonomousGeneratedNodeVerifier$", "-test.count=1", "-test.v",
 	}
-	runDockerTestCommand(t, arguments...)
+	command := exec.Command("docker", arguments...)
+	output, runErr := command.CombinedOutput()
+	status, exitCode := "passed", 0
+	if runErr != nil {
+		status, exitCode = "failed", -1
+		var exitError *exec.ExitError
+		if errors.As(runErr, &exitError) {
+			exitCode = exitError.ExitCode()
+		}
+	}
+	// Persist the verifier result before reporting a failure to testing.T. That
+	// ordering leaves useful evidence in a retained fixture on either outcome.
+	report := fmt.Sprintf("status=%s\nexit_code=%d\ncommand=docker %s\n\n%s", status, exitCode, strings.Join(arguments, " "), output)
+	if err := os.WriteFile(filepath.Join(fixture.Root, "verifier.log"), []byte(report), 0o600); err != nil {
+		t.Fatalf("write autonomous verifier evidence: %v", err)
+	}
+	if runErr != nil {
+		t.Fatalf("docker %s: %v\n%s", strings.Join(arguments, " "), runErr, output)
+	}
 }
 
 func verifyAutonomousContainerFixture(t *testing.T, root string) {
@@ -938,6 +1063,25 @@ func runDockerTestCommand(t *testing.T, arguments ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
+// runDockerCleanupCommand makes cleanup outcomes visible without turning an
+// already-absent resource into a second test failure. Every other failure is
+// reported because retained fixtures must not change Docker cleanup behavior.
+func runDockerCleanupCommand(t *testing.T, absentMessage string, arguments ...string) {
+	t.Helper()
+	command := exec.Command("docker", arguments...)
+	output, err := command.CombinedOutput()
+	if err == nil {
+		t.Logf("docker cleanup succeeded: docker %s", strings.Join(arguments, " "))
+		return
+	}
+	trimmed := strings.TrimSpace(string(output))
+	if strings.Contains(trimmed, absentMessage) {
+		t.Logf("docker cleanup found resource already absent: docker %s: %s", strings.Join(arguments, " "), trimmed)
+		return
+	}
+	t.Errorf("docker cleanup failed: docker %s: %v\n%s", strings.Join(arguments, " "), err, output)
+}
+
 func autonomousContainerLog(fixture autonomousFixture, name string) string {
 	output, _ := exec.Command("docker", "logs", fixture.Prefix+"-"+name).CombinedOutput()
 	return string(output)
@@ -978,6 +1122,115 @@ func mustAutonomousCID(t *testing.T, text string) cid.Cid {
 		t.Fatalf("invalid manifest CID %q", text)
 	}
 	return value
+}
+
+// TestAutonomousFixtureDirectory uses nested tests because Go removes a
+// t.TempDir when its owning test ends. This proves the default disappears while
+// an explicitly retained directory survives the same test-lifetime boundary.
+func TestAutonomousFixtureDirectory(t *testing.T) {
+	t.Run("default directory is temporary", func(t *testing.T) {
+		t.Setenv("GRID_AUTONOMOUS_FIXTURE_DIR", "")
+		var root string
+		t.Run("fixture lifetime", func(t *testing.T) {
+			root = prepareAutonomousFixtureRoot(t)
+			writeAutonomousFile(t, filepath.Join(root, "marker"), []byte("temporary\n"), 0o600)
+		})
+		if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("temporary fixture still exists after test cleanup: %s: %v", root, err)
+		}
+	})
+
+	t.Run("selected directory is retained", func(t *testing.T) {
+		requested := filepath.Join(t.TempDir(), "retained")
+		var root string
+		t.Run("fixture lifetime", func(t *testing.T) {
+			t.Setenv("GRID_AUTONOMOUS_FIXTURE_DIR", requested)
+			root = prepareAutonomousFixtureRoot(t)
+			writeAutonomousFile(t, filepath.Join(root, "marker"), []byte("retained\n"), 0o600)
+		})
+		data, err := os.ReadFile(filepath.Join(root, "marker"))
+		if err != nil || string(data) != "retained\n" {
+			t.Fatalf("retained fixture is not inspectable: %v", err)
+		}
+	})
+
+	repository, err := findGoModuleRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("safe empty destinations", func(t *testing.T) {
+		parent := t.TempDir()
+		for _, requested := range []string{filepath.Join(parent, "absent"), filepath.Join(parent, "empty")} {
+			if filepath.Base(requested) == "empty" {
+				if err := os.Mkdir(requested, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			root, err := (autonomousFixtureDirectory{requested: requested, repository: repository}).prepare()
+			if err != nil {
+				t.Fatalf("prepare safe destination %s: %v", requested, err)
+			}
+			info, err := os.Stat(root)
+			if err != nil || info.Mode().Perm() != 0o700 {
+				t.Fatalf("safe destination mode = %v, %v; want 0700", info, err)
+			}
+		}
+	})
+
+	t.Run("unsafe destinations are refused", func(t *testing.T) {
+		parent := t.TempDir()
+		file := filepath.Join(parent, "file")
+		if err := os.WriteFile(file, []byte("existing\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		nonempty := filepath.Join(parent, "nonempty")
+		if err := os.Mkdir(nonempty, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(nonempty, "sentinel"), []byte("keep\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		realTarget := filepath.Join(parent, "real-target")
+		if err := os.Mkdir(realTarget, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		symlinkTarget := filepath.Join(parent, "symlink-target")
+		if err := os.Symlink(realTarget, symlinkTarget); err != nil {
+			t.Fatal(err)
+		}
+		realParent := filepath.Join(parent, "real-parent")
+		if err := os.Mkdir(realParent, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		symlinkParent := filepath.Join(parent, "symlink-parent")
+		if err := os.Symlink(realParent, symlinkParent); err != nil {
+			t.Fatal(err)
+		}
+		cases := []struct {
+			name      string
+			requested string
+		}{
+			{name: "relative path", requested: "relative-autonomous-fixture"},
+			{name: "filesystem root", requested: string(filepath.Separator)},
+			{name: "repository root", requested: repository},
+			{name: "inside repository", requested: filepath.Join(repository, ".retained-autonomous-fixture")},
+			{name: "existing file", requested: file},
+			{name: "nonempty directory", requested: nonempty},
+			{name: "symlink destination", requested: symlinkTarget},
+			{name: "symlink parent", requested: filepath.Join(symlinkParent, "fixture")},
+		}
+		for _, testCase := range cases {
+			t.Run(testCase.name, func(t *testing.T) {
+				if _, err := (autonomousFixtureDirectory{requested: testCase.requested, repository: repository}).prepare(); err == nil {
+					t.Fatalf("unsafe fixture destination was accepted: %s", testCase.requested)
+				}
+			})
+		}
+		data, err := os.ReadFile(filepath.Join(nonempty, "sentinel"))
+		if err != nil || string(data) != "keep\n" {
+			t.Fatalf("collision refusal changed existing data: %v", err)
+		}
+	})
 }
 
 func TestAutonomousFixtureServiceMapping(t *testing.T) {
