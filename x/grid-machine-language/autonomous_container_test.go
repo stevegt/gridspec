@@ -24,6 +24,14 @@ import (
 
 var autonomousSerial atomic.Uint64
 
+// These mode names state both halves of the current test boundary. Every
+// complete node is generated as Go; only the separately compiled reducers may
+// vary. In particular, neither mode claims complete heterogeneous agents.
+const (
+	autonomousModeGoNodesGoReducers            = "go-nodes-go-reducers"
+	autonomousModeGoNodesHeterogeneousReducers = "go-nodes-heterogeneous-reducers"
+)
+
 type autonomousRoute struct {
 	Selector    string `json:"selector"`
 	Destination string `json:"destination"`
@@ -47,7 +55,10 @@ type autonomousConfig struct {
 	Routes         []autonomousRoute `json:"routes"`
 }
 
-type autonomousNodeRecord struct {
+// autonomousSourceExportNodeRecord is the byte-stable v1 node description in
+// append-only generated receipt directories. The retained workflow manifest
+// embeds it and adds evidence that did not exist in the source-export format.
+type autonomousSourceExportNodeRecord struct {
 	Name                  string `json:"name"`
 	Kind                  string `json:"kind"`
 	Subject               string `json:"subject"`
@@ -61,6 +72,14 @@ type autonomousNodeRecord struct {
 	SourceMap             string `json:"source_map"`
 	Executable            string `json:"executable"`
 	Fault                 string `json:"fault"`
+}
+
+// autonomousNodeRecord adds the complete-node target to the separately
+// recorded reducer target so a retained run cannot blur those two boundaries.
+type autonomousNodeRecord struct {
+	autonomousSourceExportNodeRecord
+	NodeBackend string `json:"node_backend"`
+	NodeTarget  string `json:"node_target"`
 }
 
 type autonomousManifest struct {
@@ -106,9 +125,9 @@ func TestAutonomousGeneratedNodeWorkflow(t *testing.T) {
 	}
 	mode := os.Getenv("GRID_AUTONOMOUS_MODE")
 	if mode == "" {
-		mode = "go"
+		mode = autonomousModeGoNodesGoReducers
 	}
-	if mode != "go" && mode != "heterogeneous" {
+	if mode != autonomousModeGoNodesGoReducers && mode != autonomousModeGoNodesHeterogeneousReducers {
 		t.Fatalf("unsupported autonomous mode %q", mode)
 	}
 	prefix := fmt.Sprintf("gridspec-auto-%d-%d", os.Getpid(), autonomousSerial.Add(1))
@@ -211,7 +230,7 @@ func TestExportAutonomousGeneratedSources(t *testing.T) {
 	if output == "" {
 		t.Skip("set GRID_AUTONOMOUS_EXPORT_DIR to retain generated autonomous sources")
 	}
-	fixture := prepareAutonomousContainerFixture(t, t.TempDir(), "heterogeneous", "retained-autonomous")
+	fixture := prepareAutonomousContainerFixture(t, t.TempDir(), autonomousModeGoNodesHeterogeneousReducers, "retained-autonomous")
 	exportAutonomousGeneratedSources(t, fixture, output)
 }
 
@@ -360,7 +379,7 @@ func prepareAutonomousContainerFixture(t *testing.T, root, mode, prefix string) 
 	for _, name := range roleNames {
 		selections[name] = targetSelection{targets.GoSource, targets.GoPortable}
 	}
-	if mode == "heterogeneous" {
+	if mode == autonomousModeGoNodesHeterogeneousReducers {
 		selections = map[string]targetSelection{
 			"buyer":        {targets.BrowserJS, targets.BrowserES2022},
 			"accounting":   {targets.GoSource, targets.GoPortable},
@@ -371,10 +390,10 @@ func prepareAutonomousContainerFixture(t *testing.T, root, mode, prefix string) 
 		}
 	}
 	var watAssembler WATAssembler
-	if mode == "heterogeneous" {
+	if mode == autonomousModeGoNodesHeterogeneousReducers {
 		image := os.Getenv("GRID_WAT_ASSEMBLER_IMAGE")
 		if image == "" {
-			t.Fatal("GRID_WAT_ASSEMBLER_IMAGE is required for the heterogeneous WAT build")
+			t.Fatal("GRID_WAT_ASSEMBLER_IMAGE is required for the heterogeneous-reducer WAT build")
 		}
 		watAssembler = DockerWATAssembler{Image: image}
 	}
@@ -439,7 +458,7 @@ func prepareAutonomousContainerFixture(t *testing.T, root, mode, prefix string) 
 	for _, name := range serviceNames {
 		serviceSelections[name] = targetSelection{targets.GoSource, targets.GoPortable}
 	}
-	if mode == "heterogeneous" {
+	if mode == autonomousModeGoNodesHeterogeneousReducers {
 		serviceSelections = map[string]targetSelection{
 			"finance":    {targets.GoSource, targets.GoPortable},
 			"factory":    {targets.WAT, targets.WASM32},
@@ -483,7 +502,7 @@ func prepareAutonomousContainerFixture(t *testing.T, root, mode, prefix string) 
 	}
 
 	manifest := autonomousManifest{
-		Format: "grid-autonomous-fixture/v1", Mode: mode, Program: workflow.Image.Descriptor.String(),
+		Format: "grid-autonomous-fixture/v2", Mode: mode, Program: workflow.Image.Descriptor.String(),
 		ISA: workflow.Builtins.ISA.String(), Run: run.CID.String(), ExpectedResult: workflow.Results["complete"].String(),
 	}
 	nodeNames := make([]string, 0, 11)
@@ -584,10 +603,13 @@ func retainAutonomousNode(
 	writeAutonomousFile(t, filepath.Join(root, "generated", name+".go"), source, 0o600)
 	writeAutonomousFile(t, filepath.Join(root, "keys", name+".key"), key, 0o600)
 	record := autonomousNodeRecord{
-		Name: name, Kind: kind, Subject: artifact.Subject.String(), Implementation: artifact.Implementation.String(),
-		ImplementationReceipt: implementationReceipt.String(),
-		Artifact:              build.Artifact.String(), Receipt: build.Receipt.String(), Source: build.Source.String(),
-		SourceMap: build.SourceMap.String(), Executable: build.Executable.String(), Fault: fault,
+		autonomousSourceExportNodeRecord: autonomousSourceExportNodeRecord{
+			Name: name, Kind: kind, Subject: artifact.Subject.String(), Implementation: artifact.Implementation.String(),
+			ImplementationReceipt: implementationReceipt.String(),
+			Artifact:              build.Artifact.String(), Receipt: build.Receipt.String(), Source: build.Source.String(),
+			SourceMap: build.SourceMap.String(), Executable: build.Executable.String(), Fault: fault,
+		},
+		NodeBackend: artifact.Backend.String(), NodeTarget: artifact.Target.String(),
 	}
 	if kind == "role" {
 		implementation, err := ResolveRoleTargetArtifact(ctx, store, artifact.Implementation)
@@ -665,12 +687,14 @@ func exportAutonomousGeneratedSources(t *testing.T, fixture autonomousFixture, o
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Receipt directories are append-only. Marshal only their byte-stable v1
+		// record while the workflow manifest carries the newer node-target evidence.
 		record, err := json.MarshalIndent(struct {
-			Format  string               `json:"format"`
-			Program string               `json:"program"`
-			ISA     string               `json:"isa"`
-			Node    autonomousNodeRecord `json:"node"`
-		}{"grid-autonomous-source-export/v1", fixture.Manifest.Program, fixture.Manifest.ISA, node}, "", "  ")
+			Format  string                           `json:"format"`
+			Program string                           `json:"program"`
+			ISA     string                           `json:"isa"`
+			Node    autonomousSourceExportNodeRecord `json:"node"`
+		}{"grid-autonomous-source-export/v1", fixture.Manifest.Program, fixture.Manifest.ISA, node.autonomousSourceExportNodeRecord}, "", "  ")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -909,8 +933,11 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if manifest.Format != "grid-autonomous-fixture/v1" || len(manifest.Nodes) != 11 {
+	if manifest.Format != "grid-autonomous-fixture/v2" || len(manifest.Nodes) != 11 {
 		t.Fatalf("invalid autonomous manifest: %#v", manifest)
+	}
+	if manifest.Mode != autonomousModeGoNodesGoReducers && manifest.Mode != autonomousModeGoNodesHeterogeneousReducers {
+		t.Fatalf("autonomous manifest uses an unsupported or overstated mode %q", manifest.Mode)
 	}
 	store, err := OpenDirectoryStore(filepath.Join(root, "build-store"))
 	if err != nil {
@@ -927,6 +954,12 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 		artifact, err := LoadNodeArtifact(ctx, store, artifactCID)
 		if err != nil {
 			t.Fatalf("load %s artifact: %v", node.Name, err)
+		}
+		if node.NodeBackend != artifact.Backend.String() || node.NodeTarget != artifact.Target.String() {
+			t.Fatalf("%s complete-node target differs from manifest", node.Name)
+		}
+		if !artifact.Backend.Equals(targets.GoSource) || !artifact.Target.Equals(targets.GoPortable) {
+			t.Fatalf("%s complete node = %s/%s, but current test only implements Go nodes", node.Name, artifact.Backend, artifact.Target)
 		}
 		receipt, err := LoadNodeBuildReceipt(ctx, store, receiptCID)
 		if err != nil || !receipt.Artifact.Equals(artifact.CID) {
@@ -968,6 +1001,20 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 		if err != nil || len(entries) != 23 {
 			t.Fatalf("%s source map has %d entries: %v", node.Name, len(entries), err)
 		}
+		libgrid, err := LoadGridModule(ctx, store, artifact.Libgrid)
+		if err != nil {
+			t.Fatalf("load %s libgrid module: %v", node.Name, err)
+		}
+		mappedLibgrid := false
+		for _, entry := range entries {
+			if entry.Class == NodeSourceGridasm && entry.Source.Equals(libgrid.Source) {
+				mappedLibgrid = true
+				break
+			}
+		}
+		if !mappedLibgrid {
+			t.Fatalf("%s complete-node source map does not cover its libgrid source", node.Name)
+		}
 		marker := filepath.Join(root, "runtime", node.Name, "store", "fault-markers", node.Fault)
 		if _, err := os.Stat(marker); err != nil {
 			t.Fatalf("%s has no durable forced-restart marker: %v", node.Name, err)
@@ -993,7 +1040,7 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 	for _, node := range manifest.Nodes {
 		wantTargets[node.Name] = [2]cid.Cid{targets.GoSource, targets.GoPortable}
 	}
-	if manifest.Mode == "heterogeneous" {
+	if manifest.Mode == autonomousModeGoNodesHeterogeneousReducers {
 		wantTargets["role-buyer"] = [2]cid.Cid{targets.BrowserJS, targets.BrowserES2022}
 		wantTargets["role-manufacturer"] = [2]cid.Cid{targets.WAT, targets.WASM32}
 		wantTargets["role-inspector"] = [2]cid.Cid{targets.FreestandingC, targets.AVR}
@@ -1050,7 +1097,7 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 			t.Fatalf("%s outside-action ledger = %v, want %v", node, got, want)
 		}
 	}
-	t.Logf("verified autonomous %s workflow: 11 generated nodes, 11 forced restarts, and no repeated outside action", manifest.Mode)
+	t.Logf("verified %s: 11 autonomous generated nodes, 11 forced restarts, and no repeated outside action", manifest.Mode)
 }
 
 func runDockerTestCommand(t *testing.T, arguments ...string) string {

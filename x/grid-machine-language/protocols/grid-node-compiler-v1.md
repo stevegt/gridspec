@@ -24,7 +24,9 @@ behavior, or workflow decisions outside mapped Gridasm functions and declared
 primitive boundaries.
 
 Only the complete Go node emitter is implemented today. Role and service
-implementations already use the heterogeneous JavaScript, Go, C, WebAssembly,
-AVR, and Rust targets. A future complete-node emitter for any of those targets
-must consume the same libgrid module and pass the same node conformance checks;
-it may not become an independent source of semantics.
+reducers already use JavaScript, Go, C, WebAssembly, AVR, and Rust targets, but
+that combination is named "autonomous Go nodes with heterogeneous reducers."
+It is not a heterogeneous-agent implementation. A future complete-node
+emitter for any of those targets must consume the same libgrid module, emit a
+source map covering that module, and pass the same node conformance checks; it
+may not become an independent source of semantics.

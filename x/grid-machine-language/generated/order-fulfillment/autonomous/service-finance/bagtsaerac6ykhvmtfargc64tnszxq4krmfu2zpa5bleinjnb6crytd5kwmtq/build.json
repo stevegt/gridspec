@@ -1,0 +1,20 @@
+{
+  "format": "grid-autonomous-source-export/v1",
+  "program": "bagtsaerafzulza3dk6cx2fbno6kifhqdxingohzws4sp5h5sgy6g2xmnmn6q",
+  "isa": "bagtsaeraszqxlvxdknhnfxx7imftslmuw7asbkcc3ypniufhcz6hbm3pibyq",
+  "node": {
+    "name": "service-finance",
+    "kind": "service",
+    "subject": "bafkreihzkehyuai33vbfgkasieded6knl6mnl4geb6a2hba5cr4xgxtqqm",
+    "implementation": "bagtsaeraqxvlxefu42tovveuucnwiiwblena2c6r4iawbvpppe66c6wo35ha",
+    "implementation_receipt": "bagtsaeran67ph4ealhvac6yfn5mageliijwyjnsekevywhjfoltuajgctvia",
+    "implementation_backend": "bafkreiep4r62iiqfandsjdcia3jcjp7xtohphh2q6jknpwwnwoxaobtl2i",
+    "implementation_target": "bafkreicesn4urkrzx77zjvj6ornylsmm2jnknx2r5ukx25m4wgn57cfxx4",
+    "artifact": "bagtsaera62m4velveqtnkq5q6psli6x7upxdd4nd42rlr7mcpgzivb56iczq",
+    "receipt": "bagtsaerac6ykhvmtfargc64tnszxq4krmfu2zpa5bleinjnb6crytd5kwmtq",
+    "source": "bafkreiaolcapyoegdro4fhvlkx2el2tbxhyv5wuuuv7a3yfbndkdlfvd7q",
+    "source_map": "bagtsaerahr7wky4jmyiwns2zztzcuplgyozkfcuexjvh5j2g7wkztq4a5iqa",
+    "executable": "bafkreiddoqcnlkxuwjjwy4fgj445p2bd4mplbqzk5i7kk3j2ncsu5lj4sy",
+    "fault": "after-service-commit"
+  }
+}

@@ -1047,9 +1047,10 @@ this test and other tests are in
 - The current complete-node emitter generates Go from the maintained libgrid
   Gridasm module. Six role targets are compiled separately from the application
   Gridasm, and five service targets are compiled separately from service
-  Gridasm. The heterogeneous assignment executes JavaScript, Go, native C,
-  direct-WAT no-WASI WebAssembly, AVR firmware, and native Rust without treating any of
-  those generated files as an independent source of semantics.
+  Gridasm. The heterogeneous-reducer assignment executes JavaScript, Go,
+  native C, direct-WAT no-WASI WebAssembly, AVR firmware, and native Rust
+  without treating any of those generated files as an independent source of
+  semantics.
 - Once the buyer sends the initial peer frame, the host does not route
   workflow messages, issue capabilities, fabricate service replies, copy
   state, or choose transitions. Nodes exchange signed frames directly, persist
@@ -1066,10 +1067,22 @@ this test and other tests are in
   and exact service-ledger counts.
 
 The repeatable commands and complete boundary statement are in
-[`autonomous-container-test.md`](autonomous-container-test.md). This test does
-not claim complete non-Go libgrid emitters: heterogeneity currently applies to
-the role and service implementation targets, while the complete node control
-plane is generated Go.
+[`autonomous-container-test.md`](autonomous-container-test.md). This test is
+named autonomous Go nodes with heterogeneous reducers: the role and service
+reducers vary, while the complete node control plane is generated Go.
+
+### Autonomous heterogeneous-agent acceptance
+
+An autonomous heterogeneous-agent workflow requires both properties in one
+run. After launch, the host may observe and disrupt nodes but may not route
+workflow messages, invoke services, choose transitions, or copy state. Each
+complete node must compile its application or service logic and `libgrid`
+runtime for the node's declared JavaScript, Go, C, WebAssembly, AVR, Rust, or
+other target. A foreign-language reducer behind a Go node does not satisfy this
+claim.
+
+No current test proves that combined boundary. The complete target-language
+node emitters and their one-run acceptance test remain unfinished work.
 
 The direct WebAssembly path has a build boundary of its own. The role or
 service compiler emits deterministic `.wat`; pinned `wat2wasm` 1.0.32
@@ -1127,8 +1140,8 @@ slice:
    same complete-program and ISA identities. Native C, native Rust, and
    generated Go run as child processes, JavaScript runs in a browser, no-WASI
    WebAssembly runs from preassembled CAS bytes, and ATmega328P firmware runs
-   under an emulator. The complete heterogeneous workflow has the exact
-   accepted history of the reference executor.
+   under an emulator. The complete host-driven heterogeneous-reducer workflow
+   has the exact accepted history of the reference executor.
 6. Tests pin the target-step wire format, canonical assembly, exact identities,
    failure classifications, capability scope, duplicate suppression, and exact
    closure behavior.

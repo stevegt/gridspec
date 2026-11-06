@@ -16,19 +16,19 @@ signed `grid-peer/v1` frames directly over their Docker network. During the
 workflow the host does not route activations, issue capability tokens, invent
 service replies, copy state between nodes, or decide what happens next.
 
-Run the all-Go first gate:
+Run the autonomous Go-node and Go-reducer baseline:
 
 ```sh
 ./scripts/test-autonomous-node-containers
 ```
 
-Run the heterogeneous role-reducer gate:
+Run autonomous Go nodes with heterogeneous reducers:
 
 ```sh
-./scripts/test-autonomous-heterogeneous-containers
+./scripts/test-autonomous-go-nodes-heterogeneous-reducers
 ```
 
-The heterogeneous role assignment is buyer/browser JavaScript, accounting/Go,
+The heterogeneous reducer assignment is buyer/browser JavaScript, accounting/Go,
 manufacturer/direct WebAssembly Text assembled before deployment, inspector/C
 compiled for AVR, carrier A/Rust, and carrier B/native C. The service assignment
 is finance/Go, factory/direct WebAssembly Text assembled before deployment,
@@ -83,13 +83,13 @@ GRID_AUTONOMOUS_FIXTURE_DIR=/tmp/gridspec-autonomous-retained \
     ./scripts/test-autonomous-node-containers
 ```
 
-Use the heterogeneous script in the same way when the retained run should
-exercise every configured target language:
+Use the heterogeneous-reducer script in the same way when the retained run
+should exercise every configured reducer language:
 
 ```sh
-mkdir -m 700 /tmp/gridspec-autonomous-heterogeneous-retained
-GRID_AUTONOMOUS_FIXTURE_DIR=/tmp/gridspec-autonomous-heterogeneous-retained \
-    ./scripts/test-autonomous-heterogeneous-containers
+mkdir -m 700 /tmp/gridspec-autonomous-go-nodes-heterogeneous-reducers
+GRID_AUTONOMOUS_FIXTURE_DIR=/tmp/gridspec-autonomous-go-nodes-heterogeneous-reducers \
+    ./scripts/test-autonomous-go-nodes-heterogeneous-reducers
 ```
 
 The selected directory's parent must already exist. The test refuses relative
@@ -116,15 +116,23 @@ after inspection. Useful evidence includes:
 - `verifier.log` for the read-only verifier command, exit status, and output;
   an early workflow failure leaves its status as `not-run`.
 
-The exact heterogeneous node and implementation sources are retained beneath
+The exact Go-node and target-language reducer sources are retained beneath
 `generated/order-fulfillment/autonomous/`. Refreshing the export verifies an
 existing receipt directory byte for byte and refuses to overwrite it.
 WAT-assigned directories retain both `implementation.wat` and the exact
 `implementation.wasm` CAS bytes, plus separate source and module receipts.
 
-The current complete-node/libgrid emitter is Go. The heterogeneous gate varies
-the separately compiled role and service implementations; it does not yet
-provide complete JavaScript, C, WebAssembly, AVR, or Rust libgrid runtimes.
+The current complete-node/libgrid emitter is Go. The heterogeneous-reducer
+gate varies the separately compiled role and service implementations; it does
+not provide complete JavaScript, C, WebAssembly, AVR, or Rust agents. Therefore
+this procedure must not be described as an autonomous heterogeneous-agent
+workflow.
+
+The fixture manifest records `node_backend` and `node_target` separately from
+`implementation_backend` and `implementation_target`. The verifier checks both
+pairs against their content-addressed artifacts and rejects any mode name that
+overstates this boundary. It also checks that the complete-node source map
+covers the selected `libgrid` source.
 
 ## Failure diagnosis
 
