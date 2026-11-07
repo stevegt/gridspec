@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/ipfs/go-cid"
-	"golang.org/x/sys/unix"
 )
 
 // DirectoryStore is a small process-safe immutable block store used by the
@@ -19,6 +19,10 @@ import (
 type DirectoryStore struct {
 	root   string
 	blocks string
+	// headMu supplies the single-process lock used on targets without a
+	// process-shared file-lock primitive. Native Unix builds additionally use
+	// an advisory file lock in lockAcceptedHead.
+	headMu sync.Mutex
 }
 
 // OpenDirectoryStore creates or opens an explicit store directory.
@@ -112,9 +116,13 @@ func (store *DirectoryStore) Put(ctx context.Context, blockCID cid.Cid, data []b
 	temporaryPath := temporary.Name()
 	keep := false
 	defer func() {
-		_ = temporary.Close()
+		if closeErr := temporary.Close(); closeErr != nil && !errors.Is(closeErr, os.ErrClosed) {
+			fmt.Fprintf(os.Stderr, "close temporary block %s: %v\n", temporaryPath, closeErr)
+		}
 		if !keep {
-			_ = os.Remove(temporaryPath)
+			if removeErr := os.Remove(temporaryPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				fmt.Fprintf(os.Stderr, "remove temporary block %s: %v\n", temporaryPath, removeErr)
+			}
 		}
 	}()
 	if err := temporary.Chmod(0o600); err != nil {
@@ -180,15 +188,15 @@ func (store *DirectoryStore) CompareAndSwapAcceptedHead(ctx context.Context, exp
 		(transition.Previous.Defined() && !transition.Previous.Equals(expected)) {
 		return fmt.Errorf("next accepted transition does not extend expected head")
 	}
-	lock, err := os.OpenFile(filepath.Join(store.root, "accepted-head.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := store.lockAcceptedHead()
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
-	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX); err != nil {
-		return err
-	}
-	defer unix.Flock(int(lock.Fd()), unix.LOCK_UN)
+	defer func() {
+		if unlockErr := unlock(); unlockErr != nil {
+			fmt.Fprintf(os.Stderr, "unlock accepted head: %v\n", unlockErr)
+		}
+	}()
 	current, err := store.ReadAcceptedHead(ctx)
 	if err != nil {
 		return err
@@ -203,9 +211,13 @@ func (store *DirectoryStore) CompareAndSwapAcceptedHead(ctx context.Context, exp
 	temporaryPath := temporary.Name()
 	keep := false
 	defer func() {
-		_ = temporary.Close()
+		if closeErr := temporary.Close(); closeErr != nil && !errors.Is(closeErr, os.ErrClosed) {
+			fmt.Fprintf(os.Stderr, "close temporary accepted head %s: %v\n", temporaryPath, closeErr)
+		}
 		if !keep {
-			_ = os.Remove(temporaryPath)
+			if removeErr := os.Remove(temporaryPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				fmt.Fprintf(os.Stderr, "remove temporary accepted head %s: %v\n", temporaryPath, removeErr)
+			}
 		}
 	}()
 	if err := temporary.Chmod(0o600); err != nil {
@@ -225,12 +237,4 @@ func (store *DirectoryStore) CompareAndSwapAcceptedHead(ctx context.Context, exp
 	}
 	keep = true
 	return syncDirectory(store.root)
-}
-
-func syncDirectory(path string) error {
-	directory, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	return errors.Join(directory.Sync(), directory.Close())
 }

@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd)
+cd "$repo_root"
+
+if ! command -v docker >/dev/null 2>&1; then
+    printf '%s\n' 'error: docker is required' >&2
+    exit 1
+fi
+if ! command -v go >/dev/null 2>&1; then
+    printf '%s\n' 'error: go is required' >&2
+    exit 1
+fi
+if ! wasmtime_path=$(command -v wasmtime); then
+    printf '%s\n' 'error: wasmtime is required for the WASI complete nodes' >&2
+    exit 1
+fi
+docker info >/dev/null
+
+image=${GRID_AUTONOMOUS_HETEROGENEOUS_IMAGE:-gridspec-autonomous-heterogeneous-agents:test}
+cache=${GRID_AUTONOMOUS_GO_CACHE:-/tmp/gridspec-autonomous-heterogeneous-go-cache}
+
+printf '%s\n' 'AUTONOMOUS HETEROGENEOUS-AGENT WORKFLOW: six roles, five services'
+printf '%s\n' 'Every complete node contains generated application or service logic and generated libgrid runtime.'
+printf '%s\n' 'The target matrix alternates native Linux and WASI complete nodes in one workflow.'
+printf '%s\n' 'The host will only build, launch, observe, disrupt, and stop containers.'
+printf '%s\n' 'stage 1/2: build the pinned observation and verification image'
+docker build -f x/grid-machine-language/Dockerfile.autonomous-node-test -t "$image" .
+printf '%s\n' 'stage 2/2: run peer messaging, service calls, forced restarts, and read-only verification'
+GOCACHE="$cache" GRID_AUTONOMOUS_HETEROGENEOUS_IMAGE="$image" GRID_WASMTIME="$wasmtime_path" \
+	go test ./x/grid-machine-language \
+		-run '^TestAutonomousHeterogeneousAgentWorkflow$' \
+		-count=1 -v -timeout=20m

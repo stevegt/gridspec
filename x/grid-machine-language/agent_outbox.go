@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
@@ -159,12 +160,20 @@ func SendAgentDelivery(ctx context.Context, address string, delivery AgentDelive
 	if err != nil {
 		return AgentDeliveryResponse{}, err
 	}
-	defer connection.Close()
+	defer func() {
+		if err := connection.Close(); err != nil {
+			// The durable outbox owns retries. A close failure after an attempted
+			// exchange is diagnostic and must not be silently discarded.
+			log.Printf("close outbound agent connection: %v", err)
+		}
+	}()
 	deadline := time.Now().Add(2 * time.Minute)
 	if value, ok := ctx.Deadline(); ok {
 		deadline = value
 	}
-	_ = connection.SetDeadline(deadline)
+	if err := connection.SetDeadline(deadline); err != nil {
+		return AgentDeliveryResponse{}, fmt.Errorf("set outbound agent deadline: %w", err)
+	}
 	if _, err := io.Copy(connection, bytes.NewReader(data)); err != nil {
 		return AgentDeliveryResponse{}, err
 	}

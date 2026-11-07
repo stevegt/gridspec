@@ -21,6 +21,15 @@ var libgridSourcePaths = []string{
 	"libgrid/service-carrier-b-v1.gridasm",
 }
 
+var libgridV2SourcePaths = []string{
+	"libgrid/node-v2.gridasm",
+	"libgrid/service-finance-v2.gridasm",
+	"libgrid/service-factory-v2.gridasm",
+	"libgrid/service-inspection-v2.gridasm",
+	"libgrid/service-carrier-a-v2.gridasm",
+	"libgrid/service-carrier-b-v2.gridasm",
+}
+
 type LibgridSources struct {
 	Node     GridModule
 	Services map[string]GridModule
@@ -28,11 +37,22 @@ type LibgridSources struct {
 
 // BootstrapLibgridSources parses and stores the maintained gridasm sources.
 func BootstrapLibgridSources(ctx context.Context, store Store) (LibgridSources, error) {
+	return bootstrapLibgridSourceSet(ctx, store, libgridSourcePaths, 1)
+}
+
+// BootstrapLibgridSourcesV2 parses and stores the complete-node source set.
+// Keeping this entry point separate prevents a caller from silently changing
+// the source identities used by version 1 compatibility artifacts.
+func BootstrapLibgridSourcesV2(ctx context.Context, store Store) (LibgridSources, error) {
+	return bootstrapLibgridSourceSet(ctx, store, libgridV2SourcePaths, 2)
+}
+
+func bootstrapLibgridSourceSet(ctx context.Context, store Store, paths []string, version uint64) (LibgridSources, error) {
 	if store == nil {
 		return LibgridSources{}, fmt.Errorf("store is required")
 	}
 	result := LibgridSources{Services: make(map[string]GridModule)}
-	for _, path := range libgridSourcePaths {
+	for _, path := range paths {
 		source, err := libgridSourceFS.ReadFile(path)
 		if err != nil {
 			return LibgridSources{}, err
@@ -40,6 +60,9 @@ func BootstrapLibgridSources(ctx context.Context, store Store) (LibgridSources, 
 		module, err := PutGridModuleSource(ctx, store, source)
 		if err != nil {
 			return LibgridSources{}, fmt.Errorf("%s: %w", path, err)
+		}
+		if module.Version != version {
+			return LibgridSources{}, fmt.Errorf("%s selects module version %d, want %d", path, module.Version, version)
 		}
 		if module.Name == "libgrid.node" {
 			result.Node = module

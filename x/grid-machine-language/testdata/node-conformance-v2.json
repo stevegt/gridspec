@@ -1,0 +1,15 @@
+{
+  "format": "grid-node-conformance/v2",
+  "requirements": [
+    "complete-source-bundle",
+    "complete-executable-bundle",
+    "deterministic-rebuild",
+    "no-ambient-grid-runtime",
+    "complete-provenance",
+    "durable-before-acknowledgement",
+    "caller-selected-provider",
+    "capability-validation",
+    "idempotent-service-result",
+    "restart-safe-outbox"
+  ]
+}

@@ -1,0 +1,7 @@
+#!gridasm/module-v2
+.module service.inspection
+.export handle
+.func handle
+    service-sequence text("inspect"), list(text("failed"), text("success")), null
+    return
+.end

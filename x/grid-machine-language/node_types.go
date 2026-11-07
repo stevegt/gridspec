@@ -36,11 +36,13 @@ type GridModuleFunction struct {
 	Instructions []GridModuleInstruction
 }
 
-// GridModule is parsed gridasm/module-v1 source. CID identifies the module
+// GridModule is parsed reusable Gridasm source. Version preserves whether the
+// exact bytes select module-v1 or module-v2; CID identifies that version's
 // descriptor while Source identifies the exact raw source bytes.
 type GridModule struct {
 	CID       cid.Cid
 	Source    cid.Cid
+	Version   uint64
 	Name      string
 	Imports   []GridModuleImport
 	Exports   []string

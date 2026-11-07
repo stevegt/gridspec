@@ -128,6 +128,12 @@ not provide complete JavaScript, C, WebAssembly, AVR, or Rust agents. Therefore
 this procedure must not be described as an autonomous heterogeneous-agent
 workflow.
 
+The separate version 2 proof in
+[`autonomous-heterogeneous-agent-test.md`](autonomous-heterogeneous-agent-test.md)
+does satisfy the combined boundary for complete Linux amd64 and WASI Preview 1
+nodes. It does not retroactively turn this heterogeneous-reducer test into a
+complete heterogeneous-agent test.
+
 The fixture manifest records `node_backend` and `node_target` separately from
 `implementation_backend` and `implementation_target`. The verifier checks both
 pairs against their content-addressed artifacts and rejects any mode name that

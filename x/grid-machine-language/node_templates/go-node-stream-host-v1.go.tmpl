@@ -1,0 +1,374 @@
+package main
+
+import (
+	"bufio"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"sync"
+	"time"
+)
+
+const streamRPCMaximumLine = 64 << 20
+const streamRPCPending = "stream operation pending"
+
+type streamRequest struct {
+	ID         uint64 `json:"id"`
+	Operation  string `json:"operation"`
+	Address    string `json:"address,omitempty"`
+	Handle     uint64 `json:"handle,omitempty"`
+	Data       string `json:"data,omitempty"`
+	Maximum    int    `json:"maximum,omitempty"`
+	TimeoutMS  int64  `json:"timeout_ms,omitempty"`
+	DeadlineNS int64  `json:"deadline_ns,omitempty"`
+}
+
+type streamResponse struct {
+	ID      uint64 `json:"id"`
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	Address string `json:"address,omitempty"`
+	Handle  uint64 `json:"handle,omitempty"`
+	Data    string `json:"data,omitempty"`
+	Count   int    `json:"count,omitempty"`
+}
+
+// streamHost owns only native listeners and connections. It has no Grid
+// store, parser, identity, capability, workflow, service, or queue API.
+type streamHost struct {
+	mu        sync.Mutex
+	writeMu   sync.Mutex
+	next      uint64
+	listeners map[uint64]net.Listener
+	streams   map[uint64]net.Conn
+	encoder   *json.Encoder
+}
+
+func main() {
+	runtimePath := flag.String("wasmtime", "wasmtime", "declared WASI runtime")
+	modulePath := flag.String("module", "", "compiled complete-node module")
+	flag.CommandLine.SetOutput(io.Discard)
+	if err := flag.CommandLine.Parse(platformArguments(os.Args[1:])); err != nil {
+		fatalf("parse platform flags: %v", err)
+	}
+	module, err := resolveModule(*modulePath)
+	if err != nil {
+		fatalf("resolve module: %v", err)
+	}
+	guestArguments := stripPlatformArguments(os.Args[1:])
+	roots, err := guestRoots(guestArguments)
+	if err != nil {
+		fatalf("resolve guest roots: %v", err)
+	}
+	arguments := []string{"run"}
+	for _, root := range roots {
+		arguments = append(arguments, "--dir="+root)
+	}
+	arguments = append(arguments, module, "--")
+	arguments = append(arguments, guestArguments...)
+	command := exec.Command(*runtimePath, arguments...)
+	guestInput, err := command.StdinPipe()
+	if err != nil {
+		fatalf("open guest input: %v", err)
+	}
+	guestOutput, err := command.StdoutPipe()
+	if err != nil {
+		fatalf("open guest output: %v", err)
+	}
+	command.Stderr = os.Stderr
+	if err := command.Start(); err != nil {
+		fatalf("start WASI node: %v", err)
+	}
+	host := &streamHost{
+		listeners: make(map[uint64]net.Listener), streams: make(map[uint64]net.Conn),
+		encoder: json.NewEncoder(guestInput),
+	}
+	serveErr := host.serve(guestOutput)
+	waitErr := command.Wait()
+	closeErr := host.closeAll()
+	if serveErr != nil {
+		fatalf("serve stream primitives: %v", serveErr)
+	}
+	if closeErr != nil {
+		fatalf("close stream primitives: %v", closeErr)
+	}
+	if waitErr != nil {
+		fatalf("WASI node exited: %v", waitErr)
+	}
+}
+
+func fatalf(format string, values ...any) {
+	fmt.Fprintf(os.Stderr, "error: "+format+"\n", values...)
+	os.Exit(1)
+}
+
+func resolveModule(configured string) (string, error) {
+	if configured != "" {
+		return filepath.Abs(configured)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(executable), "node.wasm"), nil
+}
+
+// platformArguments selects only flags owned by this primitive host. All
+// remaining arguments pass byte-for-byte to the generated semantic module.
+func platformArguments(arguments []string) []string {
+	result := make([]string, 0)
+	for index := 0; index < len(arguments); index++ {
+		if arguments[index] == "-wasmtime" || arguments[index] == "-module" {
+			if index+1 < len(arguments) {
+				result = append(result, arguments[index], arguments[index+1])
+				index++
+			}
+		}
+	}
+	return result
+}
+
+func stripPlatformArguments(arguments []string) []string {
+	result := make([]string, 0, len(arguments))
+	for index := 0; index < len(arguments); index++ {
+		if arguments[index] == "-wasmtime" || arguments[index] == "-module" {
+			index++
+			continue
+		}
+		result = append(result, arguments[index])
+	}
+	return result
+}
+
+// guestRoots parses only deployment paths from the checked configuration.
+// Their contents and all Grid-specific fields remain opaque to this host.
+func guestRoots(arguments []string) ([]string, error) {
+	for index, argument := range arguments {
+		if argument == "-config" && index+1 < len(arguments) {
+			absolute, err := filepath.Abs(arguments[index+1])
+			if err != nil {
+				return nil, err
+			}
+			data, err := os.ReadFile(absolute)
+			if err != nil {
+				return nil, err
+			}
+			var config struct {
+				Store        string `json:"store"`
+				Key          string `json:"key"`
+				BootstrapCAR string `json:"bootstrap_car"`
+				Ready        string `json:"ready"`
+				Completion   string `json:"completion"`
+			}
+			if err := json.Unmarshal(data, &config); err != nil {
+				return nil, err
+			}
+			unique := map[string]bool{filepath.Dir(absolute): true}
+			for _, path := range []string{
+				config.Store, config.Key, config.BootstrapCAR,
+				config.Ready, config.Completion,
+			} {
+				if path == "" {
+					continue
+				}
+				// Preopen the existing deployment directory rather than the
+				// configured leaf. The semantic node must be able to create its
+				// own store and output files just as a native node does.
+				root := filepath.Dir(path)
+				unique[root] = true
+			}
+			roots := make([]string, 0, len(unique))
+			for root := range unique {
+				roots = append(roots, root)
+			}
+			sort.Strings(roots)
+			return roots, nil
+		}
+	}
+	return nil, fmt.Errorf("-config is required")
+}
+
+func (host *streamHost) serve(reader io.Reader) error {
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 4096), streamRPCMaximumLine)
+	var workers sync.WaitGroup
+	for scanner.Scan() {
+		var request streamRequest
+		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
+			return fmt.Errorf("decode request: %w", err)
+		}
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			host.reply(host.handle(request))
+		}()
+	}
+	closeErr := host.closeAll()
+	workers.Wait()
+	if err := scanner.Err(); err != nil {
+		return errors.Join(fmt.Errorf("read request: %w", err), closeErr)
+	}
+	return closeErr
+}
+
+func (host *streamHost) reply(response streamResponse) {
+	host.writeMu.Lock()
+	defer host.writeMu.Unlock()
+	if err := host.encoder.Encode(response); err != nil {
+		fmt.Fprintf(os.Stderr, "write stream response: %v\n", err)
+	}
+}
+
+func (host *streamHost) handle(request streamRequest) streamResponse {
+	response := streamResponse{ID: request.ID, OK: true}
+	var err error
+	switch request.Operation {
+	case "listen":
+		var listener net.Listener
+		listener, err = net.Listen("tcp", request.Address)
+		if err == nil {
+			response.Handle = host.addListener(listener)
+			response.Address = listener.Addr().String()
+		}
+	case "accept":
+		listener := host.listener(request.Handle)
+		tcpListener, isTCP := listener.(*net.TCPListener)
+		if listener == nil || !isTCP || request.TimeoutMS <= 0 {
+			err = fmt.Errorf("TCP listener handle and positive accept timeout are required")
+		} else {
+			err = tcpListener.SetDeadline(time.Now().Add(time.Duration(request.TimeoutMS) * time.Millisecond))
+			var connection net.Conn
+			if err == nil {
+				connection, err = listener.Accept()
+			}
+			if err == nil {
+				response.Handle = host.addStream(connection)
+			}
+		}
+	case "dial":
+		if request.TimeoutMS <= 0 {
+			err = fmt.Errorf("positive dial timeout is required")
+		} else {
+			var connection net.Conn
+			connection, err = net.DialTimeout("tcp", request.Address, time.Duration(request.TimeoutMS)*time.Millisecond)
+			if err == nil {
+				response.Handle = host.addStream(connection)
+			}
+		}
+	case "read":
+		connection := host.stream(request.Handle)
+		tcpConnection, isTCP := connection.(*net.TCPConn)
+		if connection == nil || !isTCP || request.Maximum <= 0 ||
+			request.Maximum > streamRPCMaximumLine || request.TimeoutMS <= 0 {
+			err = fmt.Errorf("TCP stream handle, read bound, and positive timeout are required")
+		} else {
+			err = tcpConnection.SetReadDeadline(time.Now().Add(time.Duration(request.TimeoutMS) * time.Millisecond))
+			buffer := make([]byte, request.Maximum)
+			var count int
+			if err == nil {
+				count, err = connection.Read(buffer)
+			}
+			if errors.Is(err, io.EOF) && count > 0 {
+				err = nil
+			}
+			response.Count = count
+			response.Data = base64.RawStdEncoding.EncodeToString(buffer[:count])
+		}
+	case "write":
+		connection := host.stream(request.Handle)
+		var data []byte
+		if connection == nil {
+			err = fmt.Errorf("unknown stream handle")
+		} else if data, err = base64.RawStdEncoding.DecodeString(request.Data); err == nil {
+			response.Count, err = connection.Write(data)
+		}
+	case "set-deadline":
+		connection := host.stream(request.Handle)
+		if connection == nil {
+			err = fmt.Errorf("unknown stream handle")
+		} else {
+			err = connection.SetDeadline(time.Unix(0, request.DeadlineNS))
+		}
+	case "close":
+		err = host.closeStream(request.Handle)
+	default:
+		err = fmt.Errorf("unsupported stream primitive %q", request.Operation)
+	}
+	var networkError net.Error
+	if errors.As(err, &networkError) && networkError.Timeout() {
+		err = fmt.Errorf(streamRPCPending)
+	}
+	if err != nil {
+		response.OK = false
+		response.Error = err.Error()
+	}
+	return response
+}
+
+func (host *streamHost) addListener(listener net.Listener) uint64 {
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	host.next++
+	host.listeners[host.next] = listener
+	return host.next
+}
+
+func (host *streamHost) addStream(stream net.Conn) uint64 {
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	host.next++
+	host.streams[host.next] = stream
+	return host.next
+}
+
+func (host *streamHost) listener(handle uint64) net.Listener {
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	return host.listeners[handle]
+}
+
+func (host *streamHost) stream(handle uint64) net.Conn {
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	return host.streams[handle]
+}
+
+func (host *streamHost) closeStream(handle uint64) error {
+	host.mu.Lock()
+	stream := host.streams[handle]
+	delete(host.streams, handle)
+	host.mu.Unlock()
+	if stream == nil {
+		return fmt.Errorf("unknown stream handle")
+	}
+	return stream.Close()
+}
+
+func (host *streamHost) closeAll() error {
+	host.mu.Lock()
+	listeners := host.listeners
+	streams := host.streams
+	host.listeners = make(map[uint64]net.Listener)
+	host.streams = make(map[uint64]net.Conn)
+	host.mu.Unlock()
+	var result error
+	for _, listener := range listeners {
+		if err := listener.Close(); err != nil && result == nil {
+			result = err
+		}
+	}
+	for _, stream := range streams {
+		if err := stream.Close(); err != nil && result == nil {
+			result = err
+		}
+	}
+	return result
+}

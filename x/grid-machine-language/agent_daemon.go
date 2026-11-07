@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
@@ -46,7 +47,12 @@ func (daemon *AgentDaemon) Serve(ctx context.Context, listener net.Listener) err
 	}
 	go func() {
 		<-ctx.Done()
-		_ = listener.Close()
+		if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			// Cancellation intentionally closes the listener. Any other close
+			// failure is diagnostic because Serve has already returned control to
+			// its accept loop and cannot send this error to the caller directly.
+			log.Printf("close cancelled agent listener: %v", err)
+		}
 	}()
 	for {
 		connection, err := listener.Accept()
@@ -69,8 +75,17 @@ func (daemon *AgentDaemon) validate() error {
 }
 
 func (daemon *AgentDaemon) serveConnection(ctx context.Context, connection net.Conn) {
-	defer connection.Close()
-	_ = connection.SetDeadline(time.Now().Add(2 * time.Minute))
+	defer func() {
+		if err := connection.Close(); err != nil {
+			// The delivery response has already been written when cleanup runs, so
+			// report a close failure without changing the durable acknowledgement.
+			log.Printf("close agent connection: %v", err)
+		}
+	}()
+	if err := connection.SetDeadline(time.Now().Add(2 * time.Minute)); err != nil {
+		writeAgentConnection(connection, encodeAgentError("", fmt.Errorf("set agent connection deadline: %w", err)))
+		return
+	}
 	data, err := io.ReadAll(io.LimitReader(connection, maxAgentNetworkMessageBytes+1))
 	if err != nil {
 		writeAgentConnection(connection, encodeAgentError("", err))
@@ -99,7 +114,11 @@ func (daemon *AgentDaemon) serveConnection(ctx context.Context, connection net.C
 }
 
 func writeAgentConnection(connection net.Conn, data []byte) {
-	_, _ = io.Copy(connection, bytes.NewReader(data))
+	if _, err := io.Copy(connection, bytes.NewReader(data)); err != nil {
+		// The connection owns no further retry state; the durable sender will
+		// retry when it does not receive a complete acknowledgement.
+		log.Printf("write agent connection: %v", err)
+	}
 }
 
 // HandleDelivery durably records, imports, executes, and acknowledges one
@@ -413,9 +432,15 @@ func writeAgentFileOnce(path string, data []byte) (bool, error) {
 	temporaryPath := temporary.Name()
 	keep := false
 	defer func() {
-		_ = temporary.Close()
+		if temporary != nil {
+			if closeErr := temporary.Close(); closeErr != nil {
+				log.Printf("close temporary agent file %s: %v", temporaryPath, closeErr)
+			}
+		}
 		if !keep {
-			_ = os.Remove(temporaryPath)
+			if removeErr := os.Remove(temporaryPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				log.Printf("remove temporary agent file %s: %v", temporaryPath, removeErr)
+			}
 		}
 	}()
 	if err := temporary.Chmod(0o600); err != nil {
@@ -430,6 +455,7 @@ func writeAgentFileOnce(path string, data []byte) (bool, error) {
 	if err := temporary.Close(); err != nil {
 		return false, err
 	}
+	temporary = nil
 	if err := os.Rename(temporaryPath, path); err != nil {
 		return false, err
 	}

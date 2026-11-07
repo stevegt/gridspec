@@ -1,0 +1,191 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"strconv"
+
+	gridmachine "github.com/promisegrid/gridspec/x/grid-machine-language"
+	"github.com/promisegrid/gridspec/x/grid-machine-language/targetwire"
+)
+
+// compiledRoleReducer connects the generated role implementation directly to
+// the generated node. No child process, repository checkout, or target
+// compiler participates after this executable is built.
+type compiledRoleReducer struct{}
+
+func (compiledRoleReducer) ReduceTarget(_ context.Context, request targetwire.Request) (targetwire.Result, error) {
+	result := targetwire.Result{
+		Protocol: GridStepProtocolCID,
+		Program:  GridProgramCID,
+		ISA:      GridISACID,
+		Role:     GridRoleCID,
+		Target:   GridTargetCID,
+	}
+	if request.Protocol != GridStepProtocolCID || request.Program != GridProgramCID ||
+		request.ISA != GridISACID || request.Role != GridRoleCID || request.Target != GridTargetCID {
+		result.Status = targetwire.StatusLauncherError
+		result.Code = "identity-mismatch"
+		return result, nil
+	}
+	encoded, err := targetwire.MarshalRequest(request)
+	if err != nil {
+		return targetwire.Result{}, err
+	}
+	if uint64(len(encoded)) > request.Limits.MaxInputBytes {
+		result.Status = targetwire.StatusLimit
+		result.Code = "input-bytes"
+		return result, nil
+	}
+	state, err := compiledRoleState(request.State)
+	if err != nil {
+		return targetwire.Result{}, err
+	}
+	reduced := ReduceWithLimits(request.PC, state, Limits{
+		MaxOpcodeFuel:  request.Limits.MaxOpcodeFuel,
+		MaxOpcodeSteps: request.Limits.MaxOpcodeSteps,
+	})
+	result.Status = targetwire.Status(reduced.Status)
+	result.Code = reduced.Code
+	if result.Status != targetwire.StatusOK {
+		return result, nil
+	}
+	result.State, err = compiledWireState(reduced.State)
+	if err == nil {
+		result.Action, err = compiledWireValue(reduced.Action)
+	}
+	if err == nil {
+		result.Next, err = compiledWireValue(reduced.Next)
+	}
+	if err == nil {
+		result.RoleValue, err = compiledWireValue(reduced.Role)
+	}
+	if err == nil {
+		result.SideEffect, err = compiledWireValue(reduced.SideEffect)
+	}
+	if err == nil {
+		result.Payload, err = compiledWireValue(reduced.Payload)
+	}
+	if err == nil {
+		result.Result, err = compiledWireValue(reduced.Result)
+	}
+	if err != nil {
+		return targetwire.Result{}, err
+	}
+	encodedResult, err := targetwire.MarshalResult(result)
+	if err != nil {
+		return targetwire.Result{}, err
+	}
+	if uint64(len(encodedResult)) > request.Limits.MaxOutputBytes {
+		result.Status = targetwire.StatusLimit
+		result.Code = "output-bytes"
+		result.State = targetwire.State{}
+		result.Action = targetwire.Value{}
+		result.Next = targetwire.Value{}
+		result.RoleValue = targetwire.Value{}
+		result.SideEffect = targetwire.Value{}
+		result.Payload = targetwire.Value{}
+		result.Result = targetwire.Value{}
+	}
+	return result, nil
+}
+
+// linkedServiceTarget is unreachable in a role node but keeps the shared
+// generated node entry point statically typed.
+type linkedServiceTarget struct{}
+
+func (linkedServiceTarget) Evaluate(context.Context, string, int) (gridmachine.ServiceTargetResult, error) {
+	return gridmachine.ServiceTargetResult{}, fmt.Errorf("role node has no service implementation")
+}
+
+func compiledRoleState(state targetwire.State) (State, error) {
+	data := make(map[string]Value, len(state.Data))
+	for key, value := range state.Data {
+		converted, err := compiledRoleValue(value)
+		if err != nil {
+			return State{}, err
+		}
+		data[key] = converted
+	}
+	stack := make([]Value, len(state.Stack))
+	for index, value := range state.Stack {
+		converted, err := compiledRoleValue(value)
+		if err != nil {
+			return State{}, err
+		}
+		stack[index] = converted
+	}
+	return State{Data: data, Stack: stack}, nil
+}
+
+func compiledWireState(state State) (targetwire.State, error) {
+	data := make(map[string]targetwire.Value, len(state.Data))
+	for key, value := range state.Data {
+		converted, err := compiledWireValue(value)
+		if err != nil {
+			return targetwire.State{}, err
+		}
+		data[key] = converted
+	}
+	stack := make([]targetwire.Value, len(state.Stack))
+	for index, value := range state.Stack {
+		converted, err := compiledWireValue(value)
+		if err != nil {
+			return targetwire.State{}, err
+		}
+		stack[index] = converted
+	}
+	return targetwire.State{Data: data, Stack: stack}, nil
+}
+
+func compiledRoleValue(value targetwire.Value) (Value, error) {
+	result := Value{
+		Kind: value.Kind, Bool: value.Bool, Int: strconv.FormatInt(value.Int, 10),
+		Text: value.Text, CID: value.CID,
+	}
+	if value.Kind == "bytes" {
+		result.Bytes = base64.RawStdEncoding.EncodeToString(value.Bytes)
+	}
+	result.List = make([]Value, len(value.List))
+	for index, item := range value.List {
+		converted, err := compiledRoleValue(item)
+		if err != nil {
+			return Value{}, err
+		}
+		result.List[index] = converted
+	}
+	return result, nil
+}
+
+func compiledWireValue(value Value) (targetwire.Value, error) {
+	result := targetwire.Value{
+		Kind: value.Kind, Bool: value.Bool, Text: value.Text, CID: value.CID,
+	}
+	if result.Kind == "" {
+		result.Kind = "null"
+	}
+	if result.Kind == "int64" {
+		parsed, err := strconv.ParseInt(value.Int, 10, 64)
+		if err != nil {
+			return targetwire.Value{}, err
+		}
+		result.Int = parsed
+	}
+	if result.Kind == "bytes" {
+		decoded, err := base64.RawStdEncoding.DecodeString(value.Bytes)
+		if err != nil {
+			return targetwire.Value{}, err
+		}
+		result.Bytes = decoded
+	}
+	result.List = make([]targetwire.Value, len(value.List))
+	for index, item := range value.List {
+		converted, err := compiledWireValue(item)
+		if err != nil {
+			return targetwire.Value{}, err
+		}
+		result.List[index] = converted
+	}
+	return result, nil
+}

@@ -1081,8 +1081,18 @@ runtime for the node's declared JavaScript, Go, C, WebAssembly, AVR, Rust, or
 other target. A foreign-language reducer behind a Go node does not satisfy this
 claim.
 
-No current test proves that combined boundary. The complete target-language
-node emitters and their one-run acceptance test remain unfinished work.
+The version 2 complete-node compiler and one-run acceptance test now prove the
+combined boundary for two targets: static Linux amd64 and WASI Preview 1. The
+test alternates those targets across six roles and five services. Every node's
+role or service logic and `libgrid` runtime are compiled for its declared
+target; the host only builds, launches, observes, disrupts, and stops nodes.
+All eleven nodes recover in the same run, finish the workflow, drain their
+queues, and pass a separate read-only verifier.
+
+This is not yet a claim about complete JavaScript, C, Rust, AVR, browser, or
+device nodes. The exact target matrix, primitive-host boundary, procedure,
+retained evidence, and WASI durability limitation are in
+[`autonomous-heterogeneous-agent-test.md`](autonomous-heterogeneous-agent-test.md).
 
 The direct WebAssembly path has a build boundary of its own. The role or
 service compiler emits deterministic `.wat`; pinned `wat2wasm` 1.0.32

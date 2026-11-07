@@ -8,6 +8,7 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,11 +47,14 @@ type NodeGoBuildRequest struct {
 }
 
 type NodeBuildResult struct {
-	Artifact   cid.Cid
-	Receipt    cid.Cid
-	SourceMap  cid.Cid
-	Source     cid.Cid
-	Executable cid.Cid
+	Artifact         cid.Cid
+	Receipt          cid.Cid
+	Plan             cid.Cid
+	SourceMap        cid.Cid
+	Source           cid.Cid
+	SourceBundle     cid.Cid
+	Executable       cid.Cid
+	ExecutableBundle cid.Cid
 }
 
 // CompileGoNode deterministically lowers maintained gridasm modules and one
@@ -286,7 +290,13 @@ func buildGeneratedGoNode(ctx context.Context, source []byte, repositoryRoot str
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(temporary)
+	defer func() {
+		if err := os.RemoveAll(temporary); err != nil {
+			// The caller cannot recover the temporary build tree, but the cleanup
+			// failure must remain visible instead of being silently discarded.
+			log.Printf("remove generated Go node build directory: %v", err)
+		}
+	}()
 	sourcePath := filepath.Join(temporary, "node.go")
 	executablePath := filepath.Join(temporary, "node")
 	if err := os.WriteFile(sourcePath, source, 0o600); err != nil {

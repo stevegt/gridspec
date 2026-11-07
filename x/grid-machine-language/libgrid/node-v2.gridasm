@@ -1,0 +1,105 @@
+#!gridasm/module-v2
+.module libgrid.node
+.import config-read = primitive
+.import block-get = primitive
+.import block-put = primitive
+.import head-cas = primitive
+.import stream-listen = primitive
+.import stream-connect = primitive
+.import stream-read = primitive
+.import stream-write = primitive
+.import stream-close = primitive
+.import retry-wait = primitive
+.import sha256 = primitive
+.import ed25519-sign = primitive
+.import ed25519-verify = primitive
+.export run
+.export recover
+.export receive
+.export dispatch
+.export service
+.export send
+.func run
+    call ref(recover)
+    call ref(receive)
+    call ref(dispatch)
+    call ref(send)
+    return
+.end
+.func recover
+    config-read
+    block-get
+    node-state-verify
+    block-put
+    head-cas
+    return
+.end
+.func receive
+    stream-listen
+    stream-read
+    call ref(verify-frame)
+    call ref(persist-incoming)
+    call ref(acknowledge)
+    stream-close
+    return
+.end
+.func verify-frame
+    peer-frame-decode
+    sha256
+    ed25519-verify
+    capability-scope-verify
+    return
+.end
+.func persist-incoming
+    inbox-deduplicate
+    block-put
+    node-state-commit
+    head-cas
+    return
+.end
+.func acknowledge
+    durable-input-required
+    ed25519-sign
+    peer-ack-encode
+    stream-write
+    return
+.end
+.func dispatch
+    linked-program-step
+    call ref(queue-outgoing)
+    return
+.end
+.func service
+    ed25519-verify
+    capability-scope-verify
+    block-get
+    service-ledger-find
+    linked-service-step
+    service-ledger-commit
+    block-put
+    ed25519-sign
+    call ref(queue-outgoing)
+    return
+.end
+.func queue-outgoing
+    peer-message-encode
+    block-put
+    ed25519-sign
+    outbox-commit
+    return
+.end
+.func send
+    stream-connect
+    outbox-read
+    stream-write
+    stream-read
+    acknowledgement-verify
+    outbox-complete
+    stream-close
+    return
+.end
+.func retry
+    retry-wait
+    call ref(send)
+    return
+.end

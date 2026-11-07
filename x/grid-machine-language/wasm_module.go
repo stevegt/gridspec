@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -115,7 +117,13 @@ func (assembler CommandWATAssembler) Assemble(ctx context.Context, source []byte
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(directory)
+	defer func() {
+		if removeErr := os.RemoveAll(directory); removeErr != nil {
+			// Assembly output has already been copied into memory. Report cleanup
+			// failure without replacing the assembler result.
+			log.Printf("remove WAT assembler directory: %v", removeErr)
+		}
+	}()
 	input, output := filepath.Join(directory, "input.wat"), filepath.Join(directory, "output.wasm")
 	if err := writeExclusiveBuildFile(input, source); err != nil {
 		return nil, err
@@ -169,7 +177,13 @@ func (assembler DockerWATAssembler) Assemble(ctx context.Context, source []byte)
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(directory)
+	defer func() {
+		if removeErr := os.RemoveAll(directory); removeErr != nil {
+			// The containerized assembler result no longer depends on this staging
+			// directory, but operators still need to know that cleanup failed.
+			log.Printf("remove container WAT assembler directory: %v", removeErr)
+		}
+	}()
 	if err := os.Chmod(directory, 0o755); err != nil {
 		return nil, err
 	}
@@ -194,8 +208,8 @@ func writeExclusiveBuildFile(path string, data []byte) error {
 		return err
 	}
 	if _, err := file.Write(data); err != nil {
-		_ = file.Close()
-		return err
+		closeErr := file.Close()
+		return errors.Join(err, closeErr)
 	}
 	return file.Close()
 }
@@ -551,17 +565,32 @@ func (result WASMModuleBuildResult) Materialize(ctx context.Context, destination
 
 func validateWASMModule(ctx context.Context, moduleBytes []byte, kind string) error {
 	runtime := wazero.NewRuntime(ctx)
-	defer runtime.Close(ctx)
+	// Validation creates three nested wazero resources. Each cleanup is
+	// observable, while validation errors still remain the function's primary
+	// result because closing an in-memory verifier cannot repair the module.
+	defer func() {
+		if err := runtime.Close(ctx); err != nil {
+			log.Printf("close WebAssembly validation runtime: %v", err)
+		}
+	}()
 	compiled, err := runtime.CompileModule(ctx, moduleBytes)
 	if err != nil {
 		return fmt.Errorf("validate WebAssembly module: %w", err)
 	}
-	defer compiled.Close(ctx)
+	defer func() {
+		if err := compiled.Close(ctx); err != nil {
+			log.Printf("close compiled WebAssembly validation module: %v", err)
+		}
+	}()
 	instance, err := runtime.InstantiateModule(ctx, compiled, wazero.NewModuleConfig())
 	if err != nil {
 		return fmt.Errorf("instantiate WebAssembly module without host imports: %w", err)
 	}
-	defer instance.Close(ctx)
+	defer func() {
+		if err := instance.Close(ctx); err != nil {
+			log.Printf("close WebAssembly validation instance: %v", err)
+		}
+	}()
 	if len(compiled.ImportedFunctions()) != 0 || len(compiled.ImportedMemories()) != 0 {
 		return fmt.Errorf("WebAssembly module imports host functions or memory")
 	}

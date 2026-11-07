@@ -1,0 +1,9 @@
+#!gridasm/module-v2
+.module service.finance
+.export handle
+.func handle
+    service-accept text("reserve-funds"), text("success"), null
+    service-accept text("release-funds"), text("success"), null
+    service-accept text("settle-payment"), text("success"), null
+    return
+.end

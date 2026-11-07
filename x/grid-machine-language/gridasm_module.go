@@ -14,7 +14,10 @@ import (
 	"github.com/promisegrid/gridspec/gridwire"
 )
 
-const gridModuleHeader = "#!gridasm/module-v1"
+const (
+	gridModuleHeader   = "#!gridasm/module-v1"
+	gridModuleV2Header = "#!gridasm/module-v2"
+)
 
 // ParseGridModule parses reusable gridasm without touching a Store.
 func ParseGridModule(source []byte) (GridModule, error) {
@@ -28,11 +31,30 @@ func ParseGridModule(source []byte) (GridModule, error) {
 	for index := range lines {
 		lines[index] = strings.TrimSuffix(lines[index], "\r")
 	}
-	if len(lines) == 0 || lines[0] != gridModuleHeader {
-		return GridModule{}, assemblyError("invalid-header", 1, 1, "first line must be %s", gridModuleHeader)
+	if len(lines) == 0 {
+		return GridModule{}, assemblyError("invalid-header", 1, 1, "first line must select a Gridasm module version")
+	}
+	var result GridModule
+	var primitive cid.Cid
+	switch lines[0] {
+	case gridModuleHeader:
+		result.Version = 1
+		protocols, err := NodeProtocolCIDs()
+		if err != nil {
+			return GridModule{}, err
+		}
+		primitive = protocols.Primitive
+	case gridModuleV2Header:
+		result.Version = 2
+		protocols, err := NodeV2ProtocolCIDs()
+		if err != nil {
+			return GridModule{}, err
+		}
+		primitive = protocols.Primitive
+	default:
+		return GridModule{}, assemblyError("invalid-header", 1, 1, "first line must be %s or %s", gridModuleHeader, gridModuleV2Header)
 	}
 
-	var result GridModule
 	imports := make(map[string]int)
 	exports := make(map[string]int)
 	functions := make(map[string]int)
@@ -113,7 +135,7 @@ func ParseGridModule(source []byte) (GridModule, error) {
 			if phase != 1 || result.Name == "" {
 				return GridModule{}, assemblyError("unexpected-token", lineNumber, firstAssemblyColumn(line), ".import must follow .module and precede exports")
 			}
-			value, err := parseGridModuleImport(body, lineNumber, column)
+			value, err := parseGridModuleImport(body, lineNumber, column, primitive)
 			if err != nil {
 				return GridModule{}, err
 			}
@@ -202,7 +224,7 @@ func parseModuleIdentifier(source string, line, column int) (string, error) {
 	return name, nil
 }
 
-func parseGridModuleImport(source string, line, column int) (GridModuleImport, error) {
+func parseGridModuleImport(source string, line, column int, primitive cid.Cid) (GridModuleImport, error) {
 	cursor := newAssemblyCursor(source, line, column)
 	cursor.skipSpace()
 	alias, err := cursor.identifier()
@@ -224,11 +246,7 @@ func parseGridModuleImport(source string, line, column int) (GridModuleImport, e
 	}
 	cursor.skipSpace()
 	if value.Kind == GridModuleImportPrimitive && cursor.done() {
-		protocols, protocolErr := NodeProtocolCIDs()
-		if protocolErr != nil {
-			return GridModuleImport{}, protocolErr
-		}
-		value.Target = protocols.Primitive
+		value.Target = primitive
 	} else {
 		value.Target, err = cursor.cidValue()
 		if err != nil {
@@ -342,10 +360,6 @@ func PutGridModuleSource(ctx context.Context, store Store, source []byte) (GridM
 	if err != nil {
 		return GridModule{}, err
 	}
-	protocols, err := BootstrapNodeProtocols(ctx, store)
-	if err != nil {
-		return GridModule{}, err
-	}
 	module.Source, err = gridwire.RawCID(source)
 	if err != nil {
 		return GridModule{}, err
@@ -353,14 +367,39 @@ func PutGridModuleSource(ctx context.Context, store Store, source []byte) (GridM
 	if err := store.Put(ctx, module.Source, bytes.Clone(source)); err != nil {
 		return GridModule{}, err
 	}
-	module.CID, err = putGridModuleDescriptor(ctx, store, protocols, module)
+	// The header, descriptor protocol, and default primitive pin form one
+	// versioned unit. Keeping the dispatch here prevents identical descriptor
+	// fields from disguising a module-v1 source as module-v2 or vice versa.
+	var moduleProtocol cid.Cid
+	switch module.Version {
+	case 1:
+		protocols, protocolErr := BootstrapNodeProtocols(ctx, store)
+		if protocolErr != nil {
+			return GridModule{}, protocolErr
+		}
+		moduleProtocol = protocols.Module
+	case 2:
+		protocols, protocolErr := BootstrapNodeV2Protocols(ctx, store)
+		if protocolErr != nil {
+			return GridModule{}, protocolErr
+		}
+		moduleProtocol = protocols.Module
+	default:
+		return GridModule{}, fmt.Errorf("unsupported Gridasm module version %d", module.Version)
+	}
+	module.CID, err = putGridModuleDescriptor(ctx, store, moduleProtocol, module)
 	return module, err
 }
 
-func putGridModuleDescriptor(ctx context.Context, store Store, protocols NodeProtocols, module GridModule) (cid.Cid, error) {
+// putGridModuleDescriptor serializes already parsed module metadata and
+// propagates every encoding error before publishing the descriptor root.
+func putGridModuleDescriptor(ctx context.Context, store Store, moduleProtocol cid.Cid, module GridModule) (cid.Cid, error) {
 	imports := make([]cbor.RawMessage, len(module.Imports))
 	for index, imported := range module.Imports {
-		target, _ := gridwire.EncodeCID(imported.Target)
+		target, err := gridwire.EncodeCID(imported.Target)
+		if err != nil {
+			return cid.Undef, fmt.Errorf("encode module import %q target: %w", imported.Alias, err)
+		}
 		encoded, err := gridwire.Encode([]cbor.RawMessage{
 			mustGridSlot(imported.Alias), mustGridSlot(string(imported.Kind)), target,
 		})
@@ -369,11 +408,23 @@ func putGridModuleDescriptor(ctx context.Context, store Store, protocols NodePro
 		}
 		imports[index] = encoded
 	}
-	source, _ := gridwire.EncodeCID(module.Source)
-	name, _ := gridwire.Encode(module.Name)
-	importSlot, _ := gridwire.Encode(imports)
-	exportSlot, _ := gridwire.Encode(module.Exports)
-	return putGrid(ctx, store, protocols.Module, source, name, importSlot, exportSlot)
+	source, err := gridwire.EncodeCID(module.Source)
+	if err != nil {
+		return cid.Undef, fmt.Errorf("encode module source: %w", err)
+	}
+	name, err := gridwire.Encode(module.Name)
+	if err != nil {
+		return cid.Undef, fmt.Errorf("encode module name: %w", err)
+	}
+	importSlot, err := gridwire.Encode(imports)
+	if err != nil {
+		return cid.Undef, fmt.Errorf("encode module imports: %w", err)
+	}
+	exportSlot, err := gridwire.Encode(module.Exports)
+	if err != nil {
+		return cid.Undef, fmt.Errorf("encode module exports: %w", err)
+	}
+	return putGrid(ctx, store, moduleProtocol, source, name, importSlot, exportSlot)
 }
 
 func mustGridSlot(value any) cbor.RawMessage {
@@ -390,13 +441,18 @@ func LoadGridModule(ctx context.Context, store Store, blockCID cid.Cid) (GridMod
 	if err != nil {
 		return GridModule{}, err
 	}
+	protocolsV2, err := NodeV2ProtocolCIDs()
+	if err != nil {
+		return GridModule{}, err
+	}
 	data, err := readExact(ctx, store, blockCID)
 	if err != nil {
 		return GridModule{}, err
 	}
-	envelope, err := expectEnvelope(data, protocols.Module, 4)
-	if err != nil {
-		return GridModule{}, machineError(ErrorUnsupportedObject, blockCID, "%v", err)
+	envelope, err := gridwire.ParseEnvelope(data)
+	if err != nil || len(envelope.Slots) != 4 ||
+		(!envelope.Protocol.Equals(protocols.Module) && !envelope.Protocol.Equals(protocolsV2.Module)) {
+		return GridModule{}, machineError(ErrorUnsupportedObject, blockCID, "object is not a supported Gridasm module descriptor")
 	}
 	sourceCID, err := gridwire.DecodeCID(envelope.Slots[0])
 	if err != nil {
@@ -415,6 +471,10 @@ func LoadGridModule(ctx context.Context, store Store, blockCID cid.Cid) (GridMod
 		return GridModule{}, machineError(ErrorUnsupportedObject, blockCID, "invalid module source: %v", err)
 	}
 	module.CID, module.Source = blockCID, sourceCID
+	if module.Version == 1 && !envelope.Protocol.Equals(protocols.Module) ||
+		module.Version == 2 && !envelope.Protocol.Equals(protocolsV2.Module) {
+		return GridModule{}, machineError(ErrorUnsupportedObject, blockCID, "module descriptor protocol differs from source header")
+	}
 	if err := verifyGridModuleDescriptor(envelope, module); err != nil {
 		return GridModule{}, machineError(ErrorUnsupportedObject, blockCID, "%v", err)
 	}
@@ -467,8 +527,13 @@ func LoadGridModuleClosure(ctx context.Context, store Store, root cid.Cid) ([]Gr
 	if err != nil {
 		return nil, err
 	}
+	protocolsV2, err := NodeV2ProtocolCIDs()
+	if err != nil {
+		return nil, err
+	}
 	loaded := make(map[string]GridModule)
 	visiting := make(map[string]bool)
+	var closureVersion uint64
 	var visit func(cid.Cid) error
 	visit = func(moduleCID cid.Cid) error {
 		key := moduleCID.KeyString()
@@ -483,6 +548,11 @@ func LoadGridModuleClosure(ctx context.Context, store Store, root cid.Cid) ([]Gr
 		if err != nil {
 			return err
 		}
+		if closureVersion == 0 {
+			closureVersion = module.Version
+		} else if module.Version != closureVersion {
+			return machineError(ErrorInvalidProgram, moduleCID, "Gridasm module closure mixes versions %d and %d", closureVersion, module.Version)
+		}
 		for _, imported := range module.Imports {
 			switch imported.Kind {
 			case GridModuleImportModule:
@@ -490,8 +560,14 @@ func LoadGridModuleClosure(ctx context.Context, store Store, root cid.Cid) ([]Gr
 					return err
 				}
 			case GridModuleImportPrimitive:
-				if !imported.Target.Equals(protocols.Primitive) {
-					return machineError(ErrorInvalidProgram, imported.Target, "primitive import %q does not select grid-primitive-v1", imported.Alias)
+				want := protocols.Primitive
+				name := "grid-primitive-v1"
+				if module.Version == 2 {
+					want = protocolsV2.Primitive
+					name = "grid-primitive-v2"
+				}
+				if !imported.Target.Equals(want) {
+					return machineError(ErrorInvalidProgram, imported.Target, "primitive import %q does not select %s", imported.Alias, name)
 				}
 			}
 		}

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -319,7 +321,13 @@ func retainTargetExport(directory string, files map[string][]byte) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(staging)
+	defer func() {
+		if removeErr := os.RemoveAll(staging); removeErr != nil {
+			// A retained export is already immutable after rename. Cleanup failure
+			// cannot change it, but leaving an unreported staging tree is unsafe.
+			log.Printf("remove target export staging directory: %v", removeErr)
+		}
+	}()
 	names := make([]string, 0, len(files))
 	for name := range files {
 		names = append(names, name)
@@ -335,8 +343,8 @@ func retainTargetExport(directory string, files map[string][]byte) error {
 			return err
 		}
 		if _, err := file.Write(files[name]); err != nil {
-			_ = file.Close()
-			return err
+			closeErr := file.Close()
+			return errors.Join(err, closeErr)
 		}
 		if err := file.Close(); err != nil {
 			return err
