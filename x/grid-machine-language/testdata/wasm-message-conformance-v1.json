@@ -1,0 +1,15 @@
+{
+  "format": "grid-wasm-message-conformance/v1",
+  "requirements": [
+    "messages-are-canonical-grid-cbor",
+    "application-and-kernel-modules-have-no-imports",
+    "exports-match-target-step-v1",
+    "memory-is-fixed-at-four-pages",
+    "instruction-cost-is-positive-and-enforced",
+    "module-source-map-and-receipt-are-in-cas",
+    "execution-loads-selected-module-by-cid",
+    "primitive-host-interprets-only-grid-primitive-v3",
+    "suspension-leaves-no-live-instance",
+    "wit-adapter-carries-only-bounded-message-bytes"
+  ]
+}

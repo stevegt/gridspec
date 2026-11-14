@@ -1,0 +1,23 @@
+FROM golang:1.25.7-bookworm@sha256:564e366a28ad1d70f460a2b97d1d299a562f08707eb0ecb24b659e5bd6c108e1
+
+# These tools package and execute only the optional byte-preserving WIT view.
+# Their exact release archives are pinned independently of the authoritative
+# core module, target-step-v1 protocol, and Grid-CBOR messages.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+ADD --checksum=sha256:2112785b5cf397dc348002988ce65c4db48fea728543eb18e4df21f674c7fcdc \
+    https://github.com/bytecodealliance/wasm-tools/releases/download/v1.260.0/wasm-tools-1.260.0-x86_64-linux.tar.gz \
+    /tmp/wasm-tools.tar.gz
+ADD --checksum=sha256:685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5 \
+    https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/wasmtime-v50.0.1-x86_64-linux.tar.xz \
+    /tmp/wasmtime.tar.xz
+
+RUN mkdir /tmp/wasm-tools /tmp/wasmtime \
+    && tar -xzf /tmp/wasm-tools.tar.gz --strip-components=1 -C /tmp/wasm-tools \
+    && tar -xJf /tmp/wasmtime.tar.xz --strip-components=1 -C /tmp/wasmtime \
+    && install -m 0755 /tmp/wasm-tools/wasm-tools /usr/local/bin/wasm-tools \
+    && install -m 0755 /tmp/wasmtime/wasmtime /usr/local/bin/wasmtime \
+    && test "$(wasm-tools --version)" = "wasm-tools 1.260.0 (3c92a0566 2026-09-30)" \
+    && test "$(wasmtime --version)" = "wasmtime 50.0.1 (c307ec81d 2026-10-29)"

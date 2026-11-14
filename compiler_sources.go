@@ -15,6 +15,7 @@ import "embed"
 //go:embed go.mod go.sum cas/*.go gridwire/*.go
 //go:embed x/grid-machine-language/*.go x/grid-machine-language/targetwire/*.go
 //go:embed x/grid-machine-language/protocols/*.md
+//go:embed x/grid-machine-language/generated/*.wit
 //go:embed x/grid-machine-language/libgrid/*.gridasm
 //go:embed x/grid-machine-language/testdata/*.json x/grid-machine-language/testdata/*.gridasm
 //go:embed x/grid-machine-language/target_launchers/* x/grid-machine-language/node_templates/*

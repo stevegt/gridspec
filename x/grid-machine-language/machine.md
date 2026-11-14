@@ -1094,6 +1094,44 @@ device nodes. The exact target matrix, primitive-host boundary, procedure,
 retained evidence, and WASI durability limitation are in
 [`autonomous-heterogeneous-agent-test.md`](autonomous-heterogeneous-agent-test.md).
 
+### Grid-native WASM message boundary
+
+The `target-step-v1` and `grid-primitive-v3` prototype now separates
+application WebAssembly, Grid-kernel WebAssembly, and the native host with
+CID-versioned canonical Grid messages. Both module kinds have no imports. A
+kernel module selects an application-module CID and emits only generic
+primitive requests; the native wazero host loads checked module blocks from
+disk CAS and knows no role, workflow, promise, or continuation semantics.
+
+Build receipts and source maps bind source, WAT, pinned assembler, raw module,
+ABI, compiler, target, conformance vectors, and mapped messages. Execution
+receipts bind the selected kernel and application modules, request and
+response, engine, lifecycle counts, and copied bytes. Every module instance is
+destroyed between message turns. The focused restart test resumes from a
+durable suspension message with no live instance and does not repeat its
+accepted outside action.
+
+The optional WIT view contains one byte-list function and no resources,
+futures, streams, capabilities, state, or continuations. Pinned Component
+tooling packages and executes the generated Canonical ABI shim and proves exact
+request/response bytes. WIT and the resulting Component remain derived views;
+Grid-CBOR messages and the core module CID remain authoritative.
+
+The existing autonomous eleven-node order run also exercises this boundary.
+All six role reducers use Grid-kernel and application modules under wazero;
+the five service implementations remain unchanged. All eleven containers are
+forcibly restarted, finish by direct node communication, and pass the same
+read-only outside-action and durability checks plus execution-receipt checks.
+This is a Linux/amd64 generated-Go-node and wazero result, not evidence for a
+new set of complete heterogeneous hosts.
+
+The current application compiler is deliberately trace-specialized: it turns
+the exact target-step pairs exercised for that checked run into finite mapping
+modules. It proves the ABI, CAS, selection, lifecycle, and restart boundaries,
+but does not yet prove general Gridasm-to-WASM lowering. The complete procedure
+and proof boundary are in
+[`grid-native-wasm-test.md`](grid-native-wasm-test.md).
+
 The direct WebAssembly path has a build boundary of its own. The role or
 service compiler emits deterministic `.wat`; pinned `wat2wasm` 1.0.32
 assembles it; the raw bytes become a CAS block; and a module artifact names the
@@ -1107,9 +1145,10 @@ manufacturer or factory.
 
 ### Unresolved Decisions
 
-- Production typed CBOR AST, custom bytecode, restricted WebAssembly, or
-  another portable opcode representation; v0 uses typed CBOR only as a
-  reference point.
+- Whether production opcode artifacts use typed CBOR AST, Grid bytecode,
+  Grid-native core WebAssembly, or more than one representation. The
+  target-step-v1 experiment establishes one viable restricted-WebAssembly
+  boundary but does not yet supply general Gridasm lowering.
 - Production schemas and pCIDs beyond the deliberately narrow v0 reference
   profile.
 - Whether a language environment uses an existing identifier role or a new
@@ -1159,6 +1198,11 @@ slice:
    direct node-to-node messages after launch. Forced crashes prove durable role
    queues and idempotent service ledgers; read-only verification proves the
    checked artifacts, restarts, final state, and absence of pending delivery.
+8. The Grid-native WASM variant routes all six role decisions through separate
+   no-import application and kernel modules loaded from CAS by CID, destroys
+   every instance between turns, survives the same eleven forced restarts, and
+   retains exact core, optional Component, build, execution, and benchmark
+   evidence.
 
 The remaining qualification path is:
 

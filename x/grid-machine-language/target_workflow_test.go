@@ -3,6 +3,7 @@ package gridmachine
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,13 +16,31 @@ import (
 )
 
 type countedTargetReducer struct {
-	target TargetReducer
-	calls  int
+	target    TargetReducer
+	calls     int
+	requests  [][]byte
+	responses [][]byte
 }
 
 func (reducer *countedTargetReducer) ReduceTarget(ctx context.Context, request targetwire.Request) (targetwire.Result, error) {
 	reducer.calls++
-	return reducer.target.ReduceTarget(ctx, request)
+	encodedRequest, err := targetwire.MarshalRequest(request)
+	if err != nil {
+		return targetwire.Result{}, err
+	}
+	result, err := reducer.target.ReduceTarget(ctx, request)
+	if err != nil {
+		return targetwire.Result{}, err
+	}
+	encodedResponse, err := targetwire.MarshalResult(result)
+	if err != nil {
+		return targetwire.Result{}, err
+	}
+	// Retain detached exact wire bytes so a later compiler experiment can use
+	// the exercised workflow without observing mutable Request or Result maps.
+	reducer.requests = append(reducer.requests, append([]byte(nil), encodedRequest...))
+	reducer.responses = append(reducer.responses, append([]byte(nil), encodedResponse...))
+	return result, nil
 }
 
 type generatedWorkflowRecord struct {
@@ -243,8 +262,8 @@ func materializeInitialBundleForTest(t *testing.T, bundle TransferBundle, store 
 			t.Fatal(err)
 		}
 		if _, err := file.Write(block.Data); err != nil {
-			_ = file.Close()
-			t.Fatal(err)
+			closeErr := file.Close()
+			t.Fatal(errors.Join(err, closeErr))
 		}
 		if err := file.Close(); err != nil {
 			t.Fatal(err)

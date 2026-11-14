@@ -517,8 +517,8 @@ func (compiler *nodeCompiler) renderMain() ([]byte, []NodeV2SourceMapEntry, erro
 	// Version 1 needed these paths to compile and launch a child reducer after
 	// node startup. Version 2 links the selected implementation into the node,
 	// so retaining the fields would falsely advertise a repository dependency.
-	source = []byte(strings.ReplaceAll(string(source), "\tLauncherDir    string        `json:\"launcher_dir\"`\n", ""))
-	source = []byte(strings.ReplaceAll(string(source), "\tRepositoryRoot string        `json:\"repository_root\"`\n", ""))
+	source = []byte(strings.ReplaceAll(string(source), "\tLauncherDir                    string        `json:\"launcher_dir\"`\n", ""))
+	source = []byte(strings.ReplaceAll(string(source), "\tRepositoryRoot                 string        `json:\"repository_root\"`\n", ""))
 	// Both native and WASI nodes report cleanup and deadline errors. Version 1
 	// intentionally ignored these best-effort paths, but generated deployment
 	// code must make every platform failure visible.

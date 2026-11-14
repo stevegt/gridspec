@@ -2457,14 +2457,50 @@ state to match that
 reference execution exactly. It is reducer conformance, not evidence of an
 autonomous distributed deployment.
 
-### 5. Side-Effect Reconciliation
+### 5. Completed: Grid-native WASM Message Boundary
+
+The `target-step-v1` core ABI and `grid-primitive-v3` host ABI now execute
+application and Grid-kernel modules as separate, no-import WebAssembly
+artifacts. Canonical Grid-CBOR messages cross both boundaries. Kernel semantics
+select application module CIDs; the native wazero host supplies only generic
+CAS, WebAssembly, network, cryptographic, and waiting mechanics.
+
+The CAS is part of both build and execution. Exact source, source map, WAT,
+assembler, module, protocol, conformance, artifact, and receipt blocks are
+deployed before execution. Every invocation loads a selected module by CID,
+and each execution receipt can reopen the kernel, application module, request,
+and response. Instances are destroyed between message turns, so suspension and
+restart cannot depend on live linear memory or engine handles.
+
+A focused two-provider test proves explicit kernel selection, capability
+denial, durable suspension, disk-store reopening, and no repeated accepted
+outside action. The existing eleven-node order workflow then runs all six role
+decisions through the same boundary, forcibly restarts all six role nodes and
+five service nodes, completes by direct node communication, and passes a
+read-only verifier. The exact claim is Linux/amd64 generated Go nodes with
+wazero role execution; services are unchanged, and this is not a new
+heterogeneous-host claim.
+
+The optional WIT interface carries only `list<u8>` messages. Pinned
+`wasm-tools` packages a generated Canonical ABI shim and pinned Wasmtime
+executes it with exact input and output bytes. WIT resources and the Component
+are not durable state or semantic authority.
+
+The application lowering used here is trace-specialized finite mapping, built
+from exact target-step pairs exercised for the checked run. It establishes the
+message, CAS, selection, lifecycle, failure, and restart contracts. General
+Gridasm-to-WASM compilation remains subsequent work. See
+[`grid-native-wasm-test.md`](grid-native-wasm-test.md) for the procedure,
+retained evidence, benchmarks, and limitations.
+
+### 6. Side-Effect Reconciliation
 
 Record request, authorization, attempt, observation, uncertainty, and
 assessment separately. Test crashes before the attempt record, after the
 attempt but before an observation, and after the observation but before local
 acceptance. Verification replay must perform no outside action.
 
-### 6. Bearer Redemption
+### 7. Bearer Redemption
 
 Issue a transferable bearer promise, redeem it under one controller's policy,
 and mint a subject-bound capability for one transition. Test wrong issuer,
@@ -2474,21 +2510,21 @@ Then deliberately redeem the same bearer in two independent branches and
 retain both results as visible conflict evidence under an explicitly selected
 token protocol.
 
-### 7. Retention, Privacy, And Succession
+### 8. Retention, Privacy, And Succession
 
 Express a paid retention promise for an active run closure. Demonstrate that an
 authorized successor machine can resume after all original machines disappear,
 while an unauthorized executor cannot retrieve private blocks or advance the
 local timeline.
 
-### 8. Explicit Program Amendment
+### 9. Explicit Program Amendment
 
 Start a run under one descriptor and promise bundle. Propose a new descriptor,
 collect the required local acceptances, transform state, and preserve evidence
 linking the old and new meanings. Also demonstrate rejection by one affected
 agent without rewriting that agent's history.
 
-### 9. Independent Conformance
+### 10. Independent Conformance
 
 Run exact program, state, effect, continuation, budget, redemption, and
 transition vectors through a second implementation. Agreement should be on

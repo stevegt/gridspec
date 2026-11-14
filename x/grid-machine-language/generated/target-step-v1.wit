@@ -1,0 +1,9 @@
+package promisegrid:grid-message@1.0.0;
+
+interface target-step-v1 {
+    run: func(request: list<u8>) -> result<list<u8>, list<u8>>;
+}
+
+world target-step-v1-adapter {
+    export target-step-v1;
+}

@@ -28,6 +28,21 @@ Run autonomous Go nodes with heterogeneous reducers:
 ./scripts/test-autonomous-go-nodes-heterogeneous-reducers
 ```
 
+Run the Grid-native WASM boundary plus this autonomous workflow:
+
+```sh
+./scripts/test-grid-native-wasm
+```
+
+That mode keeps the complete nodes as generated Linux/amd64 Go executables,
+keeps the five service implementations unchanged, and routes all six role
+decisions through separate no-import Grid-kernel and application modules under
+wazero. It additionally verifies module build receipts and runtime execution
+receipts after the same eleven forced restarts. The application lowering is a
+trace-specialized finite-mapping prototype, not yet a general Gridasm-to-WASM
+compiler. See [`grid-native-wasm-test.md`](grid-native-wasm-test.md) for the
+exact procedure and claim boundary.
+
 The heterogeneous reducer assignment is buyer/browser JavaScript, accounting/Go,
 manufacturer/direct WebAssembly Text assembled before deployment, inspector/C
 compiled for AVR, carrier A/Rust, and carrier B/native C. The service assignment
@@ -115,6 +130,10 @@ after inspection. Useful evidence includes:
 - `runtime/role-buyer/completion.json` for the final workflow result; and
 - `verifier.log` for the read-only verifier command, exit status, and output;
   an early workflow failure leaves its status as `not-run`.
+
+Grid-native WASM runs additionally retain
+`bootstrap-grid-native-wasm.car`, `grid-native-wasm.json`, and target-step-v1
+execution receipts in each role's runtime CAS.
 
 The exact Go-node and target-language reducer sources are retained beneath
 `generated/order-fulfillment/autonomous/`. Refreshing the export verifies an

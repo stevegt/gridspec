@@ -1,0 +1,100 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd)
+cd "$repo_root"
+
+if ! command -v docker >/dev/null 2>&1; then
+    printf '%s\n' 'error: docker is required' >&2
+    exit 1
+fi
+if ! command -v go >/dev/null 2>&1; then
+    printf '%s\n' 'error: go is required' >&2
+    exit 1
+fi
+docker info >/dev/null
+
+image=${GRID_WAT_ASSEMBLER_IMAGE:-gridspec-wat2wasm:1.0.32}
+component_image=${GRID_COMPONENT_TOOLS_IMAGE:-gridspec-component-tools:wasm-tools-1.260.0-wasmtime-50.0.1}
+cache=${GRID_GRID_NATIVE_WASM_GO_CACHE:-/tmp/gridspec-grid-native-wasm-go-cache}
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+    docker build -f x/grid-machine-language/Dockerfile.wat2wasm -t "$image" .
+fi
+if ! docker image inspect "$component_image" >/dev/null 2>&1; then
+    docker build -f x/grid-machine-language/Dockerfile.component-tools -t "$component_image" .
+fi
+
+if [ -n "${GRID_AUTONOMOUS_FIXTURE_DIR:-}" ]; then
+    fixture=$GRID_AUTONOMOUS_FIXTURE_DIR
+    if [ ! -d "$fixture" ]; then
+        printf 'error: retained fixture directory does not exist: %s\n' "$fixture" >&2
+        exit 1
+    fi
+else
+    fixture=$(mktemp -d /tmp/gridspec-grid-native-wasm.XXXXXX)
+fi
+
+environment_log=$fixture/environment.log
+test_log=$fixture/conformance.log
+benchmark_log=$fixture/benchmarks.log
+autonomous_log=$fixture/autonomous.log
+if {
+    uname -a
+    go version
+    docker version --format 'docker-client={{.Client.Version}} docker-server={{.Server.Version}}'
+    docker image inspect --format 'assembler-image={{.Id}}' "$image"
+    docker image inspect --format 'component-tools-image={{.Id}}' "$component_image"
+} >"$environment_log" 2>&1; then
+    :
+else
+    status=$?
+    printf 'error: record benchmark environment (exit %d); see %s\n' "$status" "$environment_log" >&2
+    exit "$status"
+fi
+
+printf '%s\n' 'GRID-NATIVE WASM: canonical app/kernel messages through disk CAS'
+printf 'retained fixture: %s\n' "$fixture"
+if GRID_AUTONOMOUS_FIXTURE_DIR="$fixture" GRID_WAT_ASSEMBLER_IMAGE="$image" \
+    GRID_COMPONENT_TOOLS_IMAGE="$component_image" GOCACHE="$cache" \
+    go test ./x/grid-machine-language -run '^TestTargetStepV1' -count=1 -v -timeout=10m \
+    >"$test_log" 2>&1; then
+    sed -n '1,240p' "$test_log"
+else
+    status=$?
+    sed -n '1,320p' "$test_log"
+    printf 'error: conformance failed (exit %d); retained evidence: %s\n' "$status" "$fixture" >&2
+    exit "$status"
+fi
+
+printf '%s\n' 'GRID-NATIVE WASM: in-process boundary benchmarks'
+if GRID_AUTONOMOUS_FIXTURE_DIR="$fixture" GRID_WAT_ASSEMBLER_IMAGE="$image" GOCACHE="$cache" \
+    go test ./x/grid-machine-language -run '^$' \
+    -bench '^(BenchmarkTargetStepV1|BenchmarkGridPrimitiveV3)' -benchtime=10x -count=1 -timeout=10m \
+    >"$benchmark_log" 2>&1; then
+    sed -n '1,240p' "$benchmark_log"
+else
+    status=$?
+    sed -n '1,320p' "$benchmark_log"
+    printf 'error: benchmarks failed (exit %d); retained evidence: %s\n' "$status" "$fixture" >&2
+    exit "$status"
+fi
+
+printf '%s\n' 'GRID-NATIVE WASM: eleven-node autonomous Linux/wazero workflow'
+if GRID_AUTONOMOUS_FIXTURE_DIR="$fixture/autonomous" GRID_AUTONOMOUS_MODE=grid-native-wasm \
+    GRID_WAT_ASSEMBLER_IMAGE="$image" GRID_AUTONOMOUS_GO_CACHE="$cache" \
+    "$script_dir/test-autonomous-node-containers" >"$autonomous_log" 2>&1; then
+    sed -n '1,280p' "$autonomous_log"
+else
+    status=$?
+    sed -n '1,400p' "$autonomous_log"
+    printf 'error: autonomous Grid-native WASM workflow failed (exit %d); retained evidence: %s\n' "$status" "$fixture" >&2
+    exit "$status"
+fi
+
+printf 'disk CAS: %s\n' "$fixture/store"
+printf 'autonomous disk stores: %s\n' "$fixture/autonomous/runtime"
+printf 'conformance log: %s\n' "$test_log"
+printf 'benchmark log: %s\n' "$benchmark_log"
+printf 'autonomous log: %s\n' "$autonomous_log"
+printf 'environment log: %s\n' "$environment_log"

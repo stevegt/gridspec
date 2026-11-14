@@ -41,19 +41,25 @@ type routeConfig struct {
 }
 
 type nodeConfig struct {
-	Store          string        `json:"store"`
-	Listen         string        `json:"listen"`
-	Run            string        `json:"run"`
-	Key            string        `json:"key"`
-	BootstrapCAR   string        `json:"bootstrap_car"`
-	LauncherDir    string        `json:"launcher_dir"`
-	RepositoryRoot string        `json:"repository_root"`
-	Ready          string        `json:"ready"`
-	Completion     string        `json:"completion"`
-	Fault          string        `json:"fault"`
-	RetryMillis    int           `json:"retry_millis"`
-	Start          bool          `json:"start"`
-	Routes         []routeConfig `json:"routes"`
+	Store                          string        `json:"store"`
+	Listen                         string        `json:"listen"`
+	Run                            string        `json:"run"`
+	Key                            string        `json:"key"`
+	BootstrapCAR                   string        `json:"bootstrap_car"`
+	LauncherDir                    string        `json:"launcher_dir"`
+	RepositoryRoot                 string        `json:"repository_root"`
+	Ready                          string        `json:"ready"`
+	Completion                     string        `json:"completion"`
+	Fault                          string        `json:"fault"`
+	RetryMillis                    int           `json:"retry_millis"`
+	Start                          bool          `json:"start"`
+	Routes                         []routeConfig `json:"routes"`
+	KernelArtifact                 string        `json:"kernel_artifact,omitempty"`
+	TargetStepMaxInputBytes        uint64        `json:"target_step_max_input_bytes,omitempty"`
+	TargetStepMaxOutputBytes       uint64        `json:"target_step_max_output_bytes,omitempty"`
+	TargetStepMaxInstructions      uint64        `json:"target_step_max_instructions,omitempty"`
+	TargetStepTimeoutMillis        uint64        `json:"target_step_timeout_millis,omitempty"`
+	TargetStepMaxKernelInvocations uint64        `json:"target_step_max_kernel_invocations,omitempty"`
 }
 
 type outboxRecord struct {
@@ -63,33 +69,33 @@ type outboxRecord struct {
 }
 
 type serviceRecord struct {
-	Effect           string `json:"effect"`
-	Request          string `json:"request"`
-	Reply            string `json:"reply"`
-	ReplySignature   string `json:"reply_signature"`
-	Capability       string `json:"capability"`
-	Role             string `json:"role"`
-	Protocol         string `json:"protocol"`
-	Clock            int64  `json:"clock"`
+	Effect         string `json:"effect"`
+	Request        string `json:"request"`
+	Reply          string `json:"reply"`
+	ReplySignature string `json:"reply_signature"`
+	Capability     string `json:"capability"`
+	Role           string `json:"role"`
+	Protocol       string `json:"protocol"`
+	Clock          int64  `json:"clock"`
 }
 
 type runtime struct {
-	ctx       context.Context
-	config    nodeConfig
-	store     *gridmachine.DirectoryStore
-	private   ed25519.PrivateKey
-	public    cid.Cid
-	program   cid.Cid
-	isa       cid.Cid
-	runCID    cid.Cid
-	subject   cid.Cid
-	artifact  cid.Cid
-	libgrid   cid.Cid
-	workflow  gridmachine.OrderWorkflow
-	runner    gridmachine.AgentRunner
+	ctx           context.Context
+	config        nodeConfig
+	store         *gridmachine.DirectoryStore
+	private       ed25519.PrivateKey
+	public        cid.Cid
+	program       cid.Cid
+	isa           cid.Cid
+	runCID        cid.Cid
+	subject       cid.Cid
+	artifact      cid.Cid
+	libgrid       cid.Cid
+	workflow      gridmachine.OrderWorkflow
+	runner        gridmachine.AgentRunner
 	serviceTarget gridmachine.ServiceTarget
-	routes    map[string]routeConfig
-	processMu sync.Mutex
+	routes        map[string]routeConfig
+	processMu     sync.Mutex
 }
 
 func main() {
@@ -215,21 +221,42 @@ func openRuntime(ctx context.Context, config nodeConfig) (*runtime, error) {
 		return nil, fmt.Errorf("checked launch run differs from compiled program: %w", err)
 	}
 	if compiledMode == "role" {
-		if !result.artifact.Defined() || config.LauncherDir == "" || config.RepositoryRoot == "" {
-			return nil, fmt.Errorf("role artifact, launcher directory, and repository root are required")
+		if !result.artifact.Defined() {
+			return nil, fmt.Errorf("role artifact is required")
 		}
-		if err := os.MkdirAll(config.LauncherDir, 0o700); err != nil {
-			return nil, err
-		}
-		processLauncher, err := os.MkdirTemp(config.LauncherDir, "process-")
+		kernelArtifact, err := parseOptionalCID(config.KernelArtifact, "configured Grid-kernel artifact")
 		if err != nil {
 			return nil, err
 		}
-		reducer, err := gridmachine.BuildTargetReducer(ctx, store, result.artifact, gridmachine.TargetLauncherOptions{
-			Directory: processLauncher, RepositoryRoot: config.RepositoryRoot,
-			Go: "go", Chrome: "chromium", CC: "cc", Clang: "clang", WASMLD: "wasm-ld",
-			AVRGCC: "avr-gcc", SimAVR: "simavr", RustC: "rustc",
-		})
+		var reducer gridmachine.TargetReducer
+		if kernelArtifact.Defined() {
+			// These values are the node operator's explicit local execution
+			// promise. They do not assign a universal price to Grid work.
+			if config.TargetStepTimeoutMillis == 0 || config.TargetStepTimeoutMillis > uint64((time.Duration(1<<63-1))/time.Millisecond) {
+				return nil, fmt.Errorf("configured target-step-v1 timeout is invalid")
+			}
+			reducer, err = gridmachine.NewTargetStepV1Reducer(ctx, store, kernelArtifact, gridmachine.TargetStepV1Limits{
+				MaxInputBytes: config.TargetStepMaxInputBytes, MaxOutputBytes: config.TargetStepMaxOutputBytes,
+				MaxInstructions: config.TargetStepMaxInstructions,
+				Timeout:         time.Duration(config.TargetStepTimeoutMillis) * time.Millisecond,
+			}, config.TargetStepMaxKernelInvocations)
+		} else {
+			if config.LauncherDir == "" || config.RepositoryRoot == "" {
+				return nil, fmt.Errorf("launcher directory and repository root are required for a process target")
+			}
+			if err := os.MkdirAll(config.LauncherDir, 0o700); err != nil {
+				return nil, err
+			}
+			processLauncher, makeErr := os.MkdirTemp(config.LauncherDir, "process-")
+			if makeErr != nil {
+				return nil, makeErr
+			}
+			reducer, err = gridmachine.BuildTargetReducer(ctx, store, result.artifact, gridmachine.TargetLauncherOptions{
+				Directory: processLauncher, RepositoryRoot: config.RepositoryRoot,
+				Go: "go", Chrome: "chromium", CC: "cc", Clang: "clang", WASMLD: "wasm-ld",
+				AVRGCC: "avr-gcc", SimAVR: "simavr", RustC: "rustc",
+			})
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -778,10 +805,18 @@ func (node *runtime) maybeFault(name string) {
 	}
 }
 
-func (node *runtime) inboxPending() string   { return filepath.Join(node.config.Store, "node-inbox", "pending") }
-func (node *runtime) inboxProcessed() string { return filepath.Join(node.config.Store, "node-inbox", "processed") }
-func (node *runtime) outboxPending() string  { return filepath.Join(node.config.Store, "node-outbox", "pending") }
-func (node *runtime) outboxSent() string     { return filepath.Join(node.config.Store, "node-outbox", "sent") }
+func (node *runtime) inboxPending() string {
+	return filepath.Join(node.config.Store, "node-inbox", "pending")
+}
+func (node *runtime) inboxProcessed() string {
+	return filepath.Join(node.config.Store, "node-inbox", "processed")
+}
+func (node *runtime) outboxPending() string {
+	return filepath.Join(node.config.Store, "node-outbox", "pending")
+}
+func (node *runtime) outboxSent() string {
+	return filepath.Join(node.config.Store, "node-outbox", "sent")
+}
 
 func writeOnce(path string, data []byte) (bool, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

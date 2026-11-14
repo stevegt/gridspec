@@ -1,0 +1,29 @@
+#!gridasm/module-v2
+.module libgrid.wasm-kernel
+.export dispatch
+.export accept
+.export suspend
+.export resume
+.func dispatch
+    message-validate
+    handler-resolve
+    module-select
+    primitive-request
+    return
+.end
+.func accept
+    primitive-response-validate
+    capability-check
+    accepted-action-record
+    return
+.end
+.func suspend
+    continuation-store
+    instance-discard
+    return
+.end
+.func resume
+    continuation-load
+    accepted-action-check
+    return
+.end

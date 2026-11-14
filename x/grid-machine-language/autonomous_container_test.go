@@ -30,6 +30,7 @@ var autonomousSerial atomic.Uint64
 const (
 	autonomousModeGoNodesGoReducers            = "go-nodes-go-reducers"
 	autonomousModeGoNodesHeterogeneousReducers = "go-nodes-heterogeneous-reducers"
+	autonomousModeGridNativeWASM               = "grid-native-wasm"
 )
 
 type autonomousRoute struct {
@@ -40,19 +41,25 @@ type autonomousRoute struct {
 }
 
 type autonomousConfig struct {
-	Store          string            `json:"store"`
-	Listen         string            `json:"listen"`
-	Run            string            `json:"run"`
-	Key            string            `json:"key"`
-	BootstrapCAR   string            `json:"bootstrap_car"`
-	LauncherDir    string            `json:"launcher_dir"`
-	RepositoryRoot string            `json:"repository_root"`
-	Ready          string            `json:"ready"`
-	Completion     string            `json:"completion"`
-	Fault          string            `json:"fault"`
-	RetryMillis    int               `json:"retry_millis"`
-	Start          bool              `json:"start"`
-	Routes         []autonomousRoute `json:"routes"`
+	Store                          string            `json:"store"`
+	Listen                         string            `json:"listen"`
+	Run                            string            `json:"run"`
+	Key                            string            `json:"key"`
+	BootstrapCAR                   string            `json:"bootstrap_car"`
+	LauncherDir                    string            `json:"launcher_dir"`
+	RepositoryRoot                 string            `json:"repository_root"`
+	Ready                          string            `json:"ready"`
+	Completion                     string            `json:"completion"`
+	Fault                          string            `json:"fault"`
+	RetryMillis                    int               `json:"retry_millis"`
+	Start                          bool              `json:"start"`
+	Routes                         []autonomousRoute `json:"routes"`
+	KernelArtifact                 string            `json:"kernel_artifact,omitempty"`
+	TargetStepMaxInputBytes        uint64            `json:"target_step_max_input_bytes,omitempty"`
+	TargetStepMaxOutputBytes       uint64            `json:"target_step_max_output_bytes,omitempty"`
+	TargetStepMaxInstructions      uint64            `json:"target_step_max_instructions,omitempty"`
+	TargetStepTimeoutMillis        uint64            `json:"target_step_timeout_millis,omitempty"`
+	TargetStepMaxKernelInvocations uint64            `json:"target_step_max_kernel_invocations,omitempty"`
 }
 
 // autonomousSourceExportNodeRecord is the byte-stable v1 node description in
@@ -72,6 +79,8 @@ type autonomousSourceExportNodeRecord struct {
 	SourceMap             string `json:"source_map"`
 	Executable            string `json:"executable"`
 	Fault                 string `json:"fault"`
+	KernelArtifact        string `json:"kernel_artifact,omitempty"`
+	ApplicationModule     string `json:"application_module,omitempty"`
 }
 
 // autonomousNodeRecord adds the complete-node target to the separately
@@ -127,7 +136,8 @@ func TestAutonomousGeneratedNodeWorkflow(t *testing.T) {
 	if mode == "" {
 		mode = autonomousModeGoNodesGoReducers
 	}
-	if mode != autonomousModeGoNodesGoReducers && mode != autonomousModeGoNodesHeterogeneousReducers {
+	if mode != autonomousModeGoNodesGoReducers && mode != autonomousModeGoNodesHeterogeneousReducers &&
+		mode != autonomousModeGridNativeWASM {
 		t.Fatalf("unsupported autonomous mode %q", mode)
 	}
 	prefix := fmt.Sprintf("gridspec-auto-%d-%d", os.Getpid(), autonomousSerial.Add(1))
@@ -136,6 +146,9 @@ func TestAutonomousGeneratedNodeWorkflow(t *testing.T) {
 	root := prepareAutonomousFixtureRoot(t)
 	writeAutonomousFile(t, filepath.Join(root, "verifier.log"), []byte("status=not-run\nexit_code=not-run\n"), 0o600)
 	fixture := prepareAutonomousContainerFixture(t, root, mode, prefix)
+	if mode == autonomousModeGridNativeWASM {
+		fixture = prepareAutonomousGridNativeWASM(t, fixture)
+	}
 	network := prefix + "-net"
 	runDockerTestCommand(t, "network", "create", network)
 	t.Cleanup(func() {
@@ -818,8 +831,8 @@ func retainAutonomousExportFile(t *testing.T, path string, data []byte) {
 		t.Fatal(err)
 	}
 	if _, err := file.Write(data); err != nil {
-		_ = file.Close()
-		t.Fatal(err)
+		closeErr := file.Close()
+		t.Fatal(errors.Join(err, closeErr))
 	}
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
@@ -936,7 +949,8 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 	if manifest.Format != "grid-autonomous-fixture/v2" || len(manifest.Nodes) != 11 {
 		t.Fatalf("invalid autonomous manifest: %#v", manifest)
 	}
-	if manifest.Mode != autonomousModeGoNodesGoReducers && manifest.Mode != autonomousModeGoNodesHeterogeneousReducers {
+	if manifest.Mode != autonomousModeGoNodesGoReducers && manifest.Mode != autonomousModeGoNodesHeterogeneousReducers &&
+		manifest.Mode != autonomousModeGridNativeWASM {
 		t.Fatalf("autonomous manifest uses an unsupported or overstated mode %q", manifest.Mode)
 	}
 	store, err := OpenDirectoryStore(filepath.Join(root, "build-store"))
@@ -1035,6 +1049,9 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 				t.Fatalf("%s has no accepted transition head: %v", node.Name, err)
 			}
 		}
+		if manifest.Mode == autonomousModeGridNativeWASM {
+			verifyAutonomousGridNativeWASMNode(t, ctx, root, store, node)
+		}
 	}
 	wantTargets := make(map[string][2]cid.Cid, len(manifest.Nodes))
 	for _, node := range manifest.Nodes {
@@ -1096,6 +1113,9 @@ func verifyAutonomousContainerFixture(t *testing.T, root string) {
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s outside-action ledger = %v, want %v", node, got, want)
 		}
+	}
+	if manifest.Mode == autonomousModeGridNativeWASM {
+		verifyAutonomousGridNativeWASMReport(t, ctx, root, store)
 	}
 	t.Logf("verified %s: 11 autonomous generated nodes, 11 forced restarts, and no repeated outside action", manifest.Mode)
 }
