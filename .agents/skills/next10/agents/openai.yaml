@@ -1,0 +1,4 @@
+interface:
+  display_name: "Next 10"
+  short_description: "Prioritize the next ten repository tasks"
+  default_prompt: "Use $next10 to analyze the current repository and list its next ten priorities."
