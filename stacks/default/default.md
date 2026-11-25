@@ -123,30 +123,54 @@ Compile application and Grid-kernel semantics to separate WebAssembly modules, r
 ## Details
 Grid-CBOR messages and their pCID-addressed protocol documents remain the type system and durable authority. WIT may generate bindings for bounded byte messages, but WIT resources and asynchronous handles cannot replace content-addressed promises, capabilities, state, or continuations. One native engine runs the application and kernel modules without a nested interpreter. The CAS is in the build and execution path rather than being an optional packaging step.
 
-# 1794690183306933487 — Preserve provenance and compositional CAS
+# 1795629913811376451 — Compose independently tested Grid components
 
 ## Actor
 specdot
 
 ## Purpose
-Keep compilation reproducible, system construction understandable, and storage replaceable without making a future CAS migration a prerequisite for useful Grid programs.
+Keep the relationship among independently developed compiler and runtime components explicit and testable.
 
 ## Requested result
-Make source and compiler identity part of every compile result, compose larger Grid systems from small independently tested components, and use the existing local rudimentary CAS while promises and reference sets control retention, garbage collection, and later storage migration.
+Assemble complex Grid systems from small components with narrow versioned boundaries and prove the selected components work together.
 
 ## Acceptance
-- Every compile output includes the CID of its exact source and the CID of its exact compiler.
-- Loading or verifying a compile output resolves both CIDs, verifies their bytes, and rejects missing, corrupt, or substituted source and compiler blocks.
-- Complex systems are assembled from small components with narrow versioned boundaries, focused tests, and explicit composition receipts rather than one monolithic compiler or runtime.
-- Integration tests prove that the independently tested components compose into the intended complete behavior.
-- The first implementation builds on the existing local rudimentary CAS instead of requiring a replacement CAS.
-- Retention promises and explicit reference sets identify the blocks that must remain available; garbage collection cannot remove promised or reachable blocks.
-- Migration to a later CAS preserves canonical bytes and CIDs, verifies the complete selected reference sets, and records enough evidence to distinguish a complete migration from a partial copy.
-- Documentation states which retention and migration properties are currently implemented, which are promises made by providers, and which remain future work.
-- Focused provenance, composition, retention, garbage-collection, and migration tests plus the normal repository validation suite pass.
+- Each component states its versioned inputs, outputs, and failure behavior.
+- Composition evidence identifies the exact selected components without depending on ambient paths.
+- Focused component tests and complete integration tests pass.
 
 ## Graph
-- Name: preserve_provenance_and_compositional_cas
+- Name: compose_tested_grid_components
+- Kind: task
+- URL: ../docs/architecture.md#compiler-and-disassembler
+
+## Prerequisites
+None.
+
+## Source evidence
+- Split from superseded item 1794690183306933487 at the repository owner's direction
+
+## Details
+This task is separate from executable build-input embedding, CAS retention, garbage collection, and migration.
+
+# 1795629913811376452 — Define promise-guided CAS retention and garbage collection
+
+## Actor
+specdot
+
+## Purpose
+Keep required blocks available without treating incidental local access as a retention policy.
+
+## Requested result
+Use accepted retention promises and explicit reference sets to decide which blocks garbage collection must preserve.
+
+## Acceptance
+- Retention promises name their provider and selected reference sets.
+- Garbage collection preserves every promised block and every block reachable through the selected reference-set closure.
+- Missing promises, incomplete closures, and provider failures have explicit behavior and focused tests.
+
+## Graph
+- Name: define_promise_guided_cas_retention
 - Kind: task
 - URL: ../docs/architecture.md#cas-materialization-boundary
 
@@ -154,7 +178,38 @@ Make source and compiler identity part of every compile result, compose larger G
 None.
 
 ## Source evidence
-- Repository owner's 2026-11-14 direction that every compile output name its source and compiler CIDs, complex systems use small tested components, and local CAS evolve through promise- and reference-set-guided retention and migration
+- Split from superseded item 1794690183306933487 at the repository owner's direction
 
 ## Details
-Treat the local CAS as a useful first storage implementation, not as disposable scaffolding and not as the final universal store. Content identity stays stable across providers. Promises describe who undertakes to retain or serve blocks; reference sets describe the exact closures those promises cover. Later garbage collection and migration must consume those explicit records rather than infer importance from incidental local access.
+This task does not define compiler output metadata or CAS migration.
+
+# 1795629913811376453 — Define complete CAS migration evidence
+
+## Actor
+specdot
+
+## Purpose
+Distinguish a complete content-preserving storage migration from a partial copy.
+
+## Requested result
+Migrate selected reference-set closures while preserving canonical bytes and CIDs and retain explicit completion evidence.
+
+## Acceptance
+- Migration traverses every complete selected reference set.
+- Every copied block is checked against its existing CID.
+- Missing blocks, changed bytes, mismatched CIDs, and incomplete closure are migration failures.
+- Completion evidence distinguishes a complete migration from a partial copy.
+
+## Graph
+- Name: define_complete_cas_migration_evidence
+- Kind: task
+- URL: ../docs/architecture.md#cas-materialization-boundary
+
+## Prerequisites
+None.
+
+## Source evidence
+- Split from superseded item 1794690183306933487 at the repository owner's direction
+
+## Details
+This task is separate from retention policy and executable build-input embedding.

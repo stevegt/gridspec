@@ -7,6 +7,10 @@ Do not delete, replace, or prune generated files in this tree without explicit
 repository-owner approval. The exporter verifies an existing version
 byte-for-byte and fails on a difference instead of overwriting it.
 
+Current generated source embeds its ordered `build-inputs` chain in a trailing
+comment. Current WebAssembly modules embed the same chain in the
+`grid.build-inputs` custom section. Historical exports remain unchanged.
+
 Generate the current order-fulfillment target set with:
 
 ```sh

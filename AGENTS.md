@@ -10,12 +10,13 @@ implementation cannot silently replace the requested architecture.
   reference interpreter, generated Go or WASM backend, program image, source
   map, or composition of those parts. The skill is a procedure; accepted
   specifications and decisions remain semantic authority. Source: DI-gihaf
-- Every compiled result must identify the CID of its source and the CID of its
-  compiler. Loading or verification must resolve both CIDs, verify the bytes
-  against those CIDs, and reject missing, corrupt, substituted, or incompatible
-  source and compiler blocks. A label, filename, version string, or previously
-  trusted local path is not a substitute for content verification. Source:
-  DI-gihaf
+- Every compiled result must embed an ordered `build-inputs` chain in its own
+  bytes. Each compile step names sorted unique source CIDs and one compiler CID.
+  `ExtractBuildInputs` inspects only the artifact bytes: it does not accept a
+  receipt or store, resolve the named CIDs, or rehash external blocks. Fetching
+  and checking those blocks is separate, explicitly requested work and is not a
+  condition of ordinary loading or execution. Source: repository-owner
+  correction superseding the provenance-resolution clause of DI-gihaf
 - Build complex Grid systems from small independently tested components with
   narrow versioned boundaries. Record explicit composition evidence identifying
   the selected components and run integration tests proving that those parts

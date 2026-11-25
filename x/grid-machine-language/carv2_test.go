@@ -1,12 +1,17 @@
 package gridmachine
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/ipfs/go-cid"
+
 	"github.com/promisegrid/gridspec/cas"
+	"github.com/promisegrid/gridspec/gridwire"
 )
 
 func TestAssemblyCARv2RoundTripAndSemanticVerification(t *testing.T) {
@@ -27,6 +32,18 @@ func TestAssemblyCARv2RoundTripAndSemanticVerification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sourceCID, err := gridwire.RawCID([]byte("test Gridasm source"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compilerCID, err := gridwire.RawCID([]byte("test Gridasm compiler"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result.BuildInputs, err = appendCompileStep(BuildInputs{}, []cid.Cid{sourceCID}, compilerCID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(t.TempDir(), "program.car")
 	if err := WriteAssemblyCARv2(ctx, source, result, path); err != nil {
 		t.Fatal(err)
@@ -37,6 +54,25 @@ func TestAssemblyCARv2RoundTripAndSemanticVerification(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("CAR mode = %o, want 600", info.Mode().Perm())
+	}
+	carBytes, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extracted, err := ExtractBuildInputs(carBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := EncodeBuildInputs(extracted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantEncoded, err := EncodeBuildInputs(result.BuildInputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(encoded, wantEncoded) {
+		t.Fatalf("CARv2 build inputs = %x, want %x", encoded, wantEncoded)
 	}
 	if err := VerifyAssemblyCARv2(ctx, source, result, path); err != nil {
 		t.Fatal(err)
@@ -57,6 +93,47 @@ func TestAssemblyCARv2RoundTripAndSemanticVerification(t *testing.T) {
 	}
 }
 
+func TestImportAssemblyCARv2AcceptsLegacyOneRoot(t *testing.T) {
+	ctx := context.Background()
+	source := cas.NewMemory()
+	builtins, err := Bootstrap(ctx, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := assembleDetached(ctx, source, Assembly{
+		Environment: builtins.Protocols.Environment, StaticData: builtins.StaticData,
+		Instructions: []Instruction{{Opcode: builtins.Constant, Operands: []Value{Int(1)}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closure, roots, err := assemblyClosure(ctx, source, result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roots) != 1 {
+		t.Fatalf("legacy assembly roots = %d, want 1", len(roots))
+	}
+	path := filepath.Join(t.TempDir(), "legacy.car")
+	if err := WriteTransferCARv2(ctx, TransferBundle{Root: roots[0], Blocks: closure}, path); err != nil {
+		t.Fatal(err)
+	}
+	image, err := ImportAssemblyCARv2(ctx, path, cas.NewMemory())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !image.Descriptor.Equals(result.Image.Descriptor) {
+		t.Fatalf("legacy descriptor = %s, want %s", image.Descriptor, result.Image.Descriptor)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ExtractBuildInputs(data); !errors.Is(err, errBuildInputsMissing) {
+		t.Fatalf("legacy build-input extraction error = %v", err)
+	}
+}
+
 func TestAssemblyCARv2LeavesInterruptedPathAndRejectsCorruption(t *testing.T) {
 	ctx := context.Background()
 	source := cas.NewMemory()
@@ -68,6 +145,18 @@ func TestAssemblyCARv2LeavesInterruptedPathAndRejectsCorruption(t *testing.T) {
 		Environment: builtins.Protocols.Environment, StaticData: builtins.StaticData,
 		Instructions: []Instruction{{Opcode: builtins.Constant, Operands: []Value{Int(1)}}},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceCID, err := gridwire.RawCID([]byte("corruption-test Gridasm source"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compilerCID, err := gridwire.RawCID([]byte("corruption-test Gridasm compiler"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result.BuildInputs, err = appendCompileStep(BuildInputs{}, []cid.Cid{sourceCID}, compilerCID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +177,10 @@ func TestAssemblyCARv2LeavesInterruptedPathAndRejectsCorruption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, _ := file.Stat()
+	info, err := file.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
 	position := info.Size() / 2
 	byteAt := []byte{0}
 	if _, err := file.ReadAt(byteAt, position); err != nil {

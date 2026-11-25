@@ -17,3 +17,7 @@ source, human-readable build and source-map records, and the canonical CBOR
 blocks. Direct WebAssembly module exports additionally retain `.wat`, `.wasm`,
 and both source and module receipts. These generated files must not be removed
 or replaced without explicit repository-owner approval.
+
+New source and WebAssembly exports also carry their ordered `build-inputs`
+compiler chain inside the generated artifact bytes. Older append-only versions
+are retained as historical compiler output.

@@ -88,10 +88,13 @@ func TestAutonomousHeterogeneousAgentWorkflow(t *testing.T) {
 	// never routes a frame, invokes a service, chooses a transition, or copies
 	// state between nodes.
 	restarted := make(map[string]bool, len(fixture.NodeNames))
-	// The guard includes six sequential WASI restarts, each of which verifies
-	// the complete launch CAR against that node's private disk CAS. It bounds a
-	// failed run without turning measured target speed into workflow semantics.
-	deadline := time.Now().Add(10 * time.Minute)
+	// The no-progress guard resets after every durable interruption and
+	// successful restart. Six sequential WASI restarts each verify the complete
+	// launch CAR against that node's private disk CAS, so a single wall-clock
+	// budget for the whole workflow would mistake observed progress for failure.
+	// The reset guard still bounds a run that stops making durable progress
+	// without turning measured target speed into workflow semantics.
+	deadline := time.Now().Add(6 * time.Minute)
 	completion := filepath.Join(fixture.Root, "runtime", "role-buyer", "completion.json")
 	for time.Now().Before(deadline) {
 		for _, node := range fixture.Manifest.Nodes {
@@ -102,6 +105,7 @@ func TestAutonomousHeterogeneousAgentWorkflow(t *testing.T) {
 			if _, err := os.Stat(marker); err == nil {
 				restartHeterogeneousContainer(t, image, network, fixture, node.Name)
 				restarted[node.Name] = true
+				deadline = time.Now().Add(6 * time.Minute)
 			} else if !errors.Is(err, os.ErrNotExist) {
 				t.Fatal(err)
 			}

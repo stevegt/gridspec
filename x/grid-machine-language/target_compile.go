@@ -86,11 +86,28 @@ func CompileRoleArtifact(ctx context.Context, base Store, request TargetBuildReq
 	if err != nil {
 		return TargetBuildResult{}, err
 	}
+	compiler, err := targetCompilerForBackend(builtins, request.Backend)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
 	source, err := renderTargetSource(plan, builtins, request.Backend)
 	if err != nil {
 		return TargetBuildResult{}, err
 	}
-	compiler, err := targetCompilerForBackend(builtins, request.Backend)
+	// The generated source carries its own direct semantic inputs and compiler.
+	// This comment is part of the compiler output, so later compilation stages
+	// can copy the complete chain without consulting a receipt or a block store.
+	inputs, err := appendCompileStep(BuildInputs{}, []cid.Cid{
+		request.Program, request.Role, request.Backend, request.Target, builtins.Step,
+	}, compiler)
+	if err != nil {
+		return TargetBuildResult{}, err
+	}
+	comment := "//"
+	if request.Backend.Equals(builtins.WAT) {
+		comment = ";;"
+	}
+	source, err = embedBuildInputsText(source, comment, inputs)
 	if err != nil {
 		return TargetBuildResult{}, err
 	}

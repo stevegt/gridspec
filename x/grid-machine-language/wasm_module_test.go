@@ -107,6 +107,25 @@ func TestDirectWATRoleAndServiceModules(t *testing.T) {
 	if err := roleBuild.Materialize(ctx, store); err != nil {
 		t.Fatal(err)
 	}
+	moduleBytes, err := readExact(ctx, store, roleBuild.Module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moduleInputs, err := ExtractBuildInputs(moduleBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moduleProtocols, err := WASMModuleCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moduleInputs.Steps) != 2 ||
+		!moduleInputs.Steps[0].Compiler.Equals(targets.CompilerV2) ||
+		!moduleInputs.Steps[1].Compiler.Equals(moduleProtocols.Assembler) ||
+		len(moduleInputs.Steps[1].Sources) != 1 ||
+		!moduleInputs.Steps[1].Sources[0].Equals(roleBuild.WATSource) {
+		t.Fatalf("direct WebAssembly build inputs = %#v", moduleInputs)
+	}
 	if _, err := LoadWASMModuleBuildReceipt(ctx, store, roleBuild.Receipt); err != nil {
 		t.Fatal(err)
 	}

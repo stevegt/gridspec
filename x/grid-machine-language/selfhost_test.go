@@ -71,6 +71,16 @@ func TestGridAssemblerBootstrapsV0V1AndItself(t *testing.T) {
 		if err != nil {
 			t.Fatalf("self-host %d: %v", index, err)
 		}
+		compiledSource, err := gridwire.RawCID(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.BuildInputs.Steps) != 1 ||
+			!got.BuildInputs.Steps[0].Compiler.Equals(assemblerImage.Descriptor) ||
+			len(got.BuildInputs.Steps[0].Sources) != 1 ||
+			!got.BuildInputs.Steps[0].Sources[0].Equals(compiledSource) {
+			t.Fatalf("self-host %d build inputs = %#v", index, got.BuildInputs)
+		}
 		assertAssemblyResultsEqual(t, got, direct)
 	}
 	noncanonical := []byte(strings.Replace(string(v0Source), "\n.text\n\n", "\n.text\n\n; authored comment\n", 1))

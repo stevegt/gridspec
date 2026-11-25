@@ -147,7 +147,28 @@ func CompileServiceTarget(ctx context.Context, store Store, request ServiceTarge
 	if err != nil {
 		return ServiceTargetBuildResult{}, err
 	}
+	compiler, err := serviceCompilerForBackend(protocols, targets, request.Backend)
+	if err != nil {
+		return ServiceTargetBuildResult{}, err
+	}
 	source, err := renderServiceTarget(behavior, targets, request.Backend)
+	if err != nil {
+		return ServiceTargetBuildResult{}, err
+	}
+	// A service target is derived from the stored module and its original
+	// Gridasm source under the selected backend and target documents. Embed
+	// those identities in the source itself before assigning its CID.
+	inputs, err := appendCompileStep(BuildInputs{}, []cid.Cid{
+		module.CID, module.Source, request.Backend, request.Target,
+	}, compiler)
+	if err != nil {
+		return ServiceTargetBuildResult{}, err
+	}
+	comment := "//"
+	if request.Backend.Equals(targets.WAT) {
+		comment = ";;"
+	}
+	source, err = embedBuildInputsText(source, comment, inputs)
 	if err != nil {
 		return ServiceTargetBuildResult{}, err
 	}
@@ -167,10 +188,6 @@ func CompileServiceTarget(ctx context.Context, store Store, request ServiceTarge
 		return ServiceTargetBuildResult{}, err
 	}
 	conformance, err := NodeConformanceCID()
-	if err != nil {
-		return ServiceTargetBuildResult{}, err
-	}
-	compiler, err := serviceCompilerForBackend(protocols, targets, request.Backend)
 	if err != nil {
 		return ServiceTargetBuildResult{}, err
 	}
@@ -278,8 +295,25 @@ func LoadServiceTargetArtifact(ctx context.Context, store Store, blockCID cid.Ci
 	if err != nil {
 		return ServiceTargetArtifact{}, err
 	}
+	legacySource := bytes.Clone(want)
+	inputs, err := appendCompileStep(BuildInputs{}, []cid.Cid{
+		module.CID, module.Source, value.Backend, value.Target,
+	}, compiler)
+	if err != nil {
+		return ServiceTargetArtifact{}, err
+	}
+	comment := "//"
+	if value.Backend.Equals(targets.WAT) {
+		comment = ";;"
+	}
+	want, err = embedBuildInputsText(want, comment, inputs)
+	if err != nil {
+		return ServiceTargetArtifact{}, err
+	}
+	// Service artifacts produced before embedded build inputs remain loadable;
+	// new compilation always emits and verifies the annotated form.
 	got, err := readExact(ctx, store, value.Source)
-	if err != nil || !bytes.Equal(got, want) {
+	if err != nil || !bytes.Equal(got, legacySource) && !bytes.Equal(got, want) {
 		return ServiceTargetArtifact{}, fmt.Errorf("service target source differs from compiler output")
 	}
 	if _, err := LoadNodeSourceMap(ctx, store, value.SourceMap); err != nil {

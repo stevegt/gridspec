@@ -546,6 +546,17 @@ func (compiler *nodeCompiler) renderMain() ([]byte, []NodeV2SourceMapEntry, erro
 	if err != nil {
 		return nil, nil, fmt.Errorf("format linked Go node: %w", err)
 	}
+	// The compilation plan is the direct, immutable source of the generated
+	// entry point. Embedding this first step lets the later Go build carry the
+	// same history into each complete-node executable without a receipt lookup.
+	inputs, err := appendCompileStep(BuildInputs{}, []cid.Cid{compiler.plan.CID}, compiler.plan.Compiler)
+	if err != nil {
+		return nil, nil, err
+	}
+	formatted, err = embedBuildInputsText(formatted, "//", inputs)
+	if err != nil {
+		return nil, nil, err
+	}
 	entries := []NodeV2SourceMapEntry{{
 		Generated: generatedNodeMainPath, Class: NodeV2SourceCompiler,
 		Source: compiler.compiler.CID,
@@ -770,20 +781,48 @@ func (compiler *nodeCompiler) buildSourceBundle(bundle NodeFileBundle) (NodeFile
 	if err := bundle.Materialize(compiler.ctx, compiler.store, directory); err != nil {
 		return NodeFileBundle{}, err
 	}
-	if compiler.request.Target.Equals(compiler.protocols.LinuxAMD64) {
-		return compiler.buildNativeNode(directory)
+	// The source bundle entry carries the source-generation step. Extend that
+	// chain with the whole source bundle and exact Go toolchain before attaching
+	// it to each executable emitted by the selected complete-node target.
+	var entrySource []byte
+	for _, file := range bundle.Files {
+		if file.Path == bundle.Entry {
+			entrySource, err = readExact(compiler.ctx, compiler.store, file.Content)
+			break
+		}
 	}
-	return compiler.buildWASIP1Node(directory)
+	if err != nil {
+		return NodeFileBundle{}, err
+	}
+	if entrySource == nil {
+		return NodeFileBundle{}, fmt.Errorf("source bundle entry %q is missing", bundle.Entry)
+	}
+	inputs, err := ExtractBuildInputs(entrySource)
+	if err != nil {
+		return NodeFileBundle{}, err
+	}
+	inputs, err = appendCompileStep(inputs, []cid.Cid{bundle.CID}, compiler.request.Toolchain)
+	if err != nil {
+		return NodeFileBundle{}, err
+	}
+	if compiler.request.Target.Equals(compiler.protocols.LinuxAMD64) {
+		return compiler.buildNativeNode(directory, inputs)
+	}
+	return compiler.buildWASIP1Node(directory, inputs)
 }
 
 // buildNativeNode produces the single static executable promised by the Linux
 // amd64 target specification.
-func (compiler *nodeCompiler) buildNativeNode(directory string) (NodeFileBundle, error) {
+func (compiler *nodeCompiler) buildNativeNode(directory string, inputs BuildInputs) (NodeFileBundle, error) {
 	executablePath := filepath.Join(directory, generatedNodeBinaryPath)
 	if err := compiler.runGoBuild(directory, executablePath, "linux", "amd64", "./cmd/generated-node"); err != nil {
 		return NodeFileBundle{}, err
 	}
 	executable, err := os.ReadFile(executablePath)
+	if err != nil {
+		return NodeFileBundle{}, err
+	}
+	executable, err = embedBuildInputsTrailer(executable, inputs)
 	if err != nil {
 		return NodeFileBundle{}, err
 	}
@@ -795,7 +834,7 @@ func (compiler *nodeCompiler) buildNativeNode(directory string) (NodeFileBundle,
 
 // buildWASIP1Node builds the complete semantic module and the generated native
 // host that supplies only the declared stream primitive boundary.
-func (compiler *nodeCompiler) buildWASIP1Node(directory string) (NodeFileBundle, error) {
+func (compiler *nodeCompiler) buildWASIP1Node(directory string, inputs BuildInputs) (NodeFileBundle, error) {
 	modulePath := filepath.Join(directory, generatedNodeWASMPath)
 	if err := compiler.runGoBuild(directory, modulePath, "wasip1", "wasm", "./cmd/generated-node"); err != nil {
 		return NodeFileBundle{}, err
@@ -809,6 +848,14 @@ func (compiler *nodeCompiler) buildWASIP1Node(directory string) (NodeFileBundle,
 		return NodeFileBundle{}, err
 	}
 	host, err := os.ReadFile(hostPath)
+	if err != nil {
+		return NodeFileBundle{}, err
+	}
+	module, err = embedBuildInputsWASM(module, inputs)
+	if err != nil {
+		return NodeFileBundle{}, err
+	}
+	host, err = embedBuildInputsTrailer(host, inputs)
 	if err != nil {
 		return NodeFileBundle{}, err
 	}

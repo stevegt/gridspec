@@ -49,9 +49,11 @@ complete nodes, and runs this one test:
 TestAutonomousHeterogeneousAgentWorkflow
 ```
 
-The ten-minute workflow guard includes six sequential WASI restarts. Each
-WASI node rechecks the launch CAR against its own disk CAS before resuming.
-The guard is not a workflow clock and does not let the host advance a node.
+The six-minute no-progress guard resets after every observed durable marker
+and successful restart. Six sequential WASI restarts each recheck the launch
+CAR against that node's own disk CAS, so one fixed budget for the entire run
+would confuse continued progress with failure. The guard is not a workflow
+clock and does not let the host advance a node.
 
 ## Exact procedure
 

@@ -157,6 +157,28 @@ func TestTargetStepV1ProtocolAndPrimitiveMessages(t *testing.T) {
 func TestTargetStepV1EndToEndRestart(t *testing.T) {
 	fixture := buildTargetStepV1Fixture(t)
 	ctx := context.Background()
+	wasmProtocols, err := WASMModuleCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]TargetStepV1BuildResult{
+		"provider": fixture.providerA, "application": fixture.application, "kernel": fixture.kernel,
+	} {
+		module, readErr := readExact(ctx, fixture.store, build.Module)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		inputs, extractErr := ExtractBuildInputs(module)
+		if extractErr != nil {
+			t.Fatal(extractErr)
+		}
+		if len(inputs.Steps) != 2 ||
+			!inputs.Steps[0].Compiler.Equals(fixture.protocols.Compiler) ||
+			!inputs.Steps[1].Compiler.Equals(wasmProtocols.Assembler) ||
+			len(inputs.Steps[1].Sources) != 1 || !inputs.Steps[1].Sources[0].Equals(build.WAT) {
+			t.Fatalf("%s module build inputs = %#v", name, inputs)
+		}
+	}
 	closure, err := TargetStepV1ClosureCIDs(
 		ctx, fixture.store, fixture.providerA.Receipt, fixture.application.Receipt, fixture.kernel.Receipt,
 	)

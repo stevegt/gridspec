@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"testing"
+
+	"github.com/ipfs/go-cid"
 )
 
 func TestCompileGoNodeFromGridasm(t *testing.T) {
@@ -50,6 +52,35 @@ func TestCompileGoNodeFromGridasm(t *testing.T) {
 	}
 	if bytes.Contains(source, []byte("AgentDaemon")) || !bytes.Contains(source, []byte(sources.Node.CID.String())) {
 		t.Fatal("generated autonomous node contains a hand-written daemon or omits libgrid identity")
+	}
+	protocols, err := NodeProtocolCIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, err := ExtractBuildInputs(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSources := uniqueSortedCIDs([]cid.Cid{
+		request.Program, request.ISA, request.Subject, request.Implementation, request.Libgrid,
+	})
+	if len(inputs.Steps) != 1 || !inputs.Steps[0].Compiler.Equals(protocols.Compiler) ||
+		!equalCIDs(inputs.Steps[0].Sources, wantSources) {
+		t.Fatalf("generated node source build inputs = %#v", inputs)
+	}
+	executable, err := fixture.source.Get(ctx, first.Executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executableInputs, err := ExtractBuildInputs(executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(executableInputs.Steps) != 2 ||
+		!executableInputs.Steps[1].Compiler.Equals(protocols.Compiler) ||
+		len(executableInputs.Steps[1].Sources) != 1 ||
+		!executableInputs.Steps[1].Sources[0].Equals(first.Source) {
+		t.Fatalf("generated node executable build inputs = %#v", executableInputs)
 	}
 }
 

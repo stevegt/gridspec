@@ -82,7 +82,34 @@ func BuildTargetStepV1Module(
 	if err != nil {
 		return TargetStepV1BuildResult{}, err
 	}
+	// The generated WAT records every stored source and canonical message that
+	// contributed bytes to its lookup table. The compiler identity is the
+	// target-step compiler document, not the later WAT assembler.
+	watSources := []cid.Cid{request.Source}
+	for _, mapping := range mappings {
+		watSources = append(watSources, mapping.entry.Source, mapping.entry.Request, mapping.entry.Response)
+	}
+	inputs, err := appendCompileStep(BuildInputs{}, uniqueSortedCIDs(watSources), protocols.Compiler)
+	if err != nil {
+		return TargetStepV1BuildResult{}, err
+	}
+	wat, err = embedBuildInputsText(wat, ";;", inputs)
+	if err != nil {
+		return TargetStepV1BuildResult{}, err
+	}
+	watCID, err := gridwire.RawCID(wat)
+	if err != nil {
+		return TargetStepV1BuildResult{}, err
+	}
 	module, err := assembler.Assemble(ctx, wat)
+	if err != nil {
+		return TargetStepV1BuildResult{}, err
+	}
+	inputs, err = appendCompileStep(inputs, []cid.Cid{watCID}, wasmProtocols.Assembler)
+	if err != nil {
+		return TargetStepV1BuildResult{}, err
+	}
+	module, err = embedBuildInputsWASM(module, inputs)
 	if err != nil {
 		return TargetStepV1BuildResult{}, err
 	}
@@ -93,9 +120,12 @@ func BuildTargetStepV1Module(
 	if err != nil {
 		return TargetStepV1BuildResult{}, err
 	}
-	watCID, err := putTargetStepV1Raw(ctx, store, wat)
+	storedWATCID, err := putTargetStepV1Raw(ctx, store, wat)
 	if err != nil {
 		return TargetStepV1BuildResult{}, err
+	}
+	if !storedWATCID.Equals(watCID) {
+		return TargetStepV1BuildResult{}, fmt.Errorf("stored WAT differs from compiled WAT")
 	}
 	moduleCID, err := putTargetStepV1Raw(ctx, store, module)
 	if err != nil {

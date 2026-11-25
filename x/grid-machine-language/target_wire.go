@@ -181,7 +181,29 @@ func LoadTargetArtifact(ctx context.Context, store Store, blockCID cid.Cid) (Tar
 	if err != nil {
 		return TargetArtifact{}, err
 	}
-	if !bytes.Equal(source, wantSource) {
+	legacySource := bytes.Clone(wantSource)
+	compiler, err := targetCompilerForBackend(builtins, value.Backend)
+	if err != nil {
+		return TargetArtifact{}, err
+	}
+	inputs, err := appendCompileStep(BuildInputs{}, []cid.Cid{
+		value.Program, value.Role, value.Backend, value.Target, builtins.Step,
+	}, compiler)
+	if err != nil {
+		return TargetArtifact{}, err
+	}
+	comment := "//"
+	if value.Backend.Equals(builtins.WAT) {
+		comment = ";;"
+	}
+	wantSource, err = embedBuildInputsText(wantSource, comment, inputs)
+	if err != nil {
+		return TargetArtifact{}, err
+	}
+	// Older artifacts predate the trailing build-input comment. Continue to
+	// accept their otherwise exact compiler output; every newly compiled source
+	// takes the annotated branch above.
+	if !bytes.Equal(source, legacySource) && !bytes.Equal(source, wantSource) {
 		return TargetArtifact{}, machineError(ErrorUnsupportedObject, blockCID, "generated source differs from exact compiler output")
 	}
 	return value, nil

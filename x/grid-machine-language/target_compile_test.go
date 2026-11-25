@@ -84,6 +84,17 @@ func TestCompileRoleArtifactsDeterministically(t *testing.T) {
 		t.Fatalf("buyer projection has %d PCs, want %d", len(artifact.AcceptedPCs), buyerPCs)
 	}
 	source := targetResultBlock(t, first, first.Source)
+	inputs, err := ExtractBuildInputs(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSources := uniqueSortedCIDs([]cid.Cid{
+		request.Program, request.Role, request.Backend, request.Target, targets.Step,
+	})
+	if len(inputs.Steps) != 1 || !inputs.Steps[0].Compiler.Equals(targets.Compiler) ||
+		!equalCIDs(inputs.Steps[0].Sources, wantSources) {
+		t.Fatalf("embedded role build inputs = %#v, want sources %#v and compiler %s", inputs, wantSources, targets.Compiler)
+	}
 	for _, required := range []string{
 		"export function gridReduce", "BigInt", workflow.Image.Descriptor.String(),
 		workflow.Builtins.ISA.String(), workflow.Roles["buyer"].CID.String(),
@@ -96,6 +107,28 @@ func TestCompileRoleArtifactsDeterministically(t *testing.T) {
 		if bytes.Contains(source, []byte(forbidden)) {
 			t.Fatalf("JavaScript reducer contains ambient API %q", forbidden)
 		}
+	}
+	marker := bytes.LastIndex(source, []byte("// "+buildInputsMarker))
+	if marker < 0 {
+		t.Fatal("generated target source omits its trailing build-input comment")
+	}
+	legacySource := bytes.Clone(source[:marker])
+	legacySourceCID, err := gridwire.RawCID(legacySource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(ctx, legacySourceCID, legacySource); err != nil {
+		t.Fatal(err)
+	}
+	legacyArtifact := artifact
+	legacyArtifact.CID = cid.Undef
+	legacyArtifact.Source = legacySourceCID
+	legacyArtifact, err = putTargetArtifact(ctx, store, targets.Protocols, legacyArtifact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadTargetArtifact(ctx, store, legacyArtifact.CID); err != nil {
+		t.Fatalf("legacy target artifact no longer loads: %v", err)
 	}
 	tamperedSource := append(append([]byte(nil), source...), '\n')
 	tamperedSourceCID, err := gridwire.RawCID(tamperedSource)

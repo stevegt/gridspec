@@ -342,3 +342,38 @@ Compile each role and service node's application logic and `libgrid` runtime fro
 
 ## Details
 Treat the existing Go-node runs as useful partial evidence, not the architectural finish line. Preserve their restart and outside-action tests while adding complete target-language node emitters and one combined acceptance run.
+
+# 1795629913811376454 — Embed build inputs in compiler outputs
+
+## Actor
+specdot
+
+## Purpose
+Let an executable identify how it was compiled by inspecting the executable itself.
+
+## Requested result
+Embed an ordered `build-inputs` compiler chain in generated source, Grid images, WebAssembly modules, and native executables, and extract it without receipts or CAS access.
+
+## Acceptance
+- `BuildInputs` contains ordered `CompileStep` values; each step contains sorted unique source CIDs and one compiler CID.
+- Every supported new compiler output embeds the complete known chain in its own bytes.
+- `ExtractBuildInputs` reads only artifact bytes and never accepts a receipt or store.
+- WebAssembly uses a `grid.build-inputs` custom section, native executables use a deterministic trailer, generated text uses a deterministic trailing comment, and Gridasm CARv2 images contain the typed record.
+- Missing or malformed embedded records fail extraction but do not change ordinary loading or execution of older artifacts.
+- Focused extraction tests, the normal validation suite, and applicable container workflows pass.
+
+## Graph
+- Name: embed_build_inputs_in_compiler_outputs
+- Kind: task
+- URL: ../docs/architecture.md#compiler-and-disassembler
+
+## Prerequisites
+None.
+
+## Source evidence
+- Repository owner's correction that the executable itself must contain its source and compiler CIDs
+- Repository owner's choice of a full compiler chain named `build-inputs`
+- Repository owner's rejection of receipt-based substitution and automatic CAS resolution
+
+## Details
+The embedded CIDs are inspectable claims. Resolving or rehashing referenced source and compiler blocks is separate work and is not performed by extraction or ordinary execution.

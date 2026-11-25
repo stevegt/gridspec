@@ -128,6 +128,23 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 	if err != nil {
 		return NodeBuildResult{}, err
 	}
+	// The generated node source records the complete semantic request under the
+	// node compiler document before its CID is assigned. The executable later
+	// extends this same chain with the generated source as its direct input.
+	sources := []cid.Cid{
+		request.Program, request.ISA, request.Subject, request.Implementation, request.Libgrid,
+	}
+	if request.ServiceModule.Defined() {
+		sources = append(sources, request.ServiceModule)
+	}
+	inputs, err := appendCompileStep(BuildInputs{}, sources, protocols.Compiler)
+	if err != nil {
+		return NodeBuildResult{}, err
+	}
+	source, err = embedBuildInputsText(source, "//", inputs)
+	if err != nil {
+		return NodeBuildResult{}, err
+	}
 	entries, err := mapGoNodeSource(source, libgrid)
 	if err != nil {
 		return NodeBuildResult{}, err
@@ -144,6 +161,14 @@ func CompileGoNode(ctx context.Context, store Store, request NodeGoBuildRequest)
 		return NodeBuildResult{}, err
 	}
 	executable, err := buildGeneratedGoNode(ctx, source, request.RepositoryRoot)
+	if err != nil {
+		return NodeBuildResult{}, err
+	}
+	inputs, err = appendCompileStep(inputs, []cid.Cid{sourceCID}, protocols.Compiler)
+	if err != nil {
+		return NodeBuildResult{}, err
+	}
+	executable, err = embedBuildInputsTrailer(executable, inputs)
 	if err != nil {
 		return NodeBuildResult{}, err
 	}

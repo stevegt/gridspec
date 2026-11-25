@@ -57,6 +57,17 @@ func AssembleWithProgram(ctx context.Context, store Store, assembler cid.Cid, so
 	if err := validateAssemblyResultClosure(ctx, store, result); err != nil {
 		return AssemblyResult{}, machineError(ErrorInvalidProgram, assembler, "assembler result: %v", err)
 	}
+	// The host knows the exact source bytes supplied to the content-addressed
+	// assembler program. Record those two identities on the detached result so
+	// CARv2 packaging can embed them without changing the program image itself.
+	sourceCID, err := gridwire.RawCID(source)
+	if err != nil {
+		return AssemblyResult{}, err
+	}
+	result.BuildInputs, err = appendCompileStep(BuildInputs{}, []cid.Cid{sourceCID}, assembler)
+	if err != nil {
+		return AssemblyResult{}, err
+	}
 	return result, nil
 }
 

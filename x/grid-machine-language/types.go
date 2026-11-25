@@ -150,11 +150,14 @@ type AssemblyBlock struct {
 }
 
 // AssemblyResult separates generated blocks from pre-existing dependencies.
-// Both sets are strictly sorted by complete CID bytes, unique, and disjoint.
+// Both block sets are strictly sorted by complete CID bytes, unique, and
+// disjoint. BuildInputs records the optional ordered compiler chain that an
+// assembly CARv2 writer embeds beside the program image.
 type AssemblyResult struct {
-	Image    Image
-	Blocks   []AssemblyBlock
-	Required []cid.Cid
+	Image       Image
+	Blocks      []AssemblyBlock
+	Required    []cid.Cid
+	BuildInputs BuildInputs
 }
 
 // RunRequest executes a loaded program without granting an external-effect

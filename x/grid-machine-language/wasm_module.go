@@ -354,6 +354,25 @@ func AssembleWASMModule(ctx context.Context, base Store, request WASMModuleBuild
 	if err != nil {
 		return WASMModuleBuildResult{}, err
 	}
+	// Preserve the source compiler history when it is present, then append the
+	// exact WAT source and pinned assembler used for this binary module. Older
+	// source artifacts without an embedded record remain valid inputs and start
+	// a new chain at this assembly step.
+	inputs, err := ExtractBuildInputs(source)
+	if err != nil && !errors.Is(err, errBuildInputsMissing) {
+		return WASMModuleBuildResult{}, err
+	}
+	if errors.Is(err, errBuildInputsMissing) {
+		inputs = BuildInputs{}
+	}
+	inputs, err = appendCompileStep(inputs, []cid.Cid{selection.Source}, protocols.Assembler)
+	if err != nil {
+		return WASMModuleBuildResult{}, err
+	}
+	moduleBytes, err = embedBuildInputsWASM(moduleBytes, inputs)
+	if err != nil {
+		return WASMModuleBuildResult{}, err
+	}
 	if err := validateWASMModule(ctx, moduleBytes, selection.Kind); err != nil {
 		return WASMModuleBuildResult{}, err
 	}

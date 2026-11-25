@@ -83,6 +83,14 @@ func validateAssemblyResult(result AssemblyResult) error {
 	if !result.Image.Descriptor.Defined() {
 		return fmt.Errorf("assembly result descriptor is required")
 	}
+	// An empty record preserves compatibility with stage-zero and older
+	// in-memory assembly results. When present, the record must already be in
+	// the canonical form that the CAR writer will embed as a typed root.
+	if len(result.BuildInputs.Steps) > 0 {
+		if err := validateBuildInputs(result.BuildInputs); err != nil {
+			return err
+		}
+	}
 	generated := make(map[string]struct{}, len(result.Blocks))
 	var previous []byte
 	for index, block := range result.Blocks {

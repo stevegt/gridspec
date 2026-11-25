@@ -60,6 +60,18 @@ func TestCompileNodeBuildsDetachedCompleteGoRole(t *testing.T) {
 		bytes.Contains(mainSource, []byte("LauncherDir")) {
 		t.Fatal("complete node still compiles or launches a reducer from an ambient repository")
 	}
+	sourceInputs, err := ExtractBuildInputs(mainSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := LoadNodeCompilationPlan(ctx, fixture.source, first.Plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sourceInputs.Steps) != 1 || !sourceInputs.Steps[0].Compiler.Equals(plan.Compiler) ||
+		len(sourceInputs.Steps[0].Sources) != 1 || !sourceInputs.Steps[0].Sources[0].Equals(first.Plan) {
+		t.Fatalf("complete-node source build inputs = %#v", sourceInputs)
+	}
 	adapter := nodeBundleFileData(t, ctx, fixture.source, source, generatedRoleAdapterPath)
 	if !bytes.Contains(adapter, []byte("compiledRoleReducer")) {
 		t.Fatal("complete role node omits its statically linked role adapter")
@@ -71,6 +83,17 @@ func TestCompileNodeBuildsDetachedCompleteGoRole(t *testing.T) {
 	executable, err := LoadNodeFileBundle(ctx, fixture.source, first.ExecutableBundle)
 	if err != nil {
 		t.Fatal(err)
+	}
+	executableBytes := nodeBundleFileData(t, ctx, fixture.source, executable, executable.Entry)
+	executableInputs, err := ExtractBuildInputs(executableBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(executableInputs.Steps) != 2 ||
+		!executableInputs.Steps[1].Compiler.Equals(toolchain) ||
+		len(executableInputs.Steps[1].Sources) != 1 ||
+		!executableInputs.Steps[1].Sources[0].Equals(first.SourceBundle) {
+		t.Fatalf("complete-node executable build inputs = %#v", executableInputs)
 	}
 	directory := t.TempDir()
 	if err := executable.Materialize(ctx, fixture.source, directory); err != nil {
@@ -128,6 +151,20 @@ func TestCompileNodeBuildsWASIP1CompleteRole(t *testing.T) {
 	module := nodeBundleFileData(t, ctx, fixture.source, executable, generatedNodeWASMPath)
 	if len(module) < 4 || !bytes.Equal(module[:4], []byte{0x00, 0x61, 0x73, 0x6d}) {
 		t.Fatal("WASI executable bundle omits a WebAssembly module")
+	}
+	moduleInputs, err := ExtractBuildInputs(module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostInputs, err := ExtractBuildInputs(nodeBundleFileData(t, ctx, fixture.source, executable, executable.Entry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, inputs := range map[string]BuildInputs{"WASI module": moduleInputs, "native host": hostInputs} {
+		if len(inputs.Steps) != 2 || !inputs.Steps[1].Compiler.Equals(toolchain) ||
+			len(inputs.Steps[1].Sources) != 1 || !inputs.Steps[1].Sources[0].Equals(result.SourceBundle) {
+			t.Fatalf("%s build inputs = %#v", name, inputs)
+		}
 	}
 	directory := t.TempDir()
 	if err := executable.Materialize(ctx, fixture.source, directory); err != nil {

@@ -25,8 +25,10 @@ Source: DI-gihaf
 
 ## Preserve Provenance And Composition
 
-1. Make every compiled result identify the CID of its source and the CID of its
-   compiler through the accepted result encoding.
+1. Make every compiled result embed the accepted ordered `build-inputs` chain
+   in its own bytes. Each step names its sorted unique source CIDs and one
+   compiler CID. Extraction accepts only artifact bytes; a receipt or store
+   cannot substitute for the embedded record.
 2. Keep components small enough to test independently. Give each boundary an
    accepted version or content identity and state its inputs, outputs, failure
    behavior, and compatibility rules.
@@ -43,9 +45,10 @@ Source: DI-gihaf
 1. Run the deterministic compiler and validator path selected by the governing
    work. The retained build must not depend on an LLM, network response,
    wall-clock value, uncontrolled randomness, or unpinned dependency lookup.
-2. Resolve source and compiler CIDs through the selected CAS interface, read the
-   complete bytes, recompute their CIDs, and reject missing, corrupt,
-   substituted, or incompatible blocks before accepting the compiled result.
+2. Extract and validate the embedded `build-inputs` structure directly from the
+   compiled bytes. Do not fetch, resolve, or rehash its named blocks unless the
+   governing task separately requests that operation; ordinary loading and
+   execution do not depend on external provenance blocks being available.
 3. Validate each component independently, then run integration or differential
    checks that prove the selected components compose into the intended complete
    behavior. Compare the reference interpreter, generated backends, or retained

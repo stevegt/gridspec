@@ -958,8 +958,10 @@ above without changing any v0 or v1 identity:
   universal price or currency.
 - Each agent owns a separate predecessor-linked signed history and an atomic
   local head pointer. No global accepted run head is introduced.
-- Exact one-root CARv2 files move verified closures between isolated stores.
-  CARv2 packages blocks; it does not define program or ISA semantics.
+- Exact one-root transfer CARv2 files move verified closures between isolated
+  stores. New Gridasm assembly CARv2 files add the typed `build-inputs` record
+  as a second root. CARv2 packages blocks; it does not define program or ISA
+  semantics.
 - The process test terminates every activation, restarts the next role from
   disk, and completes the same run through a manufacturing rework, competing
   quotes, an unknown delivery result, a carrier status check, and settlement.
@@ -1142,6 +1144,29 @@ image is checked not to contain `wat2wasm`, `clang`, or `wasm-ld`. The older
 freestanding-C-to-WebAssembly path remains available for compatibility tests
 and the explicit `wasm32-c` command selection, but it is not assigned to the
 manufacturer or factory.
+
+### Embedded build inputs
+
+Compiler output now carries an ordered `build-inputs` chain in its own bytes.
+Each step names the sorted unique CIDs of the direct sources for that step and
+the CID of the compiler that produced the next output. Later compilers retain
+the known earlier steps and append their own step.
+
+The representation follows the output format:
+
+- generated JavaScript, C, Go, Rust, and WAT use a trailing language comment;
+- WebAssembly binaries use the `grid.build-inputs` custom section;
+- native executables use a deterministic length-delimited trailer; and
+- a packaged Gridasm image uses a typed second root in its CARv2 file while the
+  program descriptor remains the first root.
+
+`ExtractBuildInputs` receives artifact bytes and nothing else. It validates and
+returns the embedded record without fetching the named blocks, resolving a
+CAS, or rehashing external content. This mechanism neither creates nor consumes
+a build receipt, and ordinary loading or execution of older artifacts remains
+independent of it. Availability or independent verification of a named source
+or compiler block is separate future work unless a caller explicitly performs
+it.
 
 ### Unresolved Decisions
 

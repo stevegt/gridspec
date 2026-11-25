@@ -1,0 +1,13 @@
+{
+  "format": "grid-wasm-module-export/v1",
+  "source_artifact": "bagtsaeraj3dc6dxm2jv7tg65q6xcxrpyw42bdia5kqjbt3rw2qzixb3a3odq",
+  "source_receipt": "bagtsaerar5tr4dq5ll32btgoucxzvh53t6pbvrjolswnjas7v62mdekfik7q",
+  "wat_source": "bafkreiffe6uvfegsozcy4eay7vfukr2h5yp2ez2qrqt76ipszqvz3uudky",
+  "artifact": "bagtsaerawe2hwfbtrspqy2wqz34yycyojlrcnm6zm3rzcbahsqnvny6qjyeq",
+  "receipt": "bagtsaerapfx7plhcteqnohvjhuzg4nnygyolef6ltjrcdbzwtzhlezhambyq",
+  "assembler": "bafkreihvmh3q5dtfjyqrfmcg5mtx3niozphtjyihcwxd5nxd5ssf2d7tyq",
+  "target": "bafkreienrqy6xf6hfviyvizruiya7gfm3ackvdszbplwu2uavd7ltmsgqi",
+  "abi": "bafkreihjjee25vhnnynbfm55ffef2ejrpe4mu5umbdoei3cyzi5v4g72oe",
+  "module": "bafkreiab7tazsmqqaaqqcgwrdn4zgqr5ls7xsklqdddivg6wzoqbfedmhy",
+  "conformance": "bafkreid7oxtvdi74vwltuqokyw6jb3h7fgjbz633mkp4b4bkpm3nhrbk24"
+}

@@ -147,10 +147,14 @@ func ImportTransferCARv2(ctx context.Context, path string, destination Store) (T
 	if path == "" || destination == nil {
 		return TransferBundle{}, fmt.Errorf("CAR path and destination are required")
 	}
-	root, entries, err := inspectAssemblyCAR(ctx, path)
+	roots, entries, err := inspectAssemblyCAR(ctx, path)
 	if err != nil {
 		return TransferBundle{}, err
 	}
+	if len(roots) != 1 {
+		return TransferBundle{}, fmt.Errorf("transfer CARv2 must have exactly one root")
+	}
+	root := roots[0]
 	bundle := TransferBundle{Root: root, Blocks: entries}
 	if err := validateTransferBundle(bundle); err != nil {
 		return TransferBundle{}, err
@@ -166,10 +170,14 @@ func VerifyTransferCARv2(ctx context.Context, path string, expected TransferBund
 	if err := validateTransferBundle(expected); err != nil {
 		return err
 	}
-	root, entries, err := inspectAssemblyCAR(ctx, path)
+	roots, entries, err := inspectAssemblyCAR(ctx, path)
 	if err != nil {
 		return err
 	}
+	if len(roots) != 1 {
+		return fmt.Errorf("transfer CARv2 must have exactly one root")
+	}
+	root := roots[0]
 	if !root.Equals(expected.Root) || !sameAssemblyBlocks(entries, expected.Blocks) {
 		return fmt.Errorf("CARv2 root or exact transfer block set differs")
 	}

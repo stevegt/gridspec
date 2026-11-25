@@ -131,3 +131,43 @@ Use one WebAssembly engine to compose application and kernel components as the p
 Permanent abandonment reason: Superseded by the approved Grid-native message ABI plan; WIT remains an optional generated adapter rather than semantic authority.
 
 Approval evidence: Repository owner on 2026-11-08 approved Revised Plan v3 and requested implementation.
+
+# 1794690183306933487 — Preserve provenance and compositional CAS
+
+## Actor
+specdot
+
+## Purpose
+Keep compilation reproducible, system construction understandable, and storage replaceable without making a future CAS migration a prerequisite for useful Grid programs.
+
+## Requested result
+Make source and compiler identity part of every compile result, compose larger Grid systems from small independently tested components, and use the existing local rudimentary CAS while promises and reference sets control retention, garbage collection, and later storage migration.
+
+## Acceptance
+- Every compile output includes the CID of its exact source and the CID of its exact compiler.
+- Loading or verifying a compile output resolves both CIDs, verifies their bytes, and rejects missing, corrupt, or substituted source and compiler blocks.
+- Complex systems are assembled from small components with narrow versioned boundaries, focused tests, and explicit composition receipts rather than one monolithic compiler or runtime.
+- Integration tests prove that the independently tested components compose into the intended complete behavior.
+- The first implementation builds on the existing local rudimentary CAS instead of requiring a replacement CAS.
+- Retention promises and explicit reference sets identify the blocks that must remain available; garbage collection cannot remove promised or reachable blocks.
+- Migration to a later CAS preserves canonical bytes and CIDs, verifies the complete selected reference sets, and records enough evidence to distinguish a complete migration from a partial copy.
+- Documentation states which retention and migration properties are currently implemented, which are promises made by providers, and which remain future work.
+- Focused provenance, composition, retention, garbage-collection, and migration tests plus the normal repository validation suite pass.
+
+## Graph
+- Name: preserve_provenance_and_compositional_cas
+- Kind: task
+- URL: ../docs/architecture.md#cas-materialization-boundary
+
+## Prerequisites
+None.
+
+## Source evidence
+- Repository owner's 2026-11-14 direction that every compile output name its source and compiler CIDs, complex systems use small tested components, and local CAS evolve through promise- and reference-set-guided retention and migration
+
+## Details
+Treat the local CAS as a useful first storage implementation, not as disposable scaffolding and not as the final universal store. Content identity stays stable across providers. Promises describe who undertakes to retain or serve blocks; reference sets describe the exact closures those promises cover. Later garbage collection and migration must consume those explicit records rather than infer importance from incidental local access.
+
+Permanent abandonment reason: Superseded by separate build-input, composition, retention, and migration tasks
+
+Approval evidence: Repository owner approved the split in the Embed Build Inputs in Executables plan and requested implementation on 2026-11-25
