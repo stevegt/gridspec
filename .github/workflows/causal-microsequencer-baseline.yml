@@ -34,6 +34,8 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestPluralExactISAReferenceExecutor$' -count=1 -v
       - name: Run distinct stack and register ISA checks
         run: go test ./x/grid-machine-language -run '^TestStackAndRegisterISAReferenceExecutor$' -count=1 -v
+      - name: Run durable manufacturing ISA checks
+        run: go test ./x/grid-machine-language -run '^TestManufacturingISAReferenceExecutor$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet

@@ -75,3 +75,46 @@ networked cross-ISA execution. The full set of opcodes is not committed by a
 new ISA manifest; each selected program commits to the opcodes it uses.
 No new target compiler, artifact format, retention or migration policy is
 introduced. CI must pass before qualification is claimed.
+
+## Arithmetic qualification
+
+Run 47712751634 passed the plural coordinator test, stack/register test,
+repository-wide Go tests and Go vet, and eleven-node autonomous container
+baseline (120.60 seconds). Both arithmetic input pairs returned the expected
+results. Exact observed coordinator CIDs:
+
+- Stack: bagtsaeradyj2e4s3lyg2q3ri45y32t5kniv3cnxoixgvy5kg5cgihsnr26fa
+- Register: bagtsaerayncwqyuw3lmaw4uz6v4klj3cnuknmkcwezbdvj2ntvotpdukflkq
+
+## Manufacturing reference-executor fixture
+
+TestManufacturingISAReferenceExecutor selects another exact coordinator and
+five portable application opcode definitions: manufacture, assess, inspect,
+accept and reconcile. A manufacturing request persists as a signed local
+transition plus continuation. Each activation opens the disk store anew.
+The test uses simulated clock values spanning seven days, not seven days of
+wall-clock execution. No process termination or real provider is claimed.
+
+A simulated provider signs the reply under a run- and protocol-scoped
+capability. A portable predicate checks both success status and the exact
+expected observation payload before requesting inspection. A distinct
+inspector signs its observation; success is reported only if that exact
+inspection evidence also satisfies the predicate. A wrong payload yields a
+distinct non-acceptance result. Unknown manufacturing status issues a
+reconciliation request rather than manufacturing again. Unsigned, wrong
+signer and replayed replies must leave the accepted head unchanged.
+
+The evidence payloads and expected CIDs are intentionally synthetic, not a
+production inspection protocol. The test harness supplies simulated provider
+replies and capability grants, so this is a host-driven reference-executor
+fixture with disk reopen, not an autonomous network test or a claim of
+exactly-once physical manufacture. The provider is assumed to implement
+reconciliation without repeating the physical effect. No new protocol,
+compiler, retention guarantee or CAS migration is introduced. V2 still has
+one pending request per local timeline. The future micro-ISA must separate
+retirement of the abstract instruction from suspension of its implementation
+without relying on the fixed v2 request/continue/halt host actions.
+
+CI must pass before manufacturing qualification is claimed. Concurrent
+multi-ISA network execution, horizontal microinstructions and general
+programmable retirement remain open.
