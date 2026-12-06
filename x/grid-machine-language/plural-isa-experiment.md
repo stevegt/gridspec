@@ -22,7 +22,7 @@ halt-only coordinator). It also rejects mixed-ISA opcodes and a coordinator
 without the required protocol-family commitment.
 
 Evidence: TestPluralExactISAReferenceExecutor; existing pinned v2 conformance
-vectors; ordinary repository validation; existing autonomous Go-node/Go-reducer
+vectors; repository-wide Go tests and Go vet; existing autonomous Go-node/Go-reducer
 container test. CI results must be inspected before claiming qualification.
 This is not a test of independently networked plural ISAs.
 
@@ -32,9 +32,46 @@ only the existing selected program closure and verifies every block through
 the recipient loader. It does not establish a production CAS migration or
 retention guarantee.
 
-Remaining under the open micro-ISA decision: distinct stack and register
-machines with equivalent arithmetic, a manufacturing ISA with durable
-observations, simultaneous autonomous networked execution across ISA
+Remaining under the open micro-ISA decision: qualification of the stack and
+register fixtures below, a manufacturing ISA with durable observations,
+simultaneous autonomous networked execution across ISA
 boundaries, and the promise-native control word, causal sequencing and
 programmable retirement semantics. An incompatible future machine must
 receive a new identity and protocol boundary; do not redefine frozen v2.
+
+## Owner-approved CI scope (2026-12-06)
+
+Run 47710604287 passed the existing eleven-node autonomous container test,
+the plural reference-executor test, all packages' Go tests, and Go vet.
+The original root specification-management CLI failed with "repository is
+not initialized" because the runner has no accepted GridSpec project state.
+Its conformance command was not reached. The owner approved limiting this VM
+experiment to the repository-wide Go checks, exact Grid machine vectors,
+focused tests and autonomous network baseline. This is a deliberate exception
+to the ordinary semantic vet/conform requirement in AGENTS.md for this
+experimental branch only. No legacy code or acceptance rule on main changes;
+no empty project is created as substitute authority.
+
+## Stack and register reference-executor fixtures
+
+The same frozen v1 executor hosts two experimental v2 coordinator identities.
+Each checks an explicit application mode in state and allows continue/halt.
+The stack fixture has typed push, add and halt instructions; its operand
+stack persists between application instructions. The register fixture has
+typed mov-r1, mov-r2, add-r3 and halt instructions; its three fixed named
+registers persist as state bindings, and its operand stack is empty after
+every instruction. Fixed register opcodes deliberately avoid inventing a
+dynamic register-addressing ABI. Both use ordinary gridasm/v2 linked source,
+exact imported opcode CIDs, and portable integer addition, not host Go
+arithmetic or an opcode-name switch.
+
+TestStackAndRegisterISAReferenceExecutor exercises two input pairs, observes
+each application's intermediate stack/register state, checks equivalent
+results and deterministic image round trips, and requires a wrong-mode
+activation to fail. The coordinator and opcode bodies are executable images
+using existing v2 assembly and v1 primitives. They are fixtures, not a new
+general ISA-definition format, a proof of arbitrary ISA conformance, or
+networked cross-ISA execution. The full set of opcodes is not committed by a
+new ISA manifest; each selected program commits to the opcodes it uses.
+No new target compiler, artifact format, retention or migration policy is
+introduced. CI must pass before qualification is claimed.
