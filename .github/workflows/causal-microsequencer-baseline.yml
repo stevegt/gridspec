@@ -30,18 +30,18 @@ jobs:
           nproc
           free -h
           df -h .
-      - name: Run existing autonomous network baseline
-        run: sh ./scripts/test-autonomous-node-containers
-        env:
-          GRID_AUTONOMOUS_MODE: go-nodes-go-reducers
       - name: Run focused plural ISA reference executor checks
         run: go test ./x/grid-machine-language -run '^TestPluralExactISAReferenceExecutor$' -count=1 -v
       - name: Run distinct stack and register ISA checks
-        run: go test ./x/grid-machine-language -run '^TestStackAndRegisterISAReferenceExecutor -count=1 -v
+        run: go test ./x/grid-machine-language -run '^TestStackAndRegisterISAReferenceExecutor$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet
         run: go vet ./...
+      - name: Run existing autonomous network baseline
+        run: sh ./scripts/test-autonomous-node-containers
+        env:
+          GRID_AUTONOMOUS_MODE: go-nodes-go-reducers
       # The original spec-language CLI requires an initialized, signed
       # project outside the source checkout. Owner approved excluding its
       # semantic vet and conform commands from this VM experiment.
