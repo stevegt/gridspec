@@ -36,6 +36,8 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestStackAndRegisterISAReferenceExecutor$' -count=1 -v
       - name: Run durable manufacturing ISA checks
         run: go test ./x/grid-machine-language -run '^TestManufacturingISAReferenceExecutor$' -count=1 -v
+      - name: Run horizontal microinstruction frontier checks
+        run: go test ./x/grid-machine-language -run '^TestHorizontalMicroinstructionFrontier$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet

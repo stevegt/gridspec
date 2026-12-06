@@ -159,3 +159,12 @@ recovery; the separate eleven-node generated baseline still tests restarts.
 It proves only the stated synthetic cross-ISA interaction if CI passes.
 Concurrent outstanding instructions, the promise-native micro-ISA and
 general programmable retirement remain open.
+
+## Network qualification
+
+Run 47716884890 passed all required checks including
+TestAutonomousPluralISAReferenceNodes (2.42 seconds). The three processes
+exited successfully; post-run checks verified their exact ISA identities,
+signed local histories and causal network data flow. The separate eleven-node
+generated baseline passed in 140.55 seconds. The next bounded experiment
+is documented in [horizontal-experiment.md](horizontal-experiment.md).
