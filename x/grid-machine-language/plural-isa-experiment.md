@@ -118,3 +118,44 @@ without relying on the fixed v2 request/continue/halt host actions.
 CI must pass before manufacturing qualification is claimed. Concurrent
 multi-ISA network execution, horizontal microinstructions and general
 programmable retirement remain open.
+
+## Manufacturing qualification
+
+Run 47715332754 passed the four manufacturing subtests (0.86 seconds),
+all previous focused tests, repository-wide Go tests and Go vet, and the
+eleven-node autonomous container baseline (86.08 seconds). The observed
+manufacturing coordinator CID was
+bagtsaera44tlgpog5yx7oqz4tcvla4go7rbxzd4zgzu4lmnsriob6lv6r25q.
+
+## Autonomous plural-ISA reference-node experiment
+
+TestAutonomousPluralISAReferenceNodes launches three independent Go reference
+executor test processes on one Docker network, each with its own writable
+store, local run and random Ed25519 signing key. Only that node's key file
+is mounted read-only with mode 0600; no private bytes are supplied in
+environment variables, common mounts or logs. The host Docker administrator
+is still trusted. The temporary fixture is not uploaded as an artifact.
+
+The three coordinator identities are exactly those from the qualified local
+fixtures. New application programs use these coordinators. The manufacturing
+node requests a synthetic job from the stack provider, evaluates the sum
+of 10 and 20, then requests inspection of the returned value from the
+register provider, whose portable code computes the residual against 30.
+The final portable predicate accepts only zero. No run changes ISA.
+
+Nodes exchange existing grid-peer/v1 frames carrying signed node messages
+and CAS bundles. Each provider verifies the caller's signed pending
+transition and run binding, issues a scoped capability, checks the invocation,
+executes its own program and signs its evidence. The host only launches,
+observes and verifies. Post-run verification checks all three exact ISA
+identities, signed local heads, input and output state and both incoming
+replies consumed by the manufacturing timeline.
+
+This is a handwritten Go reference-executor transport fixture, not generated
+libgrid nodes, heterogeneous complete agents, a new production artifact, or
+actual manufacture. The provider's Go adapter extracts the result but does
+not compute arithmetic. It handles one request and has no retry or restart
+recovery; the separate eleven-node generated baseline still tests restarts.
+It proves only the stated synthetic cross-ISA interaction if CI passes.
+Concurrent outstanding instructions, the promise-native micro-ISA and
+general programmable retirement remain open.

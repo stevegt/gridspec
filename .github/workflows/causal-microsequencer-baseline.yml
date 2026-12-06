@@ -44,6 +44,10 @@ jobs:
         run: sh ./scripts/test-autonomous-node-containers
         env:
           GRID_AUTONOMOUS_MODE: go-nodes-go-reducers
+      - name: Run autonomous plural ISA reference nodes on Docker network
+        run: go test ./x/grid-machine-language -run '^TestAutonomousPluralISAReferenceNodes$' -count=1 -v -timeout=5m
+        env:
+          GRID_PLURAL_ISA_CONTAINER_IMAGE: gridspec-autonomous-nodes:test
       # The original spec-language CLI requires an initialized, signed
       # project outside the source checkout. Owner approved excluding its
       # semantic vet and conform commands from this VM experiment.
