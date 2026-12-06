@@ -34,3 +34,7 @@ jobs:
         run: sh ./scripts/test-autonomous-node-containers
         env:
           GRID_AUTONOMOUS_MODE: go-nodes-go-reducers
+      - name: Run focused plural ISA reference executor checks
+        run: go test ./x/grid-machine-language -run '^TestPluralExactISAReferenceExecutor$' -count=1 -v
+      - name: Run ordinary repository validation
+        run: make test vet conform

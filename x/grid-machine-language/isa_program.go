@@ -5,18 +5,11 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"sync"
 
 	"github.com/ipfs/go-cid"
 
-	"github.com/promisegrid/gridspec/cas"
 	"github.com/promisegrid/gridspec/gridwire"
 )
-
-var expectedISAIdentity = sync.OnceValues(func() (cid.Cid, error) {
-	builtins, err := BootstrapISA(context.Background(), cas.NewMemory())
-	return builtins.ISA, err
-})
 
 // AssembleISAProgram materializes one predecessor-linked program targeting an
 // exact executable ISA descriptor.
@@ -31,10 +24,10 @@ func AssembleISAProgram(ctx context.Context, store Store, assembly ISAAssembly) 
 	if !assembly.ISA.Defined() {
 		assembly.ISA = builtins.ISA
 	}
-	if !assembly.ISA.Equals(builtins.ISA) {
-		return ISAImage{}, machineError(ErrorUnsupportedProfile, assembly.ISA, "unsupported ISA")
+	if err := validateISACoordinator(ctx, store, assembly.ISA, builtins.Protocols, builtins.Kernel.Protocols); err != nil {
+		return ISAImage{}, err
 	}
-	assembly, err = materializeISASource(ctx, store, builtins, assembly)
+	assembly, err = materializeISASource(ctx, store, assembly)
 	if err != nil {
 		return ISAImage{}, err
 	}
@@ -160,7 +153,7 @@ func AssembleISAProgram(ctx context.Context, store Store, assembly ISAAssembly) 
 	}, nil
 }
 
-func materializeISASource(ctx context.Context, store Store, builtins ISABuiltins, assembly ISAAssembly) (ISAAssembly, error) {
+func materializeISASource(ctx context.Context, store Store, assembly ISAAssembly) (ISAAssembly, error) {
 	if assembly.Source == nil {
 		return assembly, nil
 	}
@@ -225,7 +218,7 @@ func materializeISASource(ctx context.Context, store Store, builtins ISABuiltins
 			instructions[index] = Instruction{Opcode: instruction.Opcode, Operands: instruction.Operands}
 		}
 		opcode, err := BuildISAOpcode(
-			ctx, store, builtins.ISA, declaration.Name, role, declaration.OperandTypes,
+			ctx, store, assembly.ISA, declaration.Name, role, declaration.OperandTypes,
 			instructions, declaration.Labels,
 		)
 		if err != nil {
@@ -284,6 +277,36 @@ func validateISAOperands(opcode ISAOpcode, operands []Value) error {
 	return nil
 }
 
+// validateISACoordinator checks the shared v2 wire and action boundary, not
+// the application-specific meaning of an ISA. Selection of a coordinator CID
+// is explicit; loading it grants no authority or qualification of its policy.
+func validateISACoordinator(ctx context.Context, store Store, isa cid.Cid, protocols ISAProtocols, kernel Protocols) error {
+	coordinator, err := Load(ctx, store, isa)
+	if err != nil {
+		return machineError(ErrorUnsupportedProfile, isa, "load ISA coordinator: %v", err)
+	}
+	if !coordinator.protocols.Profile.Equals(kernel.Profile) {
+		return machineError(ErrorUnsupportedProfile, isa, "ISA coordinator does not run on frozen v1")
+	}
+	family, err := getValueForProfile(ctx, store, kernel, coordinator.descriptor.StaticData)
+	if err != nil || family.Kind != ValueList || len(family.List) != len(isaProtocolPaths) {
+		return machineError(ErrorUnsupportedProfile, isa, "ISA coordinator does not commit to the v2 protocol family")
+	}
+	expected := make([]cid.Cid, len(isaProtocolPaths))
+	for i := range expected {
+		expected[i] = isaProtocolCIDAt(protocols, i)
+	}
+	sort.Slice(expected, func(i, j int) bool {
+		return bytes.Compare(expected[i].Bytes(), expected[j].Bytes()) < 0
+	})
+	for i, value := range family.List {
+		if value.Kind != ValueCID || !value.CID.Equals(expected[i]) {
+			return machineError(ErrorUnsupportedProfile, isa, "ISA coordinator protocol family differs from v2")
+		}
+	}
+	return nil
+}
+
 func loadISAProgram(ctx context.Context, store Store, descriptorCID cid.Cid) (*ISAMachine, error) {
 	if store == nil || !descriptorCID.Defined() {
 		return nil, machineError(ErrorInvalidProgram, descriptorCID, "store and descriptor are required")
@@ -309,19 +332,8 @@ func loadISAProgram(ctx context.Context, store Store, descriptorCID cid.Cid) (*I
 	if err != nil {
 		return nil, err
 	}
-	expected, err := expectedISAIdentity()
-	if err != nil {
+	if err := validateISACoordinator(ctx, store, descriptor.ISA, protocols, kernelProtocols); err != nil {
 		return nil, err
-	}
-	if !descriptor.ISA.Equals(expected) {
-		return nil, machineError(ErrorUnsupportedProfile, descriptor.ISA, "program targets another Grid ISA")
-	}
-	coordinator, err := Load(ctx, store, descriptor.ISA)
-	if err != nil {
-		return nil, machineError(ErrorUnsupportedProfile, descriptor.ISA, "load ISA coordinator: %v", err)
-	}
-	if !coordinator.protocols.Profile.Equals(kernelProtocols.Profile) {
-		return nil, machineError(ErrorUnsupportedProfile, descriptor.ISA, "ISA coordinator does not run on frozen v1")
 	}
 
 	instructions := make(map[string]isaProgramInstruction)
