@@ -1,0 +1,36 @@
+name: Causal microsequencer baseline
+
+on:
+  push:
+    branches:
+      - experiment/causal-microsequencer
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: Autonomous Go nodes with Go reducers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact experiment commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install repository Go toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Report runner resources
+        run: |
+          go version
+          docker version
+          nproc
+          free -h
+          df -h .
+      - name: Run existing autonomous network baseline
+        run: sh ./scripts/test-autonomous-node-containers
+        env:
+          GRID_AUTONOMOUS_MODE: go-nodes-go-reducers
