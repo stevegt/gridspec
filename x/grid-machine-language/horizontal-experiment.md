@@ -73,3 +73,49 @@ requests. Keep the accepted v2 protocol identities intact. Full ordinary
 Go tests, vet, focused checks and both network baselines remain required
 under the previously approved experiment scope. Do not claim qualification
 until CI passes.
+
+## Qualification of the bounded frontier
+
+Run 47717953100 passed the horizontal fixture and all regression checks,
+including both network baselines. This qualifies only the test-only
+representation and portable predicates described above.
+
+## Atomic local acceptance experiment
+
+TestHorizontalAtomicAcceptance adds an independent experimental journal,
+using the same canonical Value encoding, signatures, reducer and native
+DirectoryStore advisory lock. The local owner public-key CID, definition
+CID and initial frontier CID are explicit trusted configuration. They are
+not selected by the remote provider or by whichever message arrives first.
+
+An acceptance commits to the owner, definition, previous acceptance
+signature CID (or null), prior frontier, signed observation and resulting
+frontier. The owner signs the exact object. Before installing a candidate,
+the journal verifies the signature and owner, checks predecessor identity
+against the current head, and replays the complete bounded history from
+the configured initial frontier using the portable predicate. A valid
+signature alone cannot make a false reduction valid. No-op reductions
+cannot append an acceptance. Both histories and frontier blocks are
+immutable; the separate horizontal-head file is a local selection pointer.
+
+Native advisory locking serializes compare-and-swap against the expected
+head, with a synchronized temporary file, atomic rename and directory
+sync. The existing v2 accepted-head file is untouched. Two competing
+candidates can be proposed against the same frontier, but exactly one is
+accepted. The stale candidate must be reconsidered against the winner.
+Both legal arrival histories lead to the same final ALL frontier but
+distinct signed acceptance CIDs.
+
+The test checks unauthorized signer, forged owner-signed reduction,
+incorrect predecessor, racing separate store handles, stale retry,
+reopening and replay, duplicate rejection and v2 pointer isolation.
+It does not prove process-kill or power-loss recovery, cross-process
+testing, filesystem rollback resistance, general checkpointing, key
+delegation, outbox atomicity, cancellation or retention promises. The
+native lock is reused but the race is between goroutines with separate
+handles. It is a two-slot test-only journal, not a new frozen protocol,
+production persistence API or compiled artifact. Root configuration and
+local filesystem remain trusted. Replaying the bounded chain also
+revalidates the observations; a malicious owner who controls the root
+configuration can select a different history. No global consensus is
+implied. Concurrent network dispatch remains a separate experiment.
