@@ -235,7 +235,6 @@ func TestCausalRestartNetwork(t *testing.T){
 func TestCausalRestartProcess(t *testing.T){
 	name:=os.Getenv("GRID_CAUSAL_RESTART_NODE")
 	if name==""{t.Skip("container-only entry point")}
-	ctx:=context.Background()
 	decode:=func(name string)[]byte{
 		t.Helper();b,err:=base64.StdEncoding.DecodeString(os.Getenv(name));if err!=nil{t.Fatal(err)};return b
 	}

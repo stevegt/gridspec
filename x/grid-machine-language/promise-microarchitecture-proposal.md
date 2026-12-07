@@ -624,3 +624,8 @@ libgrid agents or a complete heterogeneous application. It does not
 claim exactly-once external effects, production recovery, retention,
 GC or migration. Reconciliation for genuinely uncertain effects remains
 necessary. CI must pass before qualification.
+
+Run 47930202144 failed at package compilation: TestCausalRestartProcess
+had an unused local context variable. No test executed in that run.
+Remove only the unused declaration and rerun the full unchanged suite;
+restart qualification remains pending.
