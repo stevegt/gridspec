@@ -529,3 +529,55 @@ is still the separate test oracle; portable lifecycle microcode, retries,
 late evidence assessment, graph liveness, actual services, process recovery,
 compiled artifact provenance, retention, GC and migration are unresolved.
 No existing frozen identities change. CI must pass before qualification.
+
+## Signed graph acceptance and recoverable outbox experiment
+
+Run 47894147862 passed TestCausalDependencyGraph (0.04 s) and all
+regression checks. The next test composes the bounded DAG reducer with
+a separate disk-backed local acceptance journal and the application-selected
+crypto-policy verifier, not the frozen Ed25519-only acceptance helper.
+
+TestCausalAcceptedOutbox uses an owner acceptance policy pinned out of band
+and an exact graph instance. An acceptance statement commits to its
+previous accepted wrapper, before and after frontier, input statement
+and proof references, and ordered newly enabled intent CIDs. The wrapper
+retains owner proofs. Replay independently verifies the owner policy and
+each input proof, recomputes every transition and compares the exact
+ordered intent list. Signed but false or incomplete outbox claims fail
+closed. History replay is bounded to 33 entries in this 32-node static DAG.
+The proof wrapper identity can vary when the owner signs again; the
+computational frontier and intent identities do not depend on owner
+signature randomness.
+
+The only mutable index is a separate causal-head pointer. Immutable
+blocks are persisted by DirectoryStore before synchronized temporary-file
+rename and directory sync under its native advisory lock. A stale
+candidate cannot replace the chosen head. No additional outbox pointer
+or queue write is required for this fixture: replay of the selected chain
+derives pending intents, in original acceptance order, minus those
+consumed by accepted matching results. Merely constructing or signing a
+candidate makes no intent dispatchable. A lost transient sequence return
+can be reconstructed by reopening the directory and replaying the head.
+The existing v2 and horizontal head files remain unchanged.
+
+The fixture uses ECDSA for the owner's acceptance and both qualified
+algorithms for input claims. It tests two initial independent material
+requests, unselected proposals, wrong owner, omitted intent, wrong input
+proof, stale update, recovery after each acceptance, newly enabled join,
+no-op replay rejection, and final empty pending set. It does not implement
+transport delivery or acknowledgements, actual process termination,
+concurrent network dispatch, physical effects, provider deduplication,
+retry scheduling, key rotation within the journal, or rollback protection.
+A recovered pending intent may have been delivered already; it must be
+retried by stable identity, never assumed not attempted. Pending here
+means awaiting an accepted matching result, not proof of nondelivery.
+An fsync error after rename may leave an uncertain commit outcome and
+requires rereading the selected head; fault injection is future work.
+
+This is a test-only native bounded journal, not a production protocol,
+complete authority system, generated artifact, or general promise
+lifecycle implementation. Selected graph, owner policy and verifier
+adapter configuration remain trusted local inputs; there is no closure
+retention guarantee, GC, migration, or power-loss qualification.
+Next integrate real node-owned dispatch, provider attempt deduplication,
+and process replacement. CI must pass before qualification.

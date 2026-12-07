@@ -46,6 +46,8 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestPromiseLifecycleTrace$' -count=1 -v
       - name: Run causal dependency graph checks
         run: go test ./x/grid-machine-language -run '^TestCausalDependencyGraph$' -count=1 -v
+      - name: Run signed causal acceptance and recoverable outbox checks
+        run: go test ./x/grid-machine-language -run '^TestCausalAcceptedOutbox$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet
