@@ -433,3 +433,51 @@ The stable principal in this fixture is a locally trusted raw identity
 block, not a new DID format. The algorithm/adapter trust roots are
 explicit fixture configuration; the test does not prove their enrollment
 or authenticity. CI must pass before any qualification claim.
+
+## Crypto qualification and bounded procurement lifecycle
+
+Run 47884144266 passed TestApplicationSelectedCryptoPolicy (0.01 s) and
+all regression checks, including concurrent horizontal network dispatch
+(1.47 s). Exact observed experimental protocol descriptor CIDs:
+Ed25519 bafkreib3tuajocq5odvmvgp76hnwa4qgc47ublcmt4lhakw2zxxxuliscq;
+ECDSA P-256 bafkreiayp2yrckpaf7od5qw6rak7yuatwmq6mhnvkbqpl3ae3t5wqo4m2q.
+
+TestPromiseLifecycleTrace adds one bounded, host-driven procurement
+policy oracle on top of the generic crypto-policy fixture. It uses the
+same two protocol descriptors and adapter boundaries, independent ephemeral
+keys, pinned principal policies, and immutable signed statement and event
+payload CIDs. An explicitly selected observer view contains already
+validated events and per-actor causal predecessors; applying an event
+proposes a new view, never mutating the previous one. The validator
+requires prior causal references and an appropriate actor. Exact
+statement replay is idempotent; a different signed event cannot reuse
+an invocation identity. Neither the view nor the per-actor chain is
+a global consensus ledger.
+
+The example is CD International procuring upstream connectors, not
+purchasing finished cable assemblies. Two suppliers offer promises; the
+buyer selects and relies on one, and only that provider grants authority
+for the scoped invocation. A signed time observation constrains expiry.
+The provider records an attempt, reports unknown, and cannot retry
+until it has explicitly reconciled that attempt with no-effect evidence.
+A subsequent claim is assessed differently by provider and buyer;
+independent receiving inspection supports the buyer's local kept
+assessment. Retirement and settlement are distinct accepted events.
+A second intentional invocation of the same standing promise has a new
+identity. Tests reject wrong authority, wrong causal references,
+unrelated/expired/stale authorization, duplicate invocation, premature
+retry and retirement, and substituted evidence signatures.
+
+The event-kind switch is deliberately a small application-specific test
+oracle, not a proposed host ISA or mandatory universal lifecycle.
+The selected view is in memory, with immutable statement/proof blocks in
+the fixture CAS; no persistent view root, atomic installation, portable
+assessment program, autonomous network dispatch, actual purchase,
+physical attempt, payment, or production capability protocol is claimed.
+The synthetic no-effect claim is trusted only according to this fixture's
+policy; in production it needs separately qualified evidence and
+authority. This fixture does not yet cover general amendment,
+withdrawal, revocation, delegated/transferable capabilities, partial
+material receipts, actual in-house assembly, or economic settlement.
+It is partial lifecycle evidence, not closure of the stack decision.
+CI must pass before qualification.
