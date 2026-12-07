@@ -119,3 +119,36 @@ local filesystem remain trusted. Replaying the bounded chain also
 revalidates the observations; a malicious owner who controls the root
 configuration can select a different history. No global consensus is
 implied. Concurrent network dispatch remains a separate experiment.
+
+## Concurrent network dispatch experiment
+
+Run 47718926820 passed atomic acceptance and every prior check. The next
+fixture launches two provider containers and one owner container with private
+stores and fresh random Ed25519 keys mounted separately read-only. The
+host only launches, observes and verifies; it does not send messages,
+release providers or copy state between nodes.
+
+TestHorizontalConcurrentNetwork uses the existing peer frame encoding
+with experimental signed Value payloads, not v2 NodeMessage semantics.
+The owner sends both signed requests before reading either receipt.
+Each provider signs a ready receipt naming its exact request and blocks.
+The owner signs a release containing both receipts. Each provider verifies
+the owner, both provider signatures and both request identities before
+returning its synthetic Boolean observation. This deliberately introduced
+barrier proves two requests are outstanding together; it is not proposed
+as a requirement for ordinary promise invocation. The owner releases
+both before accepting B and then A, reopens its store for each activation,
+and independently checks the portable ALL predicate and signed local
+acceptance journal. The host verifies the release, both receipts, both
+observations, acceptance order and final retired frontier after completion.
+The chosen acceptance order is not a claim about TCP arrival timestamps.
+
+This is a bounded test harness, with static routes, pinned owner/provider
+identities and simulated effects, not a production promise protocol,
+general dynamic dispatcher, generated libgrid nodes, or networked
+heterogeneous ISA execution. It transfers selected immutable blocks
+rather than claiming general closure discovery or migration. No retries,
+crash recovery, durable outbox, capability delegation, retention promise,
+GC, or multi-agent consensus is claimed. The separately qualified
+three-ISA network and eleven-node restart tests remain required.
+No frozen v2 identities or production artifact formats change.
