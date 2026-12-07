@@ -392,3 +392,44 @@ concurrent local outbox acceptance, deadlines and clocks, graph ordering
 and liveness, policy for late/conflicting evidence, economic redemption,
 retention and GC. No accepted decision, new protocol CID, generated
 artifact, production promise or migration claim is made here.
+
+## Bounded crypto-policy fixture
+
+TestApplicationSelectedCryptoPolicy implements the first experiment using
+the existing canonical v1 Value encoding for explicitly tagged experimental
+objects, with no new frozen protocol or change to the v2 signature path.
+The protocol descriptors select pure Ed25519 (raw key/signature) and
+ECDSA P-256/SHA-256 (uncompressed SEC1 key, DER signature verified by
+the standard library). The canonical transcript binds the signature
+protocol, credential and statement. The statement binds application,
+purpose, stable principal, selected policy, previous accepted statement
+or null, and payload. Private keys are generated at runtime and never
+stored in CAS. The local trusted adapter table uses descriptive fixture
+identities, not purported compiled artifact CIDs; exact executable
+provenance is a separate production qualification.
+
+The generic authorization function receives the locally pinned policy
+CID separately from the untrusted proof. It checks explicit rules naming
+protocol, adapter, credential and principal, then evaluates a bounded
+threshold (at most four proofs/rules, bounded key/signature lengths).
+There is no algorithm switch or fallback in that function. The trusted
+fixture registers the two standard library implementations independently.
+The test covers per-app selection, wrong app/purpose/principal/credential,
+changed statement/signature, unknown protocol/adapter, mismatched
+implementation, threshold AND and OR, duplicate proofs, policy downgrade,
+idempotent immediate replay and stale predecessor rejection. A rotation
+statement accepted using the previous key names the next policy; the
+test explicitly installs that selected root and then rejects the old key.
+Historical verification still uses its original policy.
+
+This is an in-memory acceptance-policy component test, not a replacement
+for the native atomic journal, not a network/HSM or portable crypto
+implementation, not a production credential enrollment or revocation
+protocol. There is no automatic policy installation, durable proof
+history, resource metering of arbitrary verifier code, rollback protection,
+retention, GC or migration claim. Threshold policy counts distinct
+credentials, not necessarily distinct human or organizational authorities.
+The stable principal in this fixture is a locally trusted raw identity
+block, not a new DID format. The algorithm/adapter trust roots are
+explicit fixture configuration; the test does not prove their enrollment
+or authenticity. CI must pass before any qualification claim.

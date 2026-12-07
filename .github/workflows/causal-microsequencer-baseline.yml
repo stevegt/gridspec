@@ -40,6 +40,8 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestHorizontalMicroinstructionFrontier$' -count=1 -v
       - name: Run atomic horizontal acceptance checks
         run: go test ./x/grid-machine-language -run '^TestHorizontalAtomicAcceptance$' -count=1 -v
+      - name: Run application-selected crypto policy checks
+        run: go test ./x/grid-machine-language -run '^TestApplicationSelectedCryptoPolicy$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet
