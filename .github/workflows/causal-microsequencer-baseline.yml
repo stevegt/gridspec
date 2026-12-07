@@ -64,6 +64,10 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestHorizontalConcurrentNetwork$' -count=1 -v -timeout=5m
         env:
           GRID_HORIZONTAL_CONTAINER_IMAGE: gridspec-autonomous-nodes:test
+      - name: Run causal outbox and provider restart network checks
+        run: go test ./x/grid-machine-language -run '^TestCausalRestartNetwork$' -count=1 -v -timeout=5m
+        env:
+          GRID_CAUSAL_RESTART_IMAGE: gridspec-autonomous-nodes:test
       # The original spec-language CLI requires an initialized, signed
       # project outside the source checkout. Owner approved excluding its
       # semantic vet and conform commands from this VM experiment.

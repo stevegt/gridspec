@@ -581,3 +581,46 @@ adapter configuration remain trusted local inputs; there is no closure
 retention guarantee, GC, migration, or power-loss qualification.
 Next integrate real node-owned dispatch, provider attempt deduplication,
 and process replacement. CI must pass before qualification.
+
+## Autonomous restart and result-replay experiment
+
+Run 47896308053 passed TestCausalAcceptedOutbox (0.25 s) and all regression
+checks. TestCausalRestartNetwork composes the signed graph acceptance
+journal with a two-container TCP fixture. The owner and materials service
+independently construct the same public graph and policy from pinned
+public credentials. ECDSA owner acceptance and Ed25519 provider results
+use the generic verifier. Private keys are generated for the run and
+mounted separately, read-only, mode 0600.
+
+The host launches nodes, observes a durable owner marker after initial
+acceptance but before dispatch, SIGKILLs and restarts that container.
+The owner reconstructs its two pending intents from its accepted chain.
+The provider verifies the owner's signed acceptance chain and exact
+pending intent before recording a result. It persists its signed result
+and an exclusive per-intent pointer, then pauses before replying. The
+host observes the provider marker, SIGKILLs and restarts the provider.
+The owner retries the same intent identity; the provider reads and
+returns the exact stored result instead of producing another result.
+The second pending intent completes independently. The host verifies
+exit 137 at both disruptions, final replay and empty outbox, the
+unchanged first result, exact result/proof references in the accepted
+history, and two distinct synthetic attempt files.
+
+The host only launches, observes, disrupts and stops nodes; no host
+messages, replies, state copying or transition choices occur after launch.
+The signed acceptance proves the intent was authorized under the
+selected owner policy, not that a remote filesystem's head is currently
+selected. The test uses existing peer frames with experimental payloads.
+It exchanges bounded snapshots of public-only fixture CAS blocks,
+not a production disclosure or general closure-transfer policy.
+
+The provider's synthetic operation IS recording the signed result.
+There is no separate external physical effect. The exclusive attempt
+pointer is synchronized before the chosen disruption; crash during
+pointer creation, concurrent provider writers, power loss, effect
+before durable result, and indefinite retry are not qualified.
+The fixture is a handwritten Go reference process pair, not generated
+libgrid agents or a complete heterogeneous application. It does not
+claim exactly-once external effects, production recovery, retention,
+GC or migration. Reconciliation for genuinely uncertain effects remains
+necessary. CI must pass before qualification.
