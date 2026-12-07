@@ -152,3 +152,17 @@ crash recovery, durable outbox, capability delegation, retention promise,
 GC, or multi-agent consensus is claimed. The separately qualified
 three-ISA network and eleven-node restart tests remain required.
 No frozen v2 identities or production artifact formats change.
+
+## Qualification and next design step
+
+Run 47720131116 passed the concurrent network fixture (0.61 s),
+three-ISA network (1.35 s), eleven-node generated baseline (85.26 s)
+and all other checks. The verifier confirmed both signed request
+receipts before release, B then A acceptance, and durable retirement.
+
+Before generalizing the frontier, derive the promise lifecycle and
+application-selectable cryptographic authority boundary as described in
+[promise-microarchitecture-proposal.md](promise-microarchitecture-proposal.md).
+The next bounded experiment should exercise two signature protocols through
+a single policy-controlled acceptance path. Existing signature identities,
+protocols and tests are unchanged.

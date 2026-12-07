@@ -1,0 +1,394 @@
+# Promise-native microarchitecture: lifecycle and authority proposal
+
+Status: proposed, non-normative, not an accepted wire protocol or an ISA
+definition. Governing open decision: stack item 1796587742062172819.
+Preserve all frozen v0/v1/v2 identities. This proposal does not satisfy or
+close the complete stack acceptance item. The owner directed on 2026-12-06
+that cryptography be selectable per application, and that the manufacturing
+example represent CD International buying upstream parts and materials and
+making cable assemblies itself.
+
+## Evidence and scope
+
+Run [47720131116](https://github.com/stevegt/gridspec/actions/runs/47720131116)
+passed all prior checks, repository-wide Go tests and vet, the eleven-node
+generated Go baseline (85.26 s), the three-ISA reference-node network
+(1.35 s), and the concurrent horizontal network (0.61 s). The latter verified
+both signed request receipts before release, B then A local acceptance, and
+durable retirement. It uses simulated effects and a test-only barrier.
+
+The experiments establish a useful substrate, not the production
+micro-ISA. In particular, the current v2 reference implementation binds
+roles to raw Ed25519 key CIDs and its frozen detached signature signs the
+binary object CID. Those bytes and their interpretation must not change.
+The horizontal fixture similarly uses that experimental signature
+implementation, two fixed slots, a separate head and a portable Boolean
+retirement predicate. It is not a complete promise lifecycle, durable
+outbox, arbitrary graph, or crypto-agility demonstration.
+
+## Distinguish objects, claims and local decisions
+
+A promise is voluntary behavior described by an agent, not a remote
+instruction that another agent is obligated to execute. A promise may
+be standing, conditional, reusable, directed, or advertised. Offering,
+selection and acceptance need not be distinct network messages; some
+applications may omit a phase entirely or implement it in local policy.
+A recipient's reliance is itself a local decision, not mutation of the
+promisor's promise. Never infer a promise from a bare request or reply.
+
+The following are logical shapes, not assigned CBOR tags, slot order,
+schema, protocol CIDs, or opcode names:
+
+| Object or event | Proposed information and meaning |
+| --- | --- |
+| Promise | Promisor principal, audience/scope, promised behavior protocol and terms, conditions, validity, optional evidence and economic terms. Immutable statement of intent. |
+| Solicitation | Request for potential promises; desired behavior, constraints and correlation identity. No authority to compel an offer. |
+| Offer | Communicated promise reference and applicable terms; may reference a solicitation. |
+| Selection | Local decision referencing candidate offers and selected policy. It does not itself bind a provider. |
+| Acceptance | Recipient's decision to rely on specific terms, or counter-promise where required; references selected offer and agreed terms. |
+| Capability | Explicit authorization to a subject for a protocol, resource, scope, limits and validity, with delegation constraints. A promise alone need not grant authority. |
+| Invocation | Request to exercise a specific promise, referencing exact promise/terms, authorization, parameters and unique invocation identity. |
+| Attempt | Provider's own accepted decision and attempt identity, linked to invocation. A repeated attempt is not the same as a repeated delivery. |
+| Observation | Signed claim about an invocation or attempt, with evidence references, observer and provenance. A provider or third party can observe; neither is automatically correct. |
+| Assessment | An agent's conclusion about a promise or invocation, referencing evidence and policy. Kept/broken/unknown/disputed are potential conclusions, not a global status. |
+| Reconciliation | Further investigation, evidence, or explicit remediation. An unknown effect must not cause an automatic new physical attempt. |
+| Settlement | Separate payment, accounting, resource or compensation promises, where applicable. |
+| Amendment/withdrawal | New signed statement referring to earlier terms; does not erase accepted history. Its effect on existing commitments depends on terms and local policy. |
+| Retirement | Local application instruction's completion decision, potentially before or after settlement. |
+
+Every event has a protocol identity, immutable body, issuer/observer where
+applicable, and explicit causal references. Logical principal identity,
+credential, signature, signed statement, observation and local acceptance
+are different objects. A valid signature proves possession/control of
+a credential under an accepted verification procedure, not the truth of
+the signed claim or authority to perform an arbitrary operation.
+
+Use content identity for exact bytes, not for deducing semantic equivalence.
+A stable invocation ID must distinguish two intentional invocations of the
+same terms/parameters, while duplicate delivery preserves the same ID.
+A new attempt ID references the invocation and prior attempts/observations.
+Provider-side durable deduplication and explicit reconciliation are needed;
+an exactly-once physical effect cannot be promised by CAS alone.
+
+The lifecycle is a graph, not an enum or universal linear state machine.
+Examples: one promise can have many invocations; competing offers can
+expire independently; an observer can dispute a provider's claim; two
+agents can assess the same evidence differently. Local decisions append
+rather than overwrite history. Expiry and timeout depend on explicitly
+accepted time evidence and policy, not a global wall clock. Silence is
+not proof of failure or absence of an attempt.
+
+## Cryptographic agility is an architectural requirement
+
+Do not add Ed25519, RSA, ECDSA, ML-DSA, or a particular signature size or
+key encoding to the general microsequencer. Do not require a single
+algorithm for every application or conflate an agent with one key.
+
+Separate four layers:
+
+1. Signature protocol identity: content identity of exact message/domain
+   separation, canonical encoding, key format, signature format, algorithm
+   and parameters, verification behavior and limits.
+2. Implementation identity: an executable or authorized local adapter
+   qualified against that exact protocol. Multiple implementations may
+   realize one protocol; a CID establishes identity, not trust or correctness.
+3. Principal and credential authority: local policy identifies a principal,
+   its acceptable credentials, credential purpose, delegation, time/scope
+   limits, rotation and revocation evidence. Stable principals need not
+   change when they rotate credentials.
+4. Application acceptance policy: local application selects allowed
+   signature protocols, trusted verification implementations, credentials
+   and any multiple-signature/threshold requirements for each purpose.
+
+An illustrative detached signature descriptor identifies the signature
+protocol, credential, signed statement, context/purpose and signature
+bytes or their block. The protocol specifies a domain-separated canonical
+transcript that commits to the protocol and credential identities, statement
+identity and relevant application/purpose context. The signature bytes
+are outside that transcript to avoid self-reference. A verification
+request binds all of these inputs; the verifier produces a typed result
+or a trap. Untrusted claims never expand the receiving policy's allowlist,
+choose its trusted verifier, or silently fall back to a weaker algorithm.
+
+The trusted local policy must be explicit input to an activation. A local
+bootstrap root can be installed out of band (a trusted executable plus
+pinned policy and credential roots). Policy changes are authorized local
+events, retained with the historical decisions they affect. The historical
+verifier evaluates the recorded policy/implementation and evidence; a
+current revocation decision may constrain future use without rewriting
+the fact that an earlier decision was made. How to handle newly discovered
+compromise, trust changes and retroactive assessments is application policy.
+
+Verification may run as a bounded pure module. A remotely supplied
+verification claim is only evidence, and needs its own independent trust
+basis; do not recurse indefinitely through self-authenticating verifiers.
+Signing is authority-mediated: microcode submits an intent, and an authorized
+signer holds the key in a local process, HSM or remote signing service.
+Private key material and randomness are never serialized as computational
+state or published in CAS. Replay consumes recorded signed output and does
+not sign again; nondeterministic signature bytes may differ between new
+attempts. A signing capability is restricted by purpose, message scope,
+credential and limits. Trusted signing authority validates the request,
+not merely the caller's choice of algorithm.
+
+Treat authentication of inbound events, verification of a proposed local
+acceptance, and authority to invoke an external service as distinct checks.
+A verification success cannot grant permission. The local acceptance
+mechanism must itself use the selected trusted verifier, not a hidden
+Ed25519 check at the head pointer. A transport may authenticate or encrypt
+messages under a different protocol than the application signature.
+Neither is a substitute for the other.
+
+Hash agility is related but separate. Changing hash/codec or canonical
+bytes changes a CID; migration needs explicit alias or equivalence evidence,
+never reinterpret an old CID. Existing wire/hash identities are immutable.
+No new signature protocol is selected by this document.
+
+### First crypto experiment
+
+Use two independently defined signature protocols in a test-only adapter
+(e.g. Ed25519 and ECDSA P-256/SHA-256 with exact transcript and signature
+encoding rules). Use standard library implementations, ephemeral keys,
+explicit protocol identity and a pinned local policy. Do not promote either
+to the new ISA. Exercise app A accepting only the first and app B accepting
+only the second, both on one generic acceptance path. Test wrong protocol,
+credential, purpose, subject, signature, verifier selection, policy
+substitution, downgrade, duplicate replay, unsupported protocol and
+authorized key rotation. Test multi-signature requirements without
+silently interpreting OR as AND. No generic wrapper may bypass the
+configured allowlist by invoking the old v2 helper. Record exact policy
+and implementation choices and bound verification work. The existing
+v2 Ed25519 fixtures remain unchanged.
+
+## Candidate low-level execution boundary
+
+In the bit-slice analogy, the application ISA defines operations and
+microcode; a horizontal control word selects independent datapath actions;
+the microsequencer decides which control words become eligible. Here a
+control word may describe several independent content-addressed actions,
+not electrical control bits. A continuation names an executable, input
+bindings, dependencies, eligibility policy and a local instance identity.
+A dependency is a typed expected input with correlation, authority and
+matching rules; it is not just a missing reply slot.
+
+An illustrative frontier contains a selected microprogram/ISA identity,
+an instance identity, immutable bindings, accepted evidence references,
+pending/eligible continuations, issued intents and retirement/terminal
+records. Canonical ordering is by explicitly defined complete CID bytes,
+or declared operand order when semantic; never map iteration or network
+arrival order. The exact format and how to express graphs with cycles
+remain open. Repeated activations get distinct instance identities; do
+not use cyclic hash references to represent loops.
+
+Candidate sequencing boundary:
+
+    reduce(definition, frontier, accepted-input, pinned-policy, limits)
+        -> candidate frontier, eligible continuations, outgoing intents
+           or explicit trap
+
+The pure reducer has no network, secret key, wall clock, mutable global
+head or physical effect interface. Accepted-input includes exact evidence
+and local authorization/assessment references; ingress validation and
+semantic acceptance are separate from mere receipt. Bound execution,
+graph/edge counts, payload and CAS reads, signature verification work
+and message output. Missing dependencies suspend or explicitly trap by
+policy; malformed, unauthorized or over-budget inputs cannot advance
+the accepted head. Uncertainty about an effect is an explicit outcome,
+not a deterministic interpreter crash. The proposal has no selected
+final trap encoding, metering or scheduling fairness policy.
+
+The local authority reviews and accepts a candidate using compare-and-swap
+against its preceding head. The accepted transition commits to its
+definition, previous and next frontier, input/evidence, applied policy
+and limits, and durable outgoing intents. A dispatcher acts only on
+accepted intents; crash-safe outbox/retry must derive from that acceptance,
+not from a transient return value. Deduplicate deliveries at the receiver.
+Do not perform a network action inside deterministic replay.
+
+The sequencer should be ignorant of offer-selection strategy, signature
+algorithm, application instruction names, manufacturing, and currency.
+Signing and verification, CAS retrieval, and effect invocation may be
+ordinary selected modules/services, with separate authority mediation
+where required. The sequencer supplies only the eligibility and local
+acceptance machinery that cannot safely be implemented as a side effect
+of an arbitrary untrusted module.
+
+## Initial primitive disposition (proposal, not removal from v2)
+
+Inventory is against protocols.go's frozen v1 operations and the v2 host
+actions and runtime boundary. Grouped names below enumerate the current
+v1 module families; retain exact identities for the existing baseline.
+"Lower" means express in a selected module or microprogram, not delete
+working implementations. "Decompose" means split a mixed semantic
+operation at a deterministic/authority boundary. This classification
+needs qualification before selecting a smaller production primitive set.
+
+| Existing operations | Candidate disposition |
+| --- | --- |
+| constant, dup, drop, swap | Lower stack representation to immutable binding/value operations; keep constant/binding capability. |
+| local-get, local-put, global-get, global-put | Decompose local candidate bindings from authority-controlled acceptance; no ambient mutable global state. |
+| branch-if, jump, call, return | Lower to continuation creation, eligibility and explicit dependency/return bindings; retain bounded control expressiveness. |
+| int-add, int-sub, int-mul, int-div, int-mod | Lower to selectable pure arithmetic modules; machine must support exact bounded computation, not require one numeric representation. |
+| bool-not, bool-and, bool-or, equal, compare | Keep pure predicate/value comparison functionality; investigate smallest representation. |
+| list-new, list-append, list-len, list-get, list-sort, list-concat, list-unique | Keep structured immutable value construction/access; lower composite operations where cost is explicit. |
+| bytes-len, bytes-at, bytes-slice, bytes-concat, bytes-search, bytes-prefix, bytes-compare | Keep bounded byte access/construction; lower search/prefix/comparison where suitable. |
+| text-encode-utf8, text-decode-utf8, text-lines, text-len, text-find, text-slice, text-prefix, text-strip-prefix, text-suffix, text-strip-suffix, text-split | Lower to encoding/text libraries with exact protocol semantics. |
+| json-quote, json-unquote, value-source-parse, values-source-parse, decimal-format, decimal-parse, hex-encode, hex-decode | Lower assembler/source conveniences to portable libraries. |
+| cid-format, cid-parse, cid-compare | Keep exact identity comparison; lower textual forms to selected codecs. |
+| cbor-encode, cbor-decode, cbor-array, value-encode, value-decode, cid-raw, cid-dag-cbor, cid-grid, grid-envelope | Decompose canonical construction, codec/hash selection, and storage authority. Retain selected exact codecs; do not force every app to use an implicit signature/hash policy. |
+| v0 effect-request; v2 request | Decompose promise selection, authorization, accepted intent, invocation, observation, and assessment. |
+| v2 continue, handoff, halt | Lower to continuation eligibility, explicit delegation and a local retirement predicate; remove fixed four-action switch from candidate new core only. |
+| v2 roles, capabilities, signing, verification, continuation/head and transfer | Decompose explicit principals, credential policy, authorization, immutable candidate frontier, local acceptance, and scoped transport/retention. Preserve frozen implementations. |
+
+Do not conflate replacing an opcode with removing the corresponding
+capability. A portable low-level substrate still needs exact data
+representation, bounded computation and explicit authority boundaries.
+
+## Manual lowering A: distributed arithmetic with competing offers
+
+The following is pseudocode to expose necessary data/control edges, not
+gridasm syntax. An instruction SUM(a,b) solicits two compute providers.
+The recipient selects one promise using its own predicate; a provider
+may use a stack or register ISA internally. An offer is not an invocation.
+
+    word 0:
+      bind invocation-context and desired sum protocol
+      construct solicitation
+      accept intents {send solicitation to P, send solicitation to Q}
+      enable independent offer-observation continuations P, Q
+    word 1 (each offer):
+      resolve offer, verify under selected local policy
+      assess scope, terms, provider evidence
+      bind eligible offer
+      enable selection when selection predicate permits
+    word 2:
+      evaluate selection policy on accepted offers
+      accept reliance on selected promise/terms
+      obtain/check scoped authorization if required
+      construct unique invocation
+      accept outgoing invocation intent
+    word 3 (provider):
+      verify request under provider policy; authorize invocation
+      durably accept attempt identity and run local selected arithmetic ISA
+      sign observation of result; accept outgoing evidence intent
+    word 4 (caller):
+      match evidence to invocation/attempt
+      verify signature and authority under caller's selected policy
+      evaluate result/terms evidence predicate
+      accept local assessment
+      retire SUM if satisfied; otherwise enable reconciliation or a new
+        explicitly authorized invocation
+
+Selection need not wait for both offers; the executable eligibility
+predicate determines that. An unselected provider must not be invoked
+merely because an offer arrives. The caller may use one crypto protocol
+for procurement-like reliance and another for local arithmetic evidence
+if its pinned policy permits. Use two concrete crypto protocols in the
+first implementation proof, not two aliases for Ed25519.
+
+## Manual lowering B: CD International procures materials and makes assemblies
+
+CD International sells finished coaxial cable assemblies. It purchases
+upstream connectors, bulk cable and other components/materials and
+performs assembly itself. The proposed scenario is illustrative and not
+a statement of existing ERP, production or purchasing policy.
+
+    customer order -> quote/accept -> allocate inventory -> procure shortages
+        -> receive/assess incoming material -> schedule -> assemble in-house
+        -> inspect/test -> package -> ship -> invoice/settle
+
+    word P0 (procure-materials):
+      derive shortages from accepted bill-of-materials and inventory evidence
+      issue independent solicitations for connectors and bulk cable
+      enable offer observations for each material line
+    word P1 (per line, independently):
+      verify and assess offers under procurement policy
+      select terms, accept reliance, obtain authorization
+      accept purchase order invocation intent
+      record supplier confirmation as evidence, not physical receipt
+    word P2 (per shipment):
+      match receiving report to line, lot and invocation
+      assess quantity and incoming inspection evidence
+      update locally accepted inventory evidence
+      enable allocation/production when sufficient acceptable stock exists
+    word M0 (assemble, CD International role):
+      accept material allocation and production work order
+      invoke authorized in-house assembly task/employee/equipment
+      observe attempt and produced lot/serial identity
+      if status unknown, reconcile physical inventory and work order before
+        authorizing another attempt
+    word M1:
+      invoke inspection/test for the produced lot
+      match independently signed inspection evidence
+      evaluate application-selected acceptance criteria
+      authorize rework as a separate attempt only under explicit policy
+      retire assembly when evidence and local acceptance permit
+    word F0:
+      package and ship using selected carrier promises
+      track delivery evidence and invoice/payment promises separately
+
+Customer, purchasing, receiving, production and shipping may have
+independent local histories or delegated authority within the business.
+Supplier confirmation and payment do not establish material receipt;
+assembly completion does not establish customer delivery. Quote,
+procure, assemble, inspect and ship can each have distinct completion
+predicates. Late material arrivals, partial deliveries, substitution,
+rework, and payment settlement are modeled as causally related events,
+not overwrites. Purchasing finished cable assemblies is not the scenario.
+
+Compared with v2, both examples use the same underlying evidence-driven
+continuation machinery, but do not overload one request/reply pair as
+offer, selection, authorization, invocation, completion and settlement.
+They require multiple independently pending operations, causal correlation,
+explicit choice of promise and authorization, and executable assessment.
+The existing v2 tests remain a regression baseline, not proof of these
+new lifecycle semantics.
+
+## Implementation sequence and evidence gates
+
+1. Specify and test the crypto-policy boundary on test-only immutable
+   statements and acceptance records. Prove two real signature algorithms
+   work through the same path and wrong-policy evidence cannot advance it.
+   No key material in source or CAS. Preserve old v2 tests.
+2. Specify and test a minimal promise/offer/acceptance/invocation/attempt/
+   observation/assessment object family and identity rules; run local
+   adversarial lifecycle traces for duplicates, conflicts, wrong authority,
+   unknown outcomes, expiry/time evidence, and divergent assessments.
+   Select exact canonical encodings only after review.
+3. Generalize the frontier from two slots to typed continuation dependencies.
+   Prove dynamic fork/join, independent eligibility, repeated activations,
+   stable invocation correlation and programmable retirement. Compose with
+   selected verification/authority policies and immutable local acceptance.
+4. Integrate accepted durable message intents, independently owned inboxes,
+   deduplication, retry, provider attempt journals, process replacement and
+   reconciliation. Run the distributed arithmetic lifecycle and the actual
+   upstream-procurement/in-house-assembly workflow as synthetic autonomous
+   scenarios, including forced process replacement and out-of-order evidence.
+5. Express the full lifecycle as portable microcode, not a mandatory host
+   switch over lifecycle names. Add economic services (offers/prices,
+   currency exchange, escrow, settlement, trust) as selected modules.
+6. Reconcile gridasm syntax and exact ISA identity, verifier, Grid IR, DSL,
+   libgrid, WASM and other generated backends. Preserve v2 identities; any
+   incompatible profile gets new protocol/ISA CIDs. Require compiled
+   artifacts to embed the ordered build-inputs chain in their bytes,
+   independent extraction and component/target composition qualification.
+   Do not confuse reference Go adapters with generated heterogeneous nodes.
+7. Define selected reference sets and actual retention promises, verify
+   exact closure and GC behavior, qualify migration separately. Do not
+   infer durability of an arbitrary CAS dependency from this proposal.
+
+The next code experiment is step 1, not an expansion of the old Ed25519
+journal and not a generalized RPC scheduler. The crypto-policy adapter
+may initially be a Go test fixture, but its accepted semantics and
+authority boundary must not depend on Go, one algorithm, or a global
+registry. Keep every current regression check; distinguish experimental
+evidence from locked acceptance. An unexpected or inconclusive result
+blocks dependent qualification.
+
+Unresolved: exact canonical wire encoding and trust-root enrollment,
+algorithm/credential migration, capability and delegation semantics,
+multiple attestations, predicate resource metering and determinism,
+concurrent local outbox acceptance, deadlines and clocks, graph ordering
+and liveness, policy for late/conflicting evidence, economic redemption,
+retention and GC. No accepted decision, new protocol CID, generated
+artifact, production promise or migration claim is made here.
