@@ -481,3 +481,51 @@ withdrawal, revocation, delegated/transferable capabilities, partial
 material receipts, actual in-house assembly, or economic settlement.
 It is partial lifecycle evidence, not closure of the stack decision.
 CI must pass before qualification.
+
+## Bounded general dependency-graph experiment
+
+Run 47889996170 passed TestPromiseLifecycleTrace (0.03 s, 26 accepted
+claims) and every regression check. The next fixture, TestCausalDependencyGraph,
+replaces the fixed two-slot layout with a bounded graph of up to 32
+content-addressed continuation definitions in declared topological order.
+Each definition names its executable eligibility predicate, action template,
+locally selected crypto policy, and ordered dependency identities.
+An instance nonce distinguishes repeated runs of the same graph.
+
+The sequence function consumes a trusted selected graph/frontier and a
+candidate completion statement plus its proofs. It authenticates that
+statement under the exact policy selected by the issued continuation,
+matches it to the intent identity, stores the statement CID as the result
+identity, and evaluates portable v1 predicates on typed dependency values
+and seen flags. A newly enabled node latches an immutable intent containing
+the graph, node, action and exact dependency snapshot. Only new intents
+are returned. Subsequent results cannot silently change an issued intent.
+An ALL join produces identical intent and frontier CIDs for the same
+accepted evidence in either order. ANY may enable earlier and latches the
+first qualifying snapshot; convergence of different snapshots is not
+claimed. Exact replay is idempotent; conflicting completion needs an
+application-defined reconciliation path. A different graph instance cannot
+consume the old instance's completion. Malformed graph ordering, duplicate
+nodes and invalid predicate results fail closed. Predicate steps and graph
+size are bounded.
+
+The synthetic seven-node manufacturing graph procures upstream connectors
+and bulk cable, enables in-house assembly only when typed quantity evidence
+matches the requirements, then enables inspection. Only passing inspection
+enables independent shipping and invoicing; both completions enable a final
+retirement action. The graph selects two real signature algorithms through
+the qualified crypto policy adapter. The reducer contains no procurement,
+manufacturing, lifecycle or algorithm-name switch.
+
+This is a test-only static DAG with dynamically enabled continuations,
+not dynamic graph expansion, looping, recursive calls, general invocation
+or a final wire format. The supplied frontier is a trusted already-selected
+root, not an independently replay-validated journal. Prior result proof
+references are not retained in the frontier; proof history and atomic
+acceptance/outbox composition must be implemented separately. The return
+value represents candidate intents, never authorization to dispatch.
+Application lifecycle authority (offer/reliance/attempt/reconciliation)
+is still the separate test oracle; portable lifecycle microcode, retries,
+late evidence assessment, graph liveness, actual services, process recovery,
+compiled artifact provenance, retention, GC and migration are unresolved.
+No existing frozen identities change. CI must pass before qualification.

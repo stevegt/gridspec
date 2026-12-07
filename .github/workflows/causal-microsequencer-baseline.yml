@@ -44,6 +44,8 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestApplicationSelectedCryptoPolicy$' -count=1 -v
       - name: Run bounded promise lifecycle checks
         run: go test ./x/grid-machine-language -run '^TestPromiseLifecycleTrace$' -count=1 -v
+      - name: Run causal dependency graph checks
+        run: go test ./x/grid-machine-language -run '^TestCausalDependencyGraph$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet
