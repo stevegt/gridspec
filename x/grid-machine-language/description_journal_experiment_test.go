@@ -28,6 +28,7 @@ type descriptionJournal struct {
 	store *DirectoryStore
 	run, ownerPolicy, providerPolicy cid.Cid
 	roots []cid.Cid
+	batch bool // locally selected experimental grammar; bound by the run block
 }
 
 type descriptionView struct {
@@ -99,6 +100,11 @@ func (j descriptionJournal) reduce(before descriptionView,statement cid.Cid,proo
 	v:=descriptionView{selected:map[string]cid.Cid{},ids:append([]cid.Cid(nil),before.ids...)}
 	for k,value:=range before.selected{v.selected[k]=value}
 	var children []cid.Cid
+	if j.batch {
+		run,err:=j.f.h.get(j.run)
+		if err!=nil || !horizontalList(run,"description-batch-run/experiment-1",2) ||
+			!cryptoFixtureLinks(run,1,2){return fail("batch grammar requires an explicit run descriptor")}
+	}
 	if !before.frontier.Defined(){
 		if statement.Defined() || len(proofs)!=0 || len(j.roots)==0 || len(j.roots)>8{return fail("invalid initialization")}
 		children=append([]cid.Cid(nil),j.roots...)
@@ -125,7 +131,7 @@ func (j descriptionJournal) reduce(before descriptionView,statement cid.Cid,proo
 		expected,ready:=before.ready[activation.KeyString()]
 		if !ready || !expected.Equals(ticket){return fail("not ready or wrong dependency snapshot")}
 		v.selected[activation.KeyString()]=observation
-		children,err=j.f.expand(j.run,activation,observation,v.selected)
+		children,err=j.f.expandMode(j.run,activation,observation,v.selected,j.batch)
 		if err!=nil{return before,nil,err}
 	}
 	for _,id:=range children{
@@ -248,7 +254,7 @@ func TestDurableContinuationDescriptions(t *testing.T){
 		// state and ready tickets must be recovered from the head.
 		r:=restartSetup(t,s,ownerPub,pub)
 		return descriptionJournal{descriptionFixture{r.j.g.crypto.h},r.j.g.crypto,s,run,
-			r.owner.policy,r.provider.policy,[]cid.Cid{root,other}}
+			r.owner.policy,r.provider.policy,[]cid.Cid{root,other},false}
 	}
 	signOwner:=func(msg []byte)([]byte,error){d:=sha256.Sum256(msg);return ecdsa.SignASN1(rand.Reader,ownerKey,d[:])}
 	signProvider:=func(msg []byte)([]byte,error){return ed25519.Sign(providerKey,msg),nil}

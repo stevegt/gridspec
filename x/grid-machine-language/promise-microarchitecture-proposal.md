@@ -768,3 +768,45 @@ expansion into one candidate transition. Separate raw observations,
 uncertain effects and reconciliation need application policy. No actual
 external operation, power-loss qualification, provenance, retention, GC
 or migration is claimed. CI must pass before qualification.
+
+## Durable runtime fork and join without an executable table
+
+Run 47996236483 passed TestDurableContinuationDescriptions (0.32 s),
+TestCausalRestartNetwork (1.48 s), and all regression checks.
+
+TestDurableDynamicForkJoin extends the complete-description experiment
+with an explicitly selected batch construction grammar. The portable
+expansion returns an ordered list of named complete descriptions. A
+dependency can be an already selected activation CID or a temporary
+name of an earlier item in this same expansion. The resolver replaces
+each such name with the exact newly derived activation CID before
+materializing the ordinary complete description. Names have no global
+meaning, do not identify executable code, and do not form a template
+table. A run descriptor binds the experimental batch grammar; old
+direct-description fixtures keep their original mode. The resolved
+description and ready ticket formats are unchanged. Self, forward,
+unknown and duplicate references fail closed; ordered construction
+avoids cyclic content hashes. An invalid batch may leave unselected
+immutable blocks, but cannot select any subset of the proposed work.
+
+The owner signs the complete resulting activation set; replay reruns
+portable expansion and name resolution, then reconstructs the ready
+tickets from exact dependency observations. The fixture creates three
+material receipt operations and their join, plus a separate one-member
+batch using the same temporary names. The join's portable code compares
+ordered quantities, not just completion count, and creates additional
+work only on the selected exact values. Tests cover incomplete signed
+batch rejection, blocked joins, wrong-batch evidence, independent
+batches, reversed completion order with identical final frontier and
+ready ticket, and invalid dependency references. No application-specific
+fork or join opcode is added. The test uses one pinned provider
+verification policy and separate owner signing authority.
+
+This is a bounded local experiment, not arbitrary graph rewriting.
+The batch must be in dependency order; dependencies are ALL-ready in
+this description journal, and alternative eligibility policies remain
+to be composed. The fixture's join result and expansion are synthetic;
+it does not purchase or inspect actual materials. No generated backend,
+network restart in the new format, delegated authority, provenance,
+retention, GC or migration claim is made. No frozen identities change.
+CI must pass before qualification.

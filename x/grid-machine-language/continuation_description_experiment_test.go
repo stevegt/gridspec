@@ -57,6 +57,10 @@ func (f descriptionFixture) activation(run cid.Cid,description Value,parent,obse
 // an undefined result is a pending dependency, not a completed one.
 // The caller must accept the entire returned candidate set atomically.
 func (f descriptionFixture) expand(run,activation,observation cid.Cid,selected map[string]cid.Cid)([]cid.Cid,error){
+	return f.expandMode(run,activation,observation,selected,false)
+}
+
+func (f descriptionFixture) expandMode(run,activation,observation cid.Cid,selected map[string]cid.Cid,batch bool)([]cid.Cid,error){
 	bad:=func(s string)([]cid.Cid,error){return nil,fmt.Errorf("%s",s)}
 	if len(selected)>32{return bad("selected activation budget exceeded")}
 	if _,ok:=selected[activation.KeyString()];!ok{return bad("activation not selected")}
@@ -111,6 +115,9 @@ func (f descriptionFixture) expand(run,activation,observation cid.Cid,selected m
 	}
 	children:=r.State.Stack[0].List
 	if len(selected)+len(children)>32{return bad("activation budget exhausted")}
+	if batch{
+		return f.resolveBatch(run,activation,observation,children,known)
+	}
 	// Validate the whole output before materializing any new activation.
 	for _,child:=range children{
 		c,err:=f.decode(child);if err!=nil{return nil,err}
