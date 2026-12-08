@@ -629,3 +629,55 @@ Run 47930202144 failed at package compilation: TestCausalRestartProcess
 had an unused local context variable. No test executed in that run.
 Remove only the unused declaration and rerun the full unchanged suite;
 restart qualification remains pending.
+
+## Runtime continuation creation experiment
+
+Run 47945770522 passed the complete suite, including TestCausalRestartNetwork
+(0.93 s). The logs confirm both SIGKILL disruptions and restart, exact
+persisted provider result replay, two distinct synthetic attempts, and
+an empty recovered outbox.
+
+TestDynamicContinuationExpansion adds a separate bounded dynamic
+continuation tree. A stable definition CID commits to an instance nonce,
+an ordered table of templates, root template indices, and a total
+activation budget (at most 32). Each template names an action, a portable
+expansion program, and a locally selected verification policy. A
+template does not contain the CID of another template or of the definition;
+expansion code returns ordered template indices. This permits a template
+to select itself or another template without cyclic hash references.
+
+An activation intent commits to the definition, selected template,
+action, parent activation CID or null, parent result statement CID or
+null, and sibling ordinal. Identical template selections at different
+positions or in different invocations produce distinct intent identities.
+The reducer verifies completion evidence under the selected crypto
+policy, executes the selected pure expansion program with the typed
+result bound as value, and validates the bounded list of child indices
+before proposing new immutable intents. It stores activation/result
+pairs in complete CID-byte order, not arrival or map iteration order.
+Exact replay emits no children; conflicting results fail closed. Wrong
+authority, cross-instance completion, malformed expansion, and exhausted
+activation budget cannot advance the selected frontier.
+
+The example starts with inspection of in-house manufactured assemblies.
+A failed inspection selects a new rework activation and then another
+inspection, repeating the same templates with new identities. A pass
+selects parallel shipping and invoicing. Unknown selects reconciliation
+rather than automatic rework; the synthetic policy only enables rework
+on an explicit no-effect claim. Ed25519 and ECDSA results exercise the
+existing generic crypto adapter. The test also covers repeated root and
+sibling templates, independent arrival-order convergence, self-expansion
+and resource bounds. This demonstrates dynamic single-parent expansion,
+not arbitrary runtime multi-parent joins, general recursion or a complete
+manufacturing workflow.
+
+The fixture reuses trusted public configuration from restartSetup but
+not the static DAG journal. Its prior frontier is trusted and retained
+shape/ancestry is checked; proof-bearing replay of dynamic expansion,
+atomic acceptance, durable dispatch and recovery of dynamic intents are
+not yet composed. A budget failure leaves the old selected frontier
+unchanged; resource exhaustion policy, partial completion and escalation
+remain open. The synthetic no-effect observation is not sufficient
+production evidence for a physical retry. No new frozen identities,
+compiled backend, provenance, retention or migration claim is made.
+CI must pass before qualification.
