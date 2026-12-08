@@ -8,6 +8,19 @@ that cryptography be selectable per application, and that the manufacturing
 example represent CD International buying upstream parts and materials and
 making cable assemblies itself.
 
+## Latest owner-directed constraints (2026-12-08)
+
+See [Agent-issued promise economy and meta-assembly direction](agent-economy-and-meta-assembly.md).
+The owner endorsed separating provider requests from result-handling
+continuations, enumerating irreducible deterministic primitives, and
+agent-issued exchangeable capability promises with local rates as a
+proxy for trustworthiness. The older proposed reducer signature below
+is historical: do not carry mandatory budget, remaining fuel, a
+universal currency or built-in economic accounting into the new general
+microsequencer. Local execution protection is distinct from economics.
+AMDASM is a candidate precedent for a definition-driven Gridasm
+meta-assembler, not a selected syntax or protocol.
+
 ## Evidence and scope
 
 Run [47720131116](https://github.com/stevegt/gridspec/actions/runs/47720131116)
