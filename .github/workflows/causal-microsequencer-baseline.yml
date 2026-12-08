@@ -52,6 +52,8 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestDynamicContinuationExpansion$' -count=1 -v
       - name: Run complete continuation description checks
         run: go test ./x/grid-machine-language -run '^TestCompleteContinuationDescriptions$' -count=1 -v
+      - name: Run durable continuation description checks
+        run: go test ./x/grid-machine-language -run '^TestDurableContinuationDescriptions$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet

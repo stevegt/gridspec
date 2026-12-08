@@ -721,3 +721,50 @@ replay returns the same IDs; it is not yet durable deduplicated dispatch.
 No new protocol or compiled backend identity is selected. No retention,
 GC, migration or external effect is claimed. All old tests remain
 unchanged. CI must pass before qualification.
+
+## Durable selection of complete continuation descriptions
+
+Run 47991011647 passed TestCompleteContinuationDescriptions and all
+regression checks. TestDurableContinuationDescriptions composes that
+boundary with a separate native local acceptance journal. The owner's
+pinned policy signs the exact selected predecessor, before and after
+frontier, input statement/proofs and ordered new activation CIDs. Initial
+run and roots are locally pinned; no executable table is introduced.
+Provider evidence is verified under a separately pinned policy. The
+fixture uses ephemeral test-only ECDSA and Ed25519 signing authorities;
+the reducer receives no private keys.
+
+Ready tickets derive from the selected unfinished activations whose
+dependencies have selected observations. A ticket names the run,
+activation, pinned provider policy and exact ordered dependency observation
+CIDs. The signed result must name that exact ticket and its observation,
+not merely the activation. The frontier commits to the selected slots and
+ready tickets. Replay recomputes all of them, executes bounded portable
+expansion and compares every claimed transition and child set. A signed
+but false or incomplete acceptance cannot install a head. A ready ticket
+does not prove the external provider actually used the referenced inputs;
+it binds the signed claim to them.
+
+The fixture starts with two independent activations; the first selects
+a new executable by CID after initialization and supplies two dependency
+identities. The child remains blocked until the other root completes.
+The child subsequently creates a grandchild. Reopening the directory
+and replaying the signed history recovers all selected and ready work.
+The test rejects wrong owner, omitted children, premature completion,
+wrong ready ticket even after dependencies complete, stale head, duplicate
+completion and substituted input proof. The selected head is separate
+from prior fixtures. Exact executable structure/profile is checked at
+selection; owner approval, not CID existence, grants local selection.
+
+This is a bounded proof-bearing local journal, not network dispatch or
+a new frozen protocol. The owner explicitly approves the candidate set;
+one pinned provider policy applies to all fixture completions. General
+executable admission, per-activation authority, signed network dispatch,
+provider deduplication and process replacement remain to be qualified
+for this format. Dependencies refer to previously selected activations,
+not newly emitted siblings in the same batch; arbitrary runtime joins
+remain future work. The fixture combines selected observation and pure
+expansion into one candidate transition. Separate raw observations,
+uncertain effects and reconciliation need application policy. No actual
+external operation, power-loss qualification, provenance, retention, GC
+or migration is claimed. CI must pass before qualification.
