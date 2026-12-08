@@ -810,3 +810,10 @@ it does not purchase or inspect actual materials. No generated backend,
 network restart in the new format, delegated authority, provenance,
 retention, GC or migration claim is made. No frozen identities change.
 CI must pass before qualification.
+
+Run 48131884886 passed every earlier focused test but the new fork/join
+fixture failed during assembly: label done pointed one instruction beyond
+the program. Add a real stack-neutral landing sequence at that label,
+following the prior qualified expansion fixture. No test condition,
+quantity comparison, or runtime semantics change. The new test and full
+regression suite still require qualification.

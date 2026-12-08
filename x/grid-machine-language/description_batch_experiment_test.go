@@ -132,7 +132,8 @@ func TestDurableDynamicForkJoin(t *testing.T){
 	join:=program([]Label{{Name:"pass",Index:6},{Name:"done",Index:7}},
 		op("global-get",Text("dependencies")),op("constant",List(Int(20),Int(10),Int(40))),
 		op("equal"),op("branch-if",Text("pass")),op("constant",List()),op("jump",Text("done")),
-		op("constant",List(item("release",desc(release,List(),List())))))
+		op("constant",List(item("release",desc(release,List(),List())))),
+		op("constant",Bool(true)),op("drop"))
 	worker:=func(lot string)Value{return desc(terminal,List(List(Text("lot"),Text(lot))),List())}
 	batch:=List(item("a",worker("connector lot A")),item("b",worker("bulk cable lot B")),
 		item("c",worker("connector lot C")),item("join",desc(join,List(),List(Text("a"),Text("b"),Text("c")))))
