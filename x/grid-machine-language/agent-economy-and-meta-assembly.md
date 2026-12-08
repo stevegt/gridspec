@@ -156,3 +156,15 @@ the complete meta-assembler design. No new syntax is selected here.
 - Keep the governing acceptance item open. Retention, GC, migration,
   generated heterogeneous agents and full provenance remain to be
   qualified under the existing repository requirements.
+
+## Microprogram executable direction
+
+The existing v2 opcode artifacts already identify exact v1 executable
+program descriptors. Evaluate a small Grid-native, canonical structured
+microinstruction format as the base profile, without requiring a
+particular hardware ISA or WebAssembly runtime. See
+[microinstruction-basis-proposal.md](microinstruction-basis-proposal.md)
+for the bootstrap boundary, candidate primitive inventory, and first
+independent-operation/result-handler composition test. It preserves
+the historical v1 executor, including its local fuel mechanism, only
+as a compatibility fixture. No new general fuel or currency is imposed.
