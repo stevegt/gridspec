@@ -681,3 +681,43 @@ remain open. The synthetic no-effect observation is not sufficient
 production evidence for a physical retry. No new frozen identities,
 compiled backend, provenance, retention or migration claim is made.
 CI must pass before qualification.
+
+## Complete continuation descriptions replace template-table indirection
+
+Run 47968256755 qualified the bounded template-table expansion experiment
+(0.25 s) and the full regression suite. The owner questioned the immutable
+template table and endorsed complete continuation descriptions instead.
+The table is retained only as a qualified historical fixture; do not use
+it as a prerequisite for a new microarchitecture or build the next join
+experiment on its template indices.
+
+TestCompleteContinuationDescriptions introduces an additive experimental
+pure boundary. A description contains an exact executable CID, canonical
+ordered named input bindings, and ordered distinct dependency activation
+CIDs. It does not reference a template table. An activation separately
+commits to its run, description, parent activation, selected observation
+and ordinal. Repeated descriptions can therefore have distinct identities.
+
+Portable code receives the current executable CID as a self binding, the
+current activation, explicit inputs, accepted observation value, and
+resolved dependency values. It emits a bounded list of complete descriptions.
+The fixture validates every proposed description and dependency before
+materializing the candidate set. Self-reference uses the runtime self CID,
+not a circular content hash. A new executable assembled after initial
+activation is selected by exact CID through a selected observation, not
+through a predeclared executable index. Multiple explicit dependencies can
+include already selected but still pending activations; execution waits
+for their matching selected observations. This illustrates the identity
+and binding contract, not a complete dynamic scheduler.
+
+The caller supplies a trusted selected activation/result map and already
+accepted observations. Neither the candidate output nor a CID in CAS
+grants authority to execute or dispatch. In this fixture execution is
+bounded pure v1 reduction under explicit local selection; general
+authorization of dynamically discovered executables, signature/proof
+acceptance, atomic candidate-set selection, outbox, dynamic joins,
+resource accounting and recovery must be composed separately. Candidate
+replay returns the same IDs; it is not yet durable deduplicated dispatch.
+No new protocol or compiled backend identity is selected. No retention,
+GC, migration or external effect is claimed. All old tests remain
+unchanged. CI must pass before qualification.
