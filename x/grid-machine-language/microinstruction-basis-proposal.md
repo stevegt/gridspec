@@ -116,3 +116,34 @@ independent-backend conformance, a replacement primitive executor,
 full crypto microcode, compiler provenance, retention or migration.
 No production economic service or global accounting is introduced.
 CI must pass before claiming qualification.
+
+## First finite-step candidate
+
+Run 48170777114 passed the independent operation/continuation check and
+all regressions. The next experiment selects a distinct register-based
+primitive profile identified by the exact bytes of
+[microstep-experiment-profile.md](microstep-experiment-profile.md).
+TestFiniteMicrostepBasis exercises its nine terminal operations, exact
+typed objects, finite single-instruction transition, explicit traps and
+replay in independent stores. Unlike the historical v1 executor, the
+candidate has no budget/fuel field or Run-to-completion requirement.
+Local stopping and resumption are outside the primitive transition.
+
+The register representation is a deliberate experimental choice:
+literal empty list replaces list-new, explicit registers avoid stack
+rearrangement and branch with equal targets replaces jump. This is not
+a proof that the nine operations are irreducible. The two independent
+local result handlers consume recorded synthetic observations; earlier
+signed-evidence tests remain in the suite. No crypto, network, exchange
+rate or economic rule is built into the new machine. The old typed
+value codec is reused without changing its identity, while executable
+semantics select the new experimental profile by CID.
+
+The experiment tests exact replay of each step in two stores using the
+same Go reference implementation, malformed object rejection,
+type/index/overflow/value-limit traps, and repeatable loops. It does
+not yet demonstrate independent implementation conformance, full
+lowering from v1, generalized graph sequencing, durable acceptance or
+distributed execution using this profile. It does not produce a new
+compiled backend or claim build provenance, retention or migration.
+CI must pass before qualification.

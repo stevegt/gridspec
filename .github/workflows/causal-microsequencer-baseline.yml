@@ -58,6 +58,8 @@ jobs:
         run: go test ./x/grid-machine-language -run '^TestDurableDynamicForkJoin$' -count=1 -v
       - name: Run independent operation and continuation checks
         run: go test ./x/grid-machine-language -run '^TestIndependentOperationAndContinuation$' -count=1 -v
+      - name: Run finite microstep primitive checks
+        run: go test ./x/grid-machine-language -run '^TestFiniteMicrostepBasis$' -count=1 -v
       - name: Run repository-wide Go tests
         run: go test ./...
       - name: Run repository-wide Go vet
